@@ -1,36 +1,42 @@
-# Avondale Strata Portal
+# 🏢 Avondale Strata Portal
 
-A comprehensive Flask web application for managing strata/condominium community operations with role-based access control.
+[![Python](https://img.shields.io/badge/Python-3.13+-blue.svg)](https://python.org)
+[![Flask](https://img.shields.io/badge/Flask-3.0.0-green.svg)](https://flask.palletsprojects.com)
+[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![GitHub](https://img.shields.io/badge/GitHub-BobBow99%2FStrata__Handbook-black.svg)](https://github.com/BobBow99/Strata_Handbook)
 
-## Features
+A comprehensive Flask web application for managing strata/condominium community operations with role-based access control. Streamline your community management with powerful contact management, resource tracking, and administrative tools.
 
-### 🔐 Authentication & Authorization
-- User login system with Flask-Login
-- Role-based access control (Resident, Council Member, Admin)
-- Secure password hashing
+## ✨ Key Features
 
-### 👥 Contact Management
-- Full CRUD operations for community contacts
-- Import/Export functionality (CSV/Excel)
-- Emergency contact designation
-- Company, trade, and category organization
-- Advanced filtering and sorting
+### 🔐 **Authentication & Authorization**
+- **Secure Login System**: Flask-Login integration with password hashing
+- **Role-Based Access**: Resident, Council Member, and Admin roles
+- **Session Management**: Secure user sessions and logout functionality
 
-### 🏢 Dashboard
-- Resident dashboard with community information
-- Council member dashboard with management tools
-- Admin dashboard with full system access
+### 👥 **Advanced Contact Management**
+- **Full CRUD Operations**: Create, read, update, and delete contacts
+- **Bulk Import/Export**: CSV and Excel file support with encoding detection
+- **Emergency Contacts**: Dedicated emergency contact management
+- **Smart Organization**: Company, trade, category, and unit-based organization
+- **Advanced Search**: Filter and sort contacts by multiple criteria
+- **Duplicate Detection**: Intelligent duplicate contact identification
 
-### 📊 Additional Modules
-- Clubhouse management
-- Play park section
-- Garbage & recycling tracking
-- Casual labour budget tracker
-- Utilities management
-- Security logs
-- General maintenance logs
-- Insurance tracking
-- Parking registry
+### 🏢 **Community Dashboards**
+- **Resident Dashboard**: Community information and contact access
+- **Council Dashboard**: Management tools and administrative functions
+- **Admin Dashboard**: Full system administration and user management
+
+### 📊 **Comprehensive Modules**
+- **Clubhouse Management**: Booking and scheduling system
+- **Play Park Section**: Equipment and maintenance tracking
+- **Garbage & Recycling**: Collection schedules and management
+- **Casual Labour Budget**: Expense tracking and budget management
+- **Utilities Management**: Service provider and billing tracking
+- **Security Logs**: Incident reporting and monitoring
+- **General Maintenance**: Work order and repair tracking
+- **Insurance Tracking**: Policy management and claims
+- **Parking Registry**: Vehicle and space management
 
 ## Technology Stack
 
@@ -41,7 +47,13 @@ A comprehensive Flask web application for managing strata/condominium community 
 - **Data Processing**: Pandas, OpenPyXL
 - **Authentication**: Flask-Login
 
-## Installation
+## 🚀 Quick Start
+
+### Prerequisites
+- Python 3.13 or higher
+- pip (Python package manager)
+
+### Installation & Setup
 
 1. **Clone the repository**
    ```bash
@@ -61,7 +73,13 @@ A comprehensive Flask web application for managing strata/condominium community 
 
 4. **Access the application**
    - Open your browser and go to `http://127.0.0.1:5001`
-   - Default admin account: `BobAdmin` / `HappyDEV2025!`
+   - **Default admin account**: `BobAdmin` / `HappyDEV2025!`
+
+### 🎯 First Steps
+1. Login with the admin credentials
+2. Navigate to the Contacts page
+3. Add your first community contact
+4. Explore the dashboard and other features
 
 ## Project Structure
 
