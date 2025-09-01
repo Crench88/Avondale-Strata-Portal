@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+
+{% block title %}Clubhouse - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h2 mb-1">
+                        <i class="bi bi-house-heart text-success"></i> Clubhouse
+                    </h1>
+                    <p class="text-muted mb-0">Book the community clubhouse for your events and gatherings</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#bookClubhouseModal">
+                        <i class="bi bi-calendar-plus"></i> Book Clubhouse
+                    </button>
+                    <button class="btn btn-outline-info">
+                        <i class="bi bi-calendar-event"></i> View Calendar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Clubhouse Info -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="bi bi-info-circle text-primary"></i> Clubhouse Information
+                    </h5>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <ul class="list-unstyled">
+                                <li><strong>Capacity:</strong> Up to 50 people</li>
+                                <li><strong>Kitchen:</strong> Fully equipped</li>
+                                <li><strong>Audio/Visual:</strong> TV, sound system</li>
+                                <li><strong>Furniture:</strong> Tables and chairs included</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <ul class="list-unstyled">
+                                <li><strong>Hours:</strong> 8:00 AM - 10:00 PM</li>
+                                <li><strong>Cleaning:</strong> Included in booking</li>
+                                <li><strong>Security:</strong> Key card access</li>
+                                <li><strong>Parking:</strong> Available on-site</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <h5 class="card-title">Quick Stats</h5>
+                    <div class="row text-center">
+                        <div class="col-6">
+                            <h3 class="text-success">0</h3>
+                            <small class="text-muted">Bookings Today</small>
+                        </div>
+                        <div class="col-6">
+                            <h3 class="text-primary">0</h3>
+                            <small class="text-muted">This Week</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Upcoming Bookings -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-calendar-check"></i> Upcoming Bookings
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="text-center py-5">
+                        <i class="bi bi-calendar-x display-1 text-muted"></i>
+                        <h3 class="text-muted mt-3">No upcoming bookings</h3>
+                        <p class="text-muted">The clubhouse is available for booking. Be the first to reserve it!</p>
+                        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#bookClubhouseModal">
+                            <i class="bi bi-calendar-plus"></i> Book Now
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Clubhouse Rules -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-shield-check text-warning"></i> Clubhouse Rules & Guidelines
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Booking Rules:</h6>
+                            <ul>
+                                <li>Maximum 4 hours per booking</li>
+                                <li>24-hour advance notice required</li>
+                                <li>Residents only (no external guests)</li>
+                                <li>Maximum 50 people capacity</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Usage Guidelines:</h6>
+                            <ul>
+                                <li>Clean up after your event</li>
+                                <li>No loud music after 9:00 PM</li>
+                                <li>No smoking or alcohol without permit</li>
+                                <li>Report any damage immediately</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Book Clubhouse Modal -->
+<div class="modal fade" id="bookClubhouseModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Book Clubhouse</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Event Date *</label>
+                            <input type="date" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Start Time *</label>
+                            <select class="form-select" required>
+                                <option value="">Select Time</option>
+                                <option value="08:00">8:00 AM</option>
+                                <option value="09:00">9:00 AM</option>
+                                <option value="10:00">10:00 AM</option>
+                                <option value="11:00">11:00 AM</option>
+                                <option value="12:00">12:00 PM</option>
+                                <option value="13:00">1:00 PM</option>
+                                <option value="14:00">2:00 PM</option>
+                                <option value="15:00">3:00 PM</option>
+                                <option value="16:00">4:00 PM</option>
+                                <option value="17:00">5:00 PM</option>
+                                <option value="18:00">6:00 PM</option>
+                                <option value="19:00">7:00 PM</option>
+                                <option value="20:00">8:00 PM</option>
+                                <option value="21:00">9:00 PM</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Duration *</label>
+                            <select class="form-select" required>
+                                <option value="">Select Duration</option>
+                                <option value="1">1 Hour</option>
+                                <option value="2">2 Hours</option>
+                                <option value="3">3 Hours</option>
+                                <option value="4">4 Hours</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Expected Guests *</label>
+                            <input type="number" class="form-control" min="1" max="50" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Event Type *</label>
+                        <select class="form-select" required>
+                            <option value="">Select Event Type</option>
+                            <option value="birthday">Birthday Party</option>
+                            <option value="anniversary">Anniversary</option>
+                            <option value="meeting">Community Meeting</option>
+                            <option value="celebration">Celebration</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Event Description *</label>
+                        <textarea class="form-control" rows="3" placeholder="Brief description of your event..." required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="agreeRules" required>
+                            <label class="form-check-label" for="agreeRules">
+                                I agree to follow all clubhouse rules and guidelines
+                            </label>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success">Book Clubhouse</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+}
+</style>
+{% endblock %}

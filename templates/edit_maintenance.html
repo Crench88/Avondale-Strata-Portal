@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Maintenance Request - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h2 mb-1">
+                        <i class="bi bi-pencil-square text-warning"></i> Edit Maintenance Request
+                    </h1>
+                    <p class="text-muted mb-0">Update maintenance request details</p>
+                </div>
+                <a href="{{ url_for('maintenance') }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i> Back to Maintenance
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Edit Form -->
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-tools"></i> Request Details
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Title *</label>
+                                <input type="text" class="form-control" name="title" value="{{ maintenance.title }}" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Priority *</label>
+                                <select class="form-select" name="priority" required>
+                                    <option value="low" {% if maintenance.priority == 'low' %}selected{% endif %}>Low</option>
+                                    <option value="medium" {% if maintenance.priority == 'medium' %}selected{% endif %}>Medium</option>
+                                    <option value="high" {% if maintenance.priority == 'high' %}selected{% endif %}>High</option>
+                                    <option value="urgent" {% if maintenance.priority == 'urgent' %}selected{% endif %}>Urgent</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Category *</label>
+                                <select class="form-select" name="category" required>
+                                    <option value="plumbing" {% if maintenance.category == 'plumbing' %}selected{% endif %}>Plumbing</option>
+                                    <option value="electrical" {% if maintenance.category == 'electrical' %}selected{% endif %}>Electrical</option>
+                                    <option value="hvac" {% if maintenance.category == 'hvac' %}selected{% endif %}>HVAC</option>
+                                    <option value="structural" {% if maintenance.category == 'structural' %}selected{% endif %}>Structural</option>
+                                    <option value="landscaping" {% if maintenance.category == 'landscaping' %}selected{% endif %}>Landscaping</option>
+                                    <option value="other" {% if maintenance.category == 'other' %}selected{% endif %}>Other</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Location</label>
+                                <input type="text" class="form-control" name="location" value="{{ maintenance.location or '' }}">
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Description *</label>
+                            <textarea class="form-control" name="description" rows="4" required>{{ maintenance.description }}</textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Contact Information</label>
+                            <input type="text" class="form-control" name="contact_info" value="{{ maintenance.contact_info or '' }}">
+                        </div>
+                        
+                        {% if current_user.role in ['admin', 'council'] %}
+                        <hr>
+                        <h6>Administrative Fields</h6>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Status</label>
+                                <select class="form-select" name="status">
+                                    <option value="open" {% if maintenance.status == 'open' %}selected{% endif %}>Open</option>
+                                    <option value="in_progress" {% if maintenance.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+                                    <option value="completed" {% if maintenance.status == 'completed' %}selected{% endif %}>Completed</option>
+                                    <option value="cancelled" {% if maintenance.status == 'cancelled' %}selected{% endif %}>Cancelled</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Assigned To</label>
+                                <input type="text" class="form-control" name="assigned_to" value="{{ maintenance.assigned_to or '' }}">
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Estimated Cost</label>
+                                <input type="number" class="form-control" name="estimated_cost" value="{{ maintenance.estimated_cost or '' }}" step="0.01" min="0">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Actual Cost</label>
+                                <input type="number" class="form-control" name="actual_cost" value="{{ maintenance.actual_cost or '' }}" step="0.01" min="0">
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-warning">
+                                <i class="bi bi-check-circle"></i> Update Request
+                            </button>
+                            <a href="{{ url_for('maintenance') }}" class="btn btn-secondary">
+                                <i class="bi bi-x-circle"></i> Cancel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-info-circle"></i> Request Information
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <small class="text-muted">Request ID</small>
+                        <div class="fw-bold">#{{ maintenance.id }}</div>
+                    </div>
+                    <div class="mb-3">
+                        <small class="text-muted">Requested By</small>
+                        <div class="fw-bold">{{ maintenance.requester.first_name }} {{ maintenance.requester.last_name }}</div>
+                    </div>
+                    <div class="mb-3">
+                        <small class="text-muted">Created</small>
+                        <div class="fw-bold">{{ maintenance.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+                    </div>
+                    <div class="mb-3">
+                        <small class="text-muted">Last Updated</small>
+                        <div class="fw-bold">{{ maintenance.updated_at.strftime('%Y-%m-%d %H:%M') }}</div>
+                    </div>
+                    {% if maintenance.completed_at %}
+                    <div class="mb-3">
+                        <small class="text-muted">Completed</small>
+                        <div class="fw-bold">{{ maintenance.completed_at.strftime('%Y-%m-%d %H:%M') }}</div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+

@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Welcome Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-gradient-primary text-white">
+                <div class="card-body p-4">
+                    <div class="row align-items-center">
+                        <div class="col-md-8">
+                            <h1 class="display-6 mb-2">Welcome back, {{ current_user.first_name }}!</h1>
+                            <p class="lead mb-0">Here's what's happening in your community today</p>
+                        </div>
+                        <div class="col-md-4 text-md-end">
+                            <div class="d-flex flex-column align-items-md-end">
+                                <span class="badge bg-light text-dark mb-2 px-3 py-2">
+                                    <i class="bi bi-person-badge"></i> {{ current_user.role.title() }}
+                                </span>
+                                <small class="text-white-50">
+                                    <i class="bi bi-calendar3"></i> {{ current_user.created_at.strftime('%B %d, %Y') }}
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Stats -->
+    <div class="row mb-4">
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-primary bg-opacity-10 rounded-circle mb-3" style="width: 60px; height: 60px;">
+                        <i class="bi bi-people-fill text-primary" style="font-size: 1.5rem;"></i>
+                    </div>
+                    <h4 class="card-title mb-1">Community</h4>
+                    <p class="card-text text-muted">Access contacts, bylaws, and community information</p>
+                    <a href="{{ url_for('contacts') }}" class="btn btn-outline-primary btn-sm">View Contacts</a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-success bg-opacity-10 rounded-circle mb-3" style="width: 60px; height: 60px;">
+                        <i class="bi bi-calendar-event text-success" style="font-size: 1.5rem;"></i>
+                    </div>
+                    <h4 class="card-title mb-1">Facilities</h4>
+                    <p class="card-text text-muted">Book clubhouse and manage community events</p>
+                    <a href="{{ url_for('clubhouse') }}" class="btn btn-outline-success btn-sm">Book Now</a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-warning bg-opacity-10 rounded-circle mb-3" style="width: 60px; height: 60px;">
+                        <i class="bi bi-tools text-warning" style="font-size: 1.5rem;"></i>
+                    </div>
+                    <h4 class="card-title mb-1">Maintenance</h4>
+                    <p class="card-text text-muted">Report issues and track maintenance requests</p>
+                    <a href="{{ url_for('maintenance') }}" class="btn btn-outline-warning btn-sm">Report Issue</a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-info bg-opacity-10 rounded-circle mb-3" style="width: 60px; height: 60px;">
+                        <i class="bi bi-file-text text-info" style="font-size: 1.5rem;"></i>
+                    </div>
+                    <h4 class="card-title mb-1">Documents</h4>
+                    <p class="card-text text-muted">View bylaws, rules, and community policies</p>
+                    <a href="{{ url_for('bylaws') }}" class="btn btn-outline-info btn-sm">View Bylaws</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="row">
+        <!-- Left Column -->
+        <div class="col-lg-8 mb-4">
+            <!-- Recent Activity -->
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-activity text-primary"></i> Recent Community Activity
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="timeline">
+                        <div class="timeline-item">
+                            <div class="timeline-marker bg-primary"></div>
+                            <div class="timeline-content">
+                                <h6 class="mb-1">New Contact Added</h6>
+                                <p class="text-muted mb-2">Property Manager John Smith was added to the community contacts</p>
+                                <small class="text-muted">2 hours ago</small>
+                            </div>
+                        </div>
+                        
+                        <div class="timeline-item">
+                            <div class="timeline-marker bg-success"></div>
+                            <div class="timeline-content">
+                                <h6 class="mb-1">Maintenance Completed</h6>
+                                <p class="text-muted mb-2">Pool pump repair has been completed successfully</p>
+                                <small class="text-muted">1 day ago</small>
+                            </div>
+                        </div>
+                        
+                        <div class="timeline-item">
+                            <div class="timeline-marker bg-info"></div>
+                            <div class="timeline-content">
+                                <h6 class="mb-1">Bylaw Update</h6>
+                                <p class="text-muted mb-2">Pet policy has been updated - review new guidelines</p>
+                                <small class="text-muted">3 days ago</small>
+                            </div>
+                        </div>
+                        
+                        <div class="timeline-item">
+                            <div class="timeline-marker bg-warning"></div>
+                            <div class="timeline-content">
+                                <h6 class="mb-1">Clubhouse Booking</h6>
+                                <p class="text-muted mb-2">Community BBQ event scheduled for this weekend</p>
+                                <small class="text-muted">1 week ago</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="text-center mt-3">
+                        <a href="#" class="btn btn-outline-primary">View All Activity</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Right Column -->
+        <div class="col-lg-4 mb-4">
+            <!-- Quick Actions -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-lightning text-warning"></i> Quick Actions
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <a href="{{ url_for('contacts') }}" class="btn btn-outline-primary">
+                            <i class="bi bi-person-plus"></i> Add Contact
+                        </a>
+                        <a href="{{ url_for('maintenance') }}" class="btn btn-outline-warning">
+                            <i class="bi bi-exclamation-triangle"></i> Report Issue
+                        </a>
+                        <a href="{{ url_for('clubhouse') }}" class="btn btn-outline-success">
+                            <i class="bi bi-calendar-plus"></i> Book Facility
+                        </a>
+                        {% if current_user.role in ['council', 'admin'] %}
+                        <a href="{{ url_for('admin') }}" class="btn btn-outline-info">
+                            <i class="bi bi-gear"></i> Admin Panel
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Community Info -->
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-building text-primary"></i> Community Info
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-6 mb-3">
+                            <div class="border-end">
+                                <h4 class="text-primary mb-1">24</h4>
+                                <small class="text-muted">Units</small>
+                            </div>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <h4 class="text-success mb-1">18</h4>
+                            <small class="text-muted">Residents</small>
+                        </div>
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted">Pool Status</span>
+                        <span class="badge bg-success">Open</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted">Clubhouse</span>
+                        <span class="badge bg-info">Available</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted">Maintenance</span>
+                        <span class="badge bg-warning">2 Pending</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Bottom Section -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-bell text-primary"></i> Important Notices
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-info mb-3">
+                        <h6 class="alert-heading">
+                            <i class="bi bi-info-circle"></i> Annual General Meeting
+                        </h6>
+                        <p class="mb-2">The AGM will be held on <strong>December 15th, 2024</strong> at 7:00 PM in the clubhouse. All residents are encouraged to attend.</p>
+                        <small class="text-muted">Posted: November 1, 2024</small>
+                    </div>
+                    
+                    <div class="alert alert-warning mb-3">
+                        <h6 class="alert-heading">
+                            <i class="bi bi-exclamation-triangle"></i> Pool Maintenance
+                        </h6>
+                        <p class="mb-2">The pool will be closed for maintenance from <strong>December 10-12, 2024</strong>. We apologize for any inconvenience.</p>
+                        <small class="text-muted">Posted: November 28, 2024</small>
+                    </div>
+                    
+                    <div class="alert alert-success">
+                        <h6 class="alert-heading">
+                            <i class="bi bi-check-circle"></i> New Security System
+                        </h6>
+                        <p class="mb-2">Enhanced security cameras have been installed throughout the property. Your safety is our priority.</p>
+                        <small class="text-muted">Posted: November 20, 2024</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.bg-gradient-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.timeline {
+    position: relative;
+    padding-left: 30px;
+}
+
+.timeline-item {
+    position: relative;
+    margin-bottom: 2rem;
+}
+
+.timeline-marker {
+    position: absolute;
+    left: -35px;
+    top: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 3px solid white;
+    box-shadow: 0 0 0 3px #e9ecef;
+}
+
+.timeline-item::before {
+    content: '';
+    position: absolute;
+    left: -29px;
+    top: 12px;
+    width: 2px;
+    height: calc(100% + 1rem);
+    background-color: #e9ecef;
+}
+
+.timeline-item:last-child::before {
+    display: none;
+}
+
+.timeline-content h6 {
+    color: #495057;
+    font-weight: 600;
+}
+
+.card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+}
+</style>
+{% endblock %}

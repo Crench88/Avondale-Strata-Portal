@@ -1,0 +1,667 @@
+from flask import Flask, render_template, redirect, url_for, flash, request, session
+from flask_sqlalchemy import SQLAlchemy
+from flask_login import LoginManager, login_user, login_required, logout_user, current_user, UserMixin
+from datetime import datetime
+import os
+import tempfile
+
+# Try to import pandas for Excel support, but don't fail if it's not available
+try:
+    import pandas as pd
+    PANDAS_AVAILABLE = True
+    print("DEBUG: pandas imported successfully")
+except ImportError:
+    PANDAS_AVAILABLE = False
+    pd = None
+    print("Warning: pandas not available. Excel import will not work.")
+
+# Initialize Flask app
+app = Flask(__name__)
+app.config['SECRET_KEY'] = 'dev-secret-key-change-in-production'
+app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{os.path.join(os.getcwd(), "avondale_strata.db")}'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+# Initialize SQLAlchemy
+db = SQLAlchemy(app)
+
+# Initialize LoginManager
+login_manager = LoginManager()
+login_manager.init_app(app)
+login_manager.login_view = 'login'
+
+# User model
+class User(UserMixin, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), unique=True, nullable=False)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    password_hash = db.Column(db.String(120), nullable=False)
+    role = db.Column(db.String(20), default='resident')
+    first_name = db.Column(db.String(50), nullable=False)
+    last_name = db.Column(db.String(50), nullable=False)
+    unit_number = db.Column(db.String(10))
+    phone = db.Column(db.String(20))
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    is_active = db.Column(db.Boolean, default=True)
+    
+    def check_password(self, password):
+        from werkzeug.security import check_password_hash
+        return check_password_hash(self.password_hash, password)
+
+# Contact model with company_name
+class Contact(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    role = db.Column(db.String(50), nullable=True)
+    company_name = db.Column(db.String(100), default='')
+    email = db.Column(db.String(120))
+    phone = db.Column(db.String(20))
+    unit_number = db.Column(db.String(10))
+    category = db.Column(db.String(50), default='')
+    trade = db.Column(db.String(50), default='')
+    notes = db.Column(db.Text, default='')
+    is_emergency_contact = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+
+# Maintenance model
+class Maintenance(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    category = db.Column(db.String(50), nullable=False)
+    priority = db.Column(db.String(20), nullable=False)
+    status = db.Column(db.String(20), default='open')
+    location = db.Column(db.String(100))
+    contact_info = db.Column(db.String(200))
+    requested_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    assigned_to = db.Column(db.String(100))
+    estimated_cost = db.Column(db.Float)
+    actual_cost = db.Column(db.Float)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+    completed_at = db.Column(db.DateTime)
+    
+    requester = db.relationship('User', backref='maintenance_requests')
+
+@login_manager.user_loader
+def load_user(user_id):
+    return db.session.get(User, int(user_id))
+
+# Routes
+@app.route('/')
+def index():
+    return render_template('index.html')
+
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    if request.method == 'POST':
+        username = request.form.get('username')
+        email = request.form.get('email')
+        password = request.form.get('password')
+        first_name = request.form.get('first_name')
+        last_name = request.form.get('last_name')
+        unit_number = request.form.get('unit_number')
+        phone = request.form.get('phone')
+        
+        if User.query.filter_by(username=username).first():
+            flash('Username already exists!', 'danger')
+            return render_template('register.html')
+        
+        if User.query.filter_by(email=email).first():
+            flash('Email already registered!', 'danger')
+            return render_template('register.html')
+        
+        from werkzeug.security import generate_password_hash
+        user = User(
+            username=username,
+            email=email,
+            password_hash=generate_password_hash(password),
+            first_name=first_name,
+            last_name=last_name,
+            unit_number=unit_number,
+            phone=phone
+        )
+        
+        db.session.add(user)
+        db.session.commit()
+        
+        flash('Registration successful! Please log in.', 'success')
+        return redirect(url_for('login'))
+    
+    return render_template('register.html')
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        username_or_email = request.form.get('username')
+        password = request.form.get('password')
+        
+        user = User.query.filter_by(username=username_or_email).first()
+        if not user:
+            user = User.query.filter_by(email=username_or_email).first()
+        
+        if user and user.check_password(password):
+            login_user(user)
+            flash('Logged in successfully!', 'success')
+            return redirect(url_for('dashboard'))
+        else:
+            flash('Invalid username/email or password', 'danger')
+    
+    return render_template('login.html')
+
+@app.route('/dashboard')
+@login_required
+def dashboard():
+    return render_template('dashboard.html')
+
+@app.route('/contacts')
+@login_required
+def contacts():
+    contacts_list = Contact.query.order_by(Contact.name).all()
+    return render_template('contacts.html', contacts=contacts_list)
+
+@app.route('/add_contact', methods=['POST'])
+@login_required
+def add_contact():
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    try:
+        name = request.form.get('name')
+        role = request.form.get('role')
+        company_name = request.form.get('company_name', '')
+        email = request.form.get('email')
+        phone = request.form.get('phone')
+        unit_number = request.form.get('unit_number')
+        category = request.form.get('category')
+        trade = request.form.get('trade', '')
+        notes = request.form.get('notes')
+        is_emergency_contact = request.form.get('is_emergency_contact') == 'on'
+        
+        if not name or not role:
+            flash('Name and role are required.', 'danger')
+            return redirect(url_for('contacts'))
+        
+        contact = Contact(
+            name=name,
+            role=role,
+            company_name=company_name,
+            email=email,
+            phone=phone,
+            unit_number=unit_number,
+            category=category,
+            trade=trade,
+            notes=notes,
+            is_emergency_contact=is_emergency_contact
+        )
+        
+        db.session.add(contact)
+        db.session.commit()
+        
+        flash('Contact added successfully!', 'success')
+        return redirect(url_for('contacts'))
+        
+    except Exception as e:
+        print(f"Error adding contact: {e}")
+        db.session.rollback()
+        flash(f'Error adding contact: {str(e)}', 'danger')
+        return redirect(url_for('contacts'))
+
+@app.route('/edit_contact/<int:contact_id>', methods=['GET', 'POST'])
+@login_required
+def edit_contact(contact_id):
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    contact = Contact.query.get_or_404(contact_id)
+    
+    if request.method == 'POST':
+        contact.name = request.form.get('name')
+        contact.role = request.form.get('role')
+        contact.company_name = request.form.get('company_name', '')
+        contact.email = request.form.get('email')
+        contact.phone = request.form.get('phone')
+        contact.unit_number = request.form.get('unit_number')
+        contact.category = request.form.get('category')
+        contact.trade = request.form.get('trade', '')
+        contact.notes = request.form.get('notes')
+        contact.is_emergency_contact = request.form.get('is_emergency_contact') == 'on'
+        contact.updated_at = datetime.now()
+        
+        db.session.commit()
+        flash('Contact updated successfully!', 'success')
+        return redirect(url_for('contacts'))
+    
+    return render_template('edit_contact.html', contact=contact)
+
+@app.route('/delete_contact/<int:contact_id>', methods=['POST'])
+@login_required
+def delete_contact(contact_id):
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    contact = Contact.query.get_or_404(contact_id)
+    contact_name = contact.name
+    
+    db.session.delete(contact)
+    db.session.commit()
+    
+    flash(f'Contact "{contact_name}" deleted successfully!', 'success')
+    return redirect(url_for('contacts'))
+
+@app.route('/import_contacts', methods=['POST'])
+@login_required
+def import_contacts():
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    try:
+        print(f"DEBUG: Import request received. Files: {request.files}")
+        print(f"DEBUG: PANDAS_AVAILABLE: {PANDAS_AVAILABLE}")
+        
+        if 'file' not in request.files:
+            flash('No file selected', 'danger')
+            return redirect(url_for('contacts'))
+        
+        file = request.files['file']
+        if file.filename == '':
+            flash('No file selected', 'danger')
+            return redirect(url_for('contacts'))
+        
+        if file and allowed_file(file.filename):
+            temp_dir = tempfile.mkdtemp()
+            temp_path = os.path.join(temp_dir, file.filename)
+            file.save(temp_path)
+            
+            preview_data = parse_contacts_file(temp_path)
+            session['import_preview'] = preview_data
+            session['temp_file_path'] = temp_path
+            
+            flash(f'File uploaded successfully. Found {len(preview_data)} contacts to review.', 'success')
+            return redirect(url_for('preview_contacts_import'))
+        else:
+            flash('Invalid file type. Please upload CSV or Excel files.', 'danger')
+            return redirect(url_for('contacts'))
+            
+    except Exception as e:
+        print(f"DEBUG: Error in import_contacts: {str(e)}")
+        flash(f'Error processing file: {str(e)}', 'danger')
+        return redirect(url_for('contacts'))
+
+@app.route('/preview_contacts_import')
+@login_required
+def preview_contacts_import():
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    preview_data = session.get('import_preview', [])
+    if not preview_data:
+        flash('No import data found. Please upload a file first.', 'warning')
+        return redirect(url_for('contacts'))
+    
+    duplicate_analysis = analyze_duplicates(preview_data)
+    
+    return render_template('preview_contacts_import.html', 
+                         preview_data=preview_data, 
+                         duplicate_analysis=duplicate_analysis)
+
+@app.route('/confirm_contacts_import', methods=['POST'])
+@login_required
+def confirm_contacts_import():
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    try:
+        selected_contacts = request.form.getlist('selected_contacts')
+        preview_data = session.get('import_preview', [])
+        
+        if not selected_contacts:
+            flash('No contacts selected for import.', 'warning')
+            return redirect(url_for('contacts'))
+        
+        imported_count = 0
+        for contact_data in preview_data:
+            if str(contact_data.get('row_id')) in selected_contacts:
+                try:
+                    contact = Contact(
+                        name=contact_data['name'],
+                        role=contact_data['role'],
+                        company_name=contact_data.get('company_name', ''),
+                        email=contact_data.get('email', ''),
+                        phone=contact_data.get('phone', ''),
+                        unit_number=contact_data.get('unit_number', ''),
+                        category=contact_data.get('category', ''),
+                        trade=contact_data.get('trade', ''),
+                        notes=contact_data.get('notes', ''),
+                        is_emergency_contact=contact_data.get('is_emergency_contact', False)
+                    )
+                    db.session.add(contact)
+                    imported_count += 1
+                except Exception as e:
+                    flash(f'Error importing {contact_data.get("name", "Unknown")}: {str(e)}', 'danger')
+        
+        db.session.commit()
+        flash(f'Successfully imported {imported_count} contacts!', 'success')
+        
+        # Clean up session data
+        session.pop('import_preview', None)
+        session.pop('temp_file_path', None)
+        
+        return redirect(url_for('contacts'))
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error during import: {str(e)}', 'danger')
+        return redirect(url_for('contacts'))
+
+@app.route('/export_contacts')
+@login_required
+def export_contacts():
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    try:
+        contacts = Contact.query.all()
+        
+        # Create CSV content
+        csv_content = "Name,Role,Company,Trade,Email,Phone,Unit,Category,Emergency,Notes\n"
+        for contact in contacts:
+            csv_content += f'"{contact.name}","{contact.role}","{contact.company_name}","{contact.trade or ""}","{contact.email or ""}","{contact.phone or ""}","{contact.unit_number or ""}","{contact.category or ""}","{"Yes" if contact.is_emergency_contact else "No"}","{contact.notes or ""}"\n'
+        
+        from flask import Response
+        response = Response(csv_content, mimetype='text/csv')
+        response.headers['Content-Disposition'] = 'attachment; filename=contacts_export.csv'
+        return response
+        
+    except Exception as e:
+        flash(f'Error exporting contacts: {str(e)}', 'danger')
+        return redirect(url_for('contacts'))
+
+@app.route('/create_sample_contacts')
+@login_required
+def create_sample_contacts():
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    try:
+        sample_contacts = [
+            Contact(name='John Smith', role='Property Manager', company_name='ABC Property Management', email='john@example.com', phone='(555) 123-4567', category='management', notes='Main property manager'),
+            Contact(name='Jane Doe', role='Maintenance', company_name='XYZ Maintenance Services', email='jane@example.com', phone='(555) 987-6543', category='maintenance', notes='Emergency maintenance contact', is_emergency_contact=True),
+            Contact(name='Mike Johnson', role='Security', company_name='SecureGuard Inc.', email='mike@secureguard.com', phone='(555) 456-7890', category='security', notes='24/7 security services', is_emergency_contact=True)
+        ]
+        
+        for contact in sample_contacts:
+            db.session.add(contact)
+        
+        db.session.commit()
+        flash('Sample contacts created successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error creating sample contacts: {str(e)}', 'danger')
+    
+    return redirect(url_for('contacts'))
+
+@app.route('/maintenance')
+@login_required
+def maintenance():
+    maintenance_list = Maintenance.query.order_by(Maintenance.created_at.desc()).all()
+    return render_template('maintenance.html', maintenance_list=maintenance_list)
+
+@app.route('/add_maintenance', methods=['POST'])
+@login_required
+def add_maintenance():
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('maintenance'))
+    
+    try:
+        title = request.form.get('title')
+        description = request.form.get('description')
+        category = request.form.get('category')
+        priority = request.form.get('priority')
+        location = request.form.get('location')
+        contact_info = request.form.get('contact_info')
+        
+        maintenance = Maintenance(
+            title=title,
+            description=description,
+            category=category,
+            priority=priority,
+            location=location,
+            contact_info=contact_info,
+            requested_by=current_user.id
+        )
+        
+        db.session.add(maintenance)
+        db.session.commit()
+        
+        flash('Maintenance request added successfully!', 'success')
+        return redirect(url_for('maintenance'))
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error adding maintenance request: {str(e)}', 'danger')
+        return redirect(url_for('maintenance'))
+
+@app.route('/edit_maintenance/<int:maintenance_id>', methods=['GET', 'POST'])
+@login_required
+def edit_maintenance(maintenance_id):
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('maintenance'))
+    
+    maintenance = Maintenance.query.get_or_404(maintenance_id)
+    
+    if request.method == 'POST':
+        maintenance.title = request.form.get('title')
+        maintenance.description = request.form.get('description')
+        maintenance.category = request.form.get('category')
+        maintenance.priority = request.form.get('priority')
+        maintenance.status = request.form.get('status')
+        maintenance.location = request.form.get('location')
+        maintenance.contact_info = request.form.get('contact_info')
+        maintenance.assigned_to = request.form.get('assigned_to')
+        maintenance.estimated_cost = float(request.form.get('estimated_cost')) if request.form.get('estimated_cost') else None
+        maintenance.actual_cost = float(request.form.get('actual_cost')) if request.form.get('actual_cost') else None
+        maintenance.updated_at = datetime.now()
+        
+        if request.form.get('status') == 'completed':
+            maintenance.completed_at = datetime.now()
+        
+        db.session.commit()
+        flash('Maintenance request updated successfully!', 'success')
+        return redirect(url_for('maintenance'))
+    
+    return render_template('edit_maintenance.html', maintenance=maintenance)
+
+@app.route('/delete_maintenance/<int:maintenance_id>', methods=['POST'])
+@login_required
+def delete_maintenance(maintenance_id):
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('maintenance'))
+    
+    maintenance = Maintenance.query.get_or_404(maintenance_id)
+    maintenance_title = maintenance.title
+    
+    db.session.delete(maintenance)
+    db.session.commit()
+    
+    flash(f'Maintenance request "{maintenance_title}" deleted successfully!', 'success')
+    return redirect(url_for('maintenance'))
+
+@app.route('/update_maintenance_status/<int:maintenance_id>', methods=['POST'])
+@login_required
+def update_maintenance_status(maintenance_id):
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('maintenance'))
+    
+    maintenance = Maintenance.query.get_or_404(maintenance_id)
+    new_status = request.form.get('status')
+    
+    maintenance.status = new_status
+    maintenance.updated_at = datetime.now()
+    
+    if new_status == 'completed':
+        maintenance.completed_at = datetime.now()
+    
+    db.session.commit()
+    flash(f'Maintenance request status updated to {new_status}!', 'success')
+    return redirect(url_for('maintenance'))
+
+@app.route('/bylaws')
+@login_required
+def bylaws():
+    return render_template('bylaws.html')
+
+@app.route('/clubhouse')
+@login_required
+def clubhouse():
+    return render_template('clubhouse.html')
+
+@app.route('/admin')
+@login_required
+def admin():
+    if current_user.role != 'admin':
+        flash('Access denied. Admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    return render_template('admin.html')
+
+@app.route('/logout')
+@login_required
+def logout():
+    logout_user()
+    flash('Logged out successfully!', 'info')
+    return redirect(url_for('index'))
+
+@app.route('/test_browser_import.html')
+def test_browser_import():
+    return render_template('test_browser_import.html')
+
+# Helper functions
+def allowed_file(filename):
+    ALLOWED_EXTENSIONS = {'csv', 'xlsx', 'xls'}
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+def parse_contacts_file(file_path):
+    if not PANDAS_AVAILABLE:
+        raise Exception("pandas is not available. Please install pandas and openpyxl for Excel support.")
+    
+    try:
+        if file_path.endswith('.csv'):
+            # Try different encodings for CSV files
+            encodings = ['utf-8', 'latin-1', 'cp1252', 'iso-8859-1']
+            df = None
+            for encoding in encodings:
+                try:
+                    df = pd.read_csv(file_path, encoding=encoding)
+                    print(f"DEBUG: Successfully read CSV with encoding: {encoding}")
+                    break
+                except UnicodeDecodeError:
+                    continue
+            
+            if df is None:
+                raise Exception("Could not read CSV file with any supported encoding")
+        else:
+            df = pd.read_excel(file_path)
+        
+        column_mapping = {
+            'Name': 'name', 'name': 'name', 'Full Name': 'name', 'full_name': 'name',
+            'Role': 'role', 'role': 'role', 'Title': 'role', 'title': 'role', 'Job Title': 'role',
+            'Company': 'company_name', 'company_name': 'company_name', 'Company Name': 'company_name', 'CompanyName': 'company_name',
+            'Email': 'email', 'email': 'email', 'Email Address': 'email',
+            'Phone': 'phone', 'phone': 'phone', 'Phone Number': 'phone', 'Telephone': 'phone',
+            'Unit': 'unit_number', 'unit_number': 'unit_number', 'Unit Number': 'unit_number',
+            'Category': 'category', 'category': 'category', 'Type': 'category',
+            'Trade': 'trade', 'trade': 'trade', 'Service': 'trade', 'service': 'trade',
+            'Emergency': 'is_emergency_contact', 'emergency': 'is_emergency_contact',
+            'Notes': 'notes', 'notes': 'notes', 'Description': 'notes', 'Comments': 'notes'
+        }
+        
+        df.columns = [column_mapping.get(col, col.lower()) for col in df.columns]
+        
+        contacts_data = []
+        for index, row in df.iterrows():
+            contact = {
+                'row_id': index,
+                'name': str(row.get('name', '')).strip(),
+                'role': str(row.get('role', '')).strip(),
+                'company_name': str(row.get('company_name', '')).strip() if pd.notna(row.get('company_name')) else '',
+                'email': str(row.get('email', '')).strip() if pd.notna(row.get('email')) else '',
+                'phone': str(row.get('phone', '')).strip() if pd.notna(row.get('phone')) else '',
+                'unit_number': str(row.get('unit_number', '')).strip() if pd.notna(row.get('unit_number')) else '',
+                'category': str(row.get('category', '')).strip() if pd.notna(row.get('category')) else '',
+                'trade': str(row.get('trade', '')).strip() if pd.notna(row.get('trade')) else '',
+                'notes': str(row.get('notes', '')).strip() if pd.notna(row.get('notes')) else '',
+                'is_emergency_contact': bool(row.get('is_emergency_contact', False))
+            }
+            
+            if contact['name'] and contact['role']:
+                contacts_data.append(contact)
+        
+        return contacts_data
+        
+    except Exception as e:
+        raise Exception(f'Error parsing file: {str(e)}')
+
+def analyze_duplicates(contacts_data):
+    existing_contacts = Contact.query.all()
+    duplicate_analysis = {
+        'exact_matches': [],
+        'similar_names': [],
+        'same_email': [],
+        'same_phone': []
+    }
+    
+    for contact_data in contacts_data:
+        name = contact_data['name'].lower()
+        email = contact_data['email'].lower() if contact_data['email'] else ''
+        phone = contact_data['phone'].lower() if contact_data['phone'] else ''
+        
+        for existing in existing_contacts:
+            existing_name = existing.name.lower()
+            existing_email = existing.email.lower() if existing.email else ''
+            existing_phone = existing.phone.lower() if existing.phone else ''
+            
+            if (name == existing_name and 
+                contact_data['role'].lower() == existing.role.lower()):
+                duplicate_analysis['exact_matches'].append({
+                    'import': contact_data,
+                    'existing': existing
+                })
+            elif name in existing_name or existing_name in name:
+                duplicate_analysis['similar_names'].append({
+                    'import': contact_data,
+                    'existing': existing
+                })
+            elif email and email == existing_email:
+                duplicate_analysis['same_email'].append({
+                    'import': contact_data,
+                    'existing': existing
+                })
+            elif phone and phone == existing_phone:
+                duplicate_analysis['same_phone'].append({
+                    'import': contact_data,
+                    'existing': existing
+                })
+    
+    return duplicate_analysis
+
+if __name__ == '__main__':
+    print(f"DEBUG: App starting...")
+    print(f"DEBUG: PANDAS_AVAILABLE: {PANDAS_AVAILABLE}")
+    if PANDAS_AVAILABLE:
+        print(f"DEBUG: pandas version: {pd.__version__}")
+    
+    print("Starting Flask app...")
+    app.run(debug=True, port=5001)

@@ -1,0 +1,4 @@
+Name,Role,Company,Email,Phone,Unit,Category,Emergency,Notes
+John Smith,Manager,ABC Company,john@abc.com,(555) 123-4567,101,management,No,Test contact 1
+Jane Doe,Technician,XYZ Services,jane@xyz.com,(555) 987-6543,102,maintenance,Yes,Emergency contact
+Mike Johnson,Security,SecureGuard Inc.,mike@secure.com,(555) 456-7890,103,security,Yes,24/7 security

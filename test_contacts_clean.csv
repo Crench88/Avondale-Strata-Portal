@@ -1,0 +1,6 @@
+Name,Role,Company,Trade,Email,Phone,Unit,Category,Emergency,Notes
+John Smith,Manager,ABC Plumbing,Plumbing,john@abcplumbing.com,555-0101,A1,Vendor,No,Maintenance contractor
+Sarah Johnson,Engineer,Tech Solutions,Electrical,sarah@techsolutions.com,555-0102,B2,Service,Yes,Emergency contact
+Mike Wilson,Owner,Wilson Electric,Electrical,mike@wilsonelectric.com,555-0103,C3,Vendor,No,Electrical services
+Lisa Brown,Coordinator,Clean Services,Janitorial,lisa@cleanservices.com,555-0104,D4,Service,No,Cleaning services
+David Lee,Technician,AC Repair,Handyman,david@acrepair.com,555-0105,E5,Vendor,Yes,Air conditioning repair

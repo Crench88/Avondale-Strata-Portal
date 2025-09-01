@@ -1,0 +1,346 @@
+{% extends "base.html" %}
+
+{% block title %}Preview Contacts Import - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h2 mb-1">
+                        <i class="bi bi-eye text-primary"></i> Preview Contacts Import
+                    </h1>
+                    <p class="text-muted mb-0">Review and select contacts to import from your spreadsheet</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('contacts') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left"></i> Back to Contacts
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Duplicate Analysis -->
+    {% if duplicate_analysis.exact_matches or duplicate_analysis.similar_names or duplicate_analysis.same_email or duplicate_analysis.same_phone %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-warning">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-exclamation-triangle"></i> Duplicate Analysis
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if duplicate_analysis.exact_matches %}
+                    <div class="alert alert-danger">
+                        <h6><i class="bi bi-x-circle"></i> Exact Matches (Skip these)</h6>
+                        <p class="mb-2">The following contacts appear to be exact duplicates:</p>
+                        <ul class="mb-0">
+                            {% for match in duplicate_analysis.exact_matches %}
+                            <li><strong>{{ match.import.name }}</strong> ({{ match.import.role }}) - matches existing contact ID {{ match.existing.id }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+
+                    {% if duplicate_analysis.similar_names %}
+                    <div class="alert alert-warning">
+                        <h6><i class="bi bi-question-circle"></i> Similar Names (Review carefully)</h6>
+                        <p class="mb-2">The following contacts have similar names to existing contacts:</p>
+                        <ul class="mb-0">
+                            {% for match in duplicate_analysis.similar_names %}
+                            <li><strong>{{ match.import.name }}</strong> ({{ match.import.role }}) - similar to {{ match.existing.name }} ({{ match.existing.role }})</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+
+                    {% if duplicate_analysis.same_email %}
+                    <div class="alert alert-info">
+                        <h6><i class="bi bi-info-circle"></i> Same Email Address</h6>
+                        <p class="mb-2">The following contacts share email addresses with existing contacts:</p>
+                        <ul class="mb-0">
+                            {% for match in duplicate_analysis.same_email %}
+                            <li><strong>{{ match.import.name }}</strong> ({{ match.import.role }}) - email: {{ match.import.email }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+
+                    {% if duplicate_analysis.same_phone %}
+                    <div class="alert alert-info">
+                        <h6><i class="bi bi-info-circle"></i> Same Phone Number</h6>
+                        <p class="mb-2">The following contacts share phone numbers with existing contacts:</p>
+                        <ul class="mb-0">
+                            {% for match in duplicate_analysis.same_phone %}
+                            <li><strong>{{ match.import.name }}</strong> ({{ match.import.role }}) - phone: {{ match.import.phone }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Import Form -->
+    <form method="POST" action="{{ url_for('confirm_contacts_import') }}">
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-transparent border-0">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5 class="card-title mb-0">
+                                <i class="bi bi-table"></i> Contacts to Import ({{ preview_data|length }} total)
+                            </h5>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-outline-primary btn-sm" onclick="selectAll()">
+                                    <i class="bi bi-check-all"></i> Select All
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="deselectAll()">
+                                    <i class="bi bi-x-lg"></i> Deselect All
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th width="50">
+                                            <input type="checkbox" id="selectAllCheckbox" onchange="toggleAll(this)">
+                                        </th>
+                                        <th>Name</th>
+                                        <th>Role/Title</th>
+                                        <th>Contact Information</th>
+                                        <th>Category</th>
+                                        <th>Unit</th>
+                                        <th>Emergency</th>
+                                        <th>Notes</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for contact in preview_data %}
+                                    {% set is_duplicate = false %}
+                                    {% for match in duplicate_analysis.exact_matches %}
+                                        {% if match.import.row_id == contact.row_id %}
+                                            {% set is_duplicate = true %}
+                                        {% endif %}
+                                    {% endfor %}
+                                    
+                                    <tr class="{% if is_duplicate %}table-danger{% endif %}">
+                                        <td>
+                                            <input type="checkbox" name="selected_contacts" value="{{ contact.row_id }}" 
+                                                   class="contact-checkbox" 
+                                                   {% if is_duplicate %}disabled{% endif %}>
+                                        </td>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <div class="avatar-sm bg-primary text-white rounded-circle me-3 d-flex align-items-center justify-content-center">
+                                                    {{ contact.name[:2].upper() }}
+                                                </div>
+                                                <div>
+                                                    <div class="fw-bold">{{ contact.name }}</div>
+                                                    <small class="text-muted">Row: {{ contact.row_id + 1 }}</small>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-info">{{ contact.role }}</span>
+                                        </td>
+                                        <td>
+                                            {% if contact.email %}
+                                            <div class="mb-1">
+                                                <i class="bi bi-envelope text-muted me-1"></i>
+                                                <span class="text-decoration-none">{{ contact.email }}</span>
+                                            </div>
+                                            {% endif %}
+                                            {% if contact.phone %}
+                                            <div>
+                                                <i class="bi bi-telephone text-muted me-1"></i>
+                                                <span class="text-decoration-none">{{ contact.phone }}</span>
+                                            </div>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if contact.category %}
+                                            <span class="badge bg-secondary">{{ contact.category }}</span>
+                                            {% else %}
+                                            <span class="text-muted">N/A</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if contact.unit_number %}
+                                            <span class="badge bg-light text-dark">{{ contact.unit_number }}</span>
+                                            {% else %}
+                                            <span class="text-muted">N/A</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if contact.is_emergency_contact %}
+                                            <span class="badge bg-danger">Yes</span>
+                                            {% else %}
+                                            <span class="badge bg-secondary">No</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if contact.notes %}
+                                            <small class="text-muted">{{ contact.notes[:50] }}{% if contact.notes|length > 50 %}...{% endif %}</small>
+                                            {% else %}
+                                            <span class="text-muted">N/A</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if is_duplicate %}
+                                            <span class="badge bg-danger">Duplicate</span>
+                                            {% else %}
+                                            <span class="badge bg-success">Ready</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="row">
+            <div class="col-12">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <span class="text-muted">Selected: <span id="selectedCount">0</span> contacts</span>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <a href="{{ url_for('contacts') }}" class="btn btn-secondary">
+                                    <i class="bi bi-x-circle"></i> Cancel Import
+                                </a>
+                                <button type="submit" class="btn btn-success" id="importBtn" disabled>
+                                    <i class="bi bi-upload"></i> Import Selected Contacts
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<style>
+.avatar-sm {
+    width: 40px;
+    height: 40px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.table th {
+    border-top: none;
+    font-weight: 600;
+    color: #495057;
+    background-color: #f8f9fa;
+}
+
+.table td {
+    vertical-align: middle;
+}
+
+.contact-checkbox:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+</style>
+
+<script>
+let selectedContacts = new Set();
+
+// Update selected count
+function updateSelectedCount() {
+    const count = selectedContacts.size;
+    document.getElementById('selectedCount').textContent = count;
+    document.getElementById('importBtn').disabled = count === 0;
+}
+
+// Toggle all checkboxes
+function toggleAll(checkbox) {
+    const contactCheckboxes = document.querySelectorAll('.contact-checkbox:not(:disabled)');
+    contactCheckboxes.forEach(cb => {
+        cb.checked = checkbox.checked;
+        if (checkbox.checked) {
+            selectedContacts.add(cb.value);
+        } else {
+            selectedContacts.delete(cb.value);
+        }
+    });
+    updateSelectedCount();
+}
+
+// Select all
+function selectAll() {
+    const contactCheckboxes = document.querySelectorAll('.contact-checkbox:not(:disabled)');
+    contactCheckboxes.forEach(cb => {
+        cb.checked = true;
+        selectedContacts.add(cb.value);
+    });
+    document.getElementById('selectAllCheckbox').checked = true;
+    updateSelectedCount();
+}
+
+// Deselect all
+function deselectAll() {
+    const contactCheckboxes = document.querySelectorAll('.contact-checkbox');
+    contactCheckboxes.forEach(cb => {
+        cb.checked = false;
+        selectedContacts.delete(cb.value);
+    });
+    document.getElementById('selectAllCheckbox').checked = false;
+    updateSelectedCount();
+}
+
+// Handle individual checkbox changes
+document.addEventListener('DOMContentLoaded', function() {
+    const contactCheckboxes = document.querySelectorAll('.contact-checkbox');
+    
+    contactCheckboxes.forEach(cb => {
+        cb.addEventListener('change', function() {
+            if (this.checked) {
+                selectedContacts.add(this.value);
+            } else {
+                selectedContacts.delete(this.value);
+            }
+            updateSelectedCount();
+            
+            // Update select all checkbox
+            const allChecked = Array.from(contactCheckboxes).every(c => c.checked || c.disabled);
+            document.getElementById('selectAllCheckbox').checked = allChecked;
+        });
+    });
+    
+    updateSelectedCount();
+});
+</script>
+{% endblock %}

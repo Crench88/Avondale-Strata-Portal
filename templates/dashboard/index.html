@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">
+        <i class="bi bi-house-door text-primary"></i> Welcome, {{ current_user.first_name }}!
+    </h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <a href="{{ url_for('dashboard.renovation_apply') }}" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-plus-circle"></i> New Renovation
+            </a>
+            <a href="{{ url_for('maintenance.report') }}" class="btn btn-sm btn-outline-success">
+                <i class="bi bi-tools"></i> Report Issue
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Stats -->
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 bg-primary text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="card-title">Unit</h6>
+                        <h3 class="mb-0">{{ current_user.unit_number or 'N/A' }}</h3>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-house fs-1"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card border-0 bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="card-title">Applications</h6>
+                        <h3 class="mb-0">{{ renovation_apps|length }}</h3>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-file-text fs-1"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card border-0 bg-info text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="card-title">Role</h6>
+                        <h3 class="mb-0">{{ current_user.role.title() }}</h3>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-person-badge fs-1"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card border-0 bg-warning text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="card-title">Member Since</h6>
+                        <h3 class="mb-0">{{ current_user.created_at.strftime('%b %Y') }}</h3>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-calendar fs-1"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row g-4 mb-4">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-lightning text-warning"></i> Quick Actions
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('dashboard.renovation_apply') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-tools"></i> Apply for Renovation
+                    </a>
+                    <a href="{{ url_for('maintenance.report') }}" class="btn btn-outline-success">
+                        <i class="bi bi-wrench"></i> Report Maintenance Issue
+                    </a>
+                    <a href="{{ url_for('clubhouse.book') }}" class="btn btn-outline-info">
+                        <i class="bi bi-calendar-event"></i> Book Clubhouse
+                    </a>
+                    <a href="{{ url_for('dashboard.contacts') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-people"></i> View Contacts
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-bell text-info"></i> Recent Updates
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if recent_bylaws %}
+                    <h6 class="text-muted">Latest Bylaws</h6>
+                    {% for bylaw in recent_bylaws[:3] %}
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="bi bi-file-text text-primary me-2"></i>
+                            <a href="{{ url_for('dashboard.bylaw_detail', bylaw_id=bylaw.id) }}" class="text-decoration-none">
+                                {{ bylaw.title }}
+                            </a>
+                            <small class="text-muted ms-auto">{{ bylaw.updated_at.strftime('%b %d') }}</small>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted">No recent bylaws</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Renovation Applications -->
+<div class="row g-4 mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-file-text text-primary"></i> My Renovation Applications
+                </h5>
+                <a href="{{ url_for('dashboard.renovation_apply') }}" class="btn btn-sm btn-primary">
+                    <i class="bi bi-plus-circle"></i> New Application
+                </a>
+            </div>
+            <div class="card-body">
+                {% if renovation_apps %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Unit</th>
+                                    <th>Description</th>
+                                    <th>Start Date</th>
+                                    <th>End Date</th>
+                                    <th>Status</th>
+                                    <th>Submitted</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for app in renovation_apps[:5] %}
+                                <tr>
+                                    <td>{{ app.unit_number }}</td>
+                                    <td>
+                                        <span class="text-truncate d-inline-block" style="max-width: 200px;" title="{{ app.description }}">
+                                            {{ app.description }}
+                                        </span>
+                                    </td>
+                                    <td>{{ app.start_date.strftime('%b %d, %Y') }}</td>
+                                    <td>{{ app.end_date.strftime('%b %d, %Y') }}</td>
+                                    <td>
+                                        <span class="badge bg-{{ 'success' if app.status == 'approved' else 'warning' if app.status == 'pending' else 'danger' }}">
+                                            {{ app.status.title() }}
+                                        </span>
+                                    </td>
+                                    <td>{{ app.submitted_at.strftime('%b %d, %Y') }}</td>
+                                    <td>
+                                        <a href="{{ url_for('dashboard.renovation_detail', app_id=app.id) }}" class="btn btn-sm btn-outline-primary">
+                                            <i class="bi bi-eye"></i> View
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% if renovation_apps|length > 5 %}
+                        <div class="text-center mt-3">
+                            <a href="#" class="btn btn-outline-primary">View All Applications</a>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="bi bi-file-text text-muted fs-1"></i>
+                        <p class="text-muted mt-2">No renovation applications yet</p>
+                        <a href="{{ url_for('dashboard.renovation_apply') }}" class="btn btn-primary">
+                            <i class="bi bi-plus-circle"></i> Apply for Renovation
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Links -->
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-calendar-event text-primary fs-1 mb-3"></i>
+                <h5 class="card-title">Clubhouse</h5>
+                <p class="card-text">Book the clubhouse for your events and view upcoming community activities.</p>
+                <a href="{{ url_for('clubhouse.index') }}" class="btn btn-primary">Go to Clubhouse</a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-tree text-success fs-1 mb-3"></i>
+                <h5 class="card-title">Play Park</h5>
+                <p class="card-text">View play park rules and report maintenance issues for the children's area.</p>
+                <a href="{{ url_for('playpark.index') }}" class="btn btn-success">Go to Play Park</a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-recycle text-info fs-1 mb-3"></i>
+                <h5 class="card-title">Garbage & Recycling</h5>
+                <p class="card-text">Check your tote inventory and view recycling guidelines and schedules.</p>
+                <a href="{{ url_for('garbage.index') }}" class="btn btn-info">Go to Garbage</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Contact - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="card-title mb-0">
+                        <i class="bi bi-pencil"></i> Edit Contact
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Full Name *</label>
+                                <input type="text" class="form-control" name="name" value="{{ contact.name }}" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Role/Title *</label>
+                                <input type="text" class="form-control" name="role" value="{{ contact.role }}" required>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Email</label>
+                                <input type="email" class="form-control" name="email" value="{{ contact.email or '' }}">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Phone</label>
+                                <input type="tel" class="form-control" name="phone" value="{{ contact.phone or '' }}">
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Unit Number</label>
+                                <input type="text" class="form-control" name="unit_number" value="{{ contact.unit_number or '' }}" placeholder="e.g., 101, A2">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Category</label>
+                                <select class="form-select" name="category">
+                                    <option value="">Select Category</option>
+                                    <option value="maintenance" {% if contact.category == 'maintenance' %}selected{% endif %}>Maintenance</option>
+                                    <option value="management" {% if contact.category == 'management' %}selected{% endif %}>Property Management</option>
+                                    <option value="security" {% if contact.category == 'security' %}selected{% endif %}>Security</option>
+                                    <option value="utilities" {% if contact.category == 'utilities' %}selected{% endif %}>Utilities</option>
+                                    <option value="resident" {% if contact.category == 'resident' %}selected{% endif %}>Resident</option>
+                                    <option value="other" {% if contact.category == 'other' %}selected{% endif %}>Other</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Company Name</label>
+                                <input type="text" class="form-control" name="company_name" value="{{ contact.company_name or '' }}" placeholder="e.g., ABC Contracting Ltd.">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Trade</label>
+                                <select class="form-select" name="trade">
+                                    <option value="">Select Trade</option>
+                                    <option value="Appraisal" {% if contact.trade == 'Appraisal' %}selected{% endif %}>Appraisal</option>
+                                    <option value="Arborist" {% if contact.trade == 'Arborist' %}selected{% endif %}>Arborist</option>
+                                    <option value="Block Watch" {% if contact.trade == 'Block Watch' %}selected{% endif %}>Block Watch</option>
+                                    <option value="Concrete Crack" {% if contact.trade == 'Concrete Crack' %}selected{% endif %}>Concrete Crack</option>
+                                    <option value="Concrete Lifting" {% if contact.trade == 'Concrete Lifting' %}selected{% endif %}>Concrete Lifting</option>
+                                    <option value="Electrical" {% if contact.trade == 'Electrical' %}selected{% endif %}>Electrical</option>
+                                    <option value="Emergency Rep" {% if contact.trade == 'Emergency Rep' %}selected{% endif %}>Emergency Rep</option>
+                                    <option value="Enterphone" {% if contact.trade == 'Enterphone' %}selected{% endif %}>Enterphone</option>
+                                    <option value="Fencing" {% if contact.trade == 'Fencing' %}selected{% endif %}>Fencing</option>
+                                    <option value="Fire Safety" {% if contact.trade == 'Fire Safety' %}selected{% endif %}>Fire Safety</option>
+                                    <option value="Garage Doors" {% if contact.trade == 'Garage Doors' %}selected{% endif %}>Garage Doors</option>
+                                    <option value="Garbage" {% if contact.trade == 'Garbage' %}selected{% endif %}>Garbage</option>
+                                    <option value="Gas" {% if contact.trade == 'Gas' %}selected{% endif %}>Gas</option>
+                                    <option value="Gates" {% if contact.trade == 'Gates' %}selected{% endif %}>Gates</option>
+                                    <option value="Gutter Cleaning" {% if contact.trade == 'Gutter Cleaning' %}selected{% endif %}>Gutter Cleaning</option>
+                                    <option value="Gutters" {% if contact.trade == 'Gutters' %}selected{% endif %}>Gutters</option>
+                                    <option value="Handyman" {% if contact.trade == 'Handyman' %}selected{% endif %}>Handyman</option>
+                                    <option value="Hydrants" {% if contact.trade == 'Hydrants' %}selected{% endif %}>Hydrants</option>
+                                    <option value="Insurance" {% if contact.trade == 'Insurance' %}selected{% endif %}>Insurance</option>
+                                    <option value="Irrigation System" {% if contact.trade == 'Irrigation System' %}selected{% endif %}>Irrigation System</option>
+                                    <option value="Janitorial" {% if contact.trade == 'Janitorial' %}selected{% endif %}>Janitorial</option>
+                                    <option value="Landscaping" {% if contact.trade == 'Landscaping' %}selected{% endif %}>Landscaping</option>
+                                    <option value="Locksmith" {% if contact.trade == 'Locksmith' %}selected{% endif %}>Locksmith</option>
+                                    <option value="Mail" {% if contact.trade == 'Mail' %}selected{% endif %}>Mail</option>
+                                    <option value="Patio Concrete" {% if contact.trade == 'Patio Concrete' %}selected{% endif %}>Patio Concrete</option>
+                                    <option value="Pest Control" {% if contact.trade == 'Pest Control' %}selected{% endif %}>Pest Control</option>
+                                    <option value="Plumbing" {% if contact.trade == 'Plumbing' %}selected{% endif %}>Plumbing</option>
+                                    <option value="Recycling" {% if contact.trade == 'Recycling' %}selected{% endif %}>Recycling</option>
+                                    <option value="Remotes for Gate" {% if contact.trade == 'Remotes for Gate' %}selected{% endif %}>Remotes for Gate</option>
+                                    <option value="Roofing" {% if contact.trade == 'Roofing' %}selected{% endif %}>Roofing</option>
+                                    <option value="Roadway Paving" {% if contact.trade == 'Roadway Paving' %}selected{% endif %}>Roadway Paving</option>
+                                    <option value="Road Seal Coat" {% if contact.trade == 'Road Seal Coat' %}selected{% endif %}>Road Seal Coat</option>
+                                    <option value="Schafer Beetles" {% if contact.trade == 'Schafer Beetles' %}selected{% endif %}>Schafer Beetles</option>
+                                    <option value="Snow Removal" {% if contact.trade == 'Snow Removal' %}selected{% endif %}>Snow Removal</option>
+                                    <option value="Strata Agents" {% if contact.trade == 'Strata Agents' %}selected{% endif %}>Strata Agents</option>
+                                    <option value="Tree Service" {% if contact.trade == 'Tree Service' %}selected{% endif %}>Tree Service</option>
+                                    <option value="Tree Removal" {% if contact.trade == 'Tree Removal' %}selected{% endif %}>Tree Removal</option>
+                                    <option value="Window Glass" {% if contact.trade == 'Window Glass' %}selected{% endif %}>Window Glass</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="is_emergency_contact" id="emergencyContact" {% if contact.is_emergency_contact %}checked{% endif %}>
+                                <label class="form-check-label" for="emergencyContact">
+                                    Emergency Contact
+                                </label>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Notes</label>
+                            <textarea class="form-control" name="notes" rows="3" placeholder="Additional information about this contact...">{{ contact.notes or '' }}</textarea>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <a href="{{ url_for('contacts') }}" class="btn btn-secondary">
+                                <i class="bi bi-arrow-left"></i> Back to Contacts
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check"></i> Update Contact
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

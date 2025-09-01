@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Welcome - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <!-- Hero Section -->
+    <div class="hero-section text-center text-white py-5">
+        <div class="container">
+            <h1 class="display-4 fw-bold mb-4">Welcome to Avondale Strata Portal</h1>
+            <p class="lead mb-4">Your comprehensive community management platform</p>
+            {% if not current_user.is_authenticated %}
+            <div class="d-flex justify-content-center gap-3">
+                <a href="{{ url_for('register') }}" class="btn btn-outline-light btn-lg px-4 gap-3">Register</a>
+                <a href="{{ url_for('login') }}" class="btn btn-primary btn-lg px-4 gap-3">Sign In</a>
+            </div>
+            {% else %}
+            <div class="d-flex justify-content-center">
+                <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-lg px-4 gap-3">Go to Dashboard</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Features Section -->
+    <div class="container py-5">
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="feature-card text-center p-4">
+                    <div class="feature-icon mb-3">
+                        <i class="bi bi-people-fill text-primary" style="font-size: 3rem;"></i>
+                    </div>
+                    <h4>Community Management</h4>
+                    <p>Efficiently manage residents, council members, and community affairs.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="feature-card text-center p-4">
+                    <div class="feature-icon mb-3">
+                        <i class="bi bi-calendar-event text-success" style="font-size: 3rem;"></i>
+                    </div>
+                    <h4>Facility Booking</h4>
+                    <p>Book clubhouse, manage events, and coordinate community activities.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="feature-card text-center p-4">
+                    <div class="feature-icon mb-3">
+                        <i class="bi bi-tools text-warning" style="font-size: 3rem;"></i>
+                    </div>
+                    <h4>Maintenance Tracking</h4>
+                    <p>Report and track maintenance issues across the community.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
