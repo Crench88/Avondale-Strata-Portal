@@ -55,11 +55,15 @@ class Contact(db.Model):
     company_name = db.Column(db.String(100), default='')
     email = db.Column(db.String(120))
     phone = db.Column(db.String(20))
+    secondary_phone = db.Column(db.String(20))
+    gate_code = db.Column(db.String(20))
+    emergency_gate_code = db.Column(db.String(20))
     unit_number = db.Column(db.String(10))
     category = db.Column(db.String(50), default='')
     trade = db.Column(db.String(50), default='')
     notes = db.Column(db.Text, default='')
     is_emergency_contact = db.Column(db.Boolean, default=False)
+    contact_type = db.Column(db.String(20), default='business')  # 'resident' or 'business'
     created_at = db.Column(db.DateTime, default=datetime.now)
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
 
@@ -157,8 +161,22 @@ def dashboard():
 @app.route('/contacts')
 @login_required
 def contacts():
-    contacts_list = Contact.query.order_by(Contact.name).all()
-    return render_template('contacts.html', contacts=contacts_list)
+    # Get residents sorted by unit number, then by name
+    residents = Contact.query.filter_by(contact_type='resident').order_by(
+        Contact.unit_number.asc().nullslast(),
+        Contact.name.asc()
+    ).all()
+    
+    # Get business contacts sorted by name
+    business_contacts = Contact.query.filter_by(contact_type='business').order_by(Contact.name).all()
+    
+    # Get legacy contacts (without contact_type set) sorted by name
+    legacy_contacts = Contact.query.filter(Contact.contact_type.is_(None)).order_by(Contact.name).all()
+    
+    return render_template('contacts.html', 
+                         residents=residents, 
+                         business_contacts=business_contacts,
+                         legacy_contacts=legacy_contacts)
 
 @app.route('/add_contact', methods=['POST'])
 @login_required
@@ -173,15 +191,21 @@ def add_contact():
         company_name = request.form.get('company_name', '')
         email = request.form.get('email')
         phone = request.form.get('phone')
+        secondary_phone = request.form.get('secondary_phone')
+        gate_code = request.form.get('gate_code')
+        emergency_gate_code = request.form.get('emergency_gate_code')
         unit_number = request.form.get('unit_number')
         category = request.form.get('category')
         trade = request.form.get('trade', '')
         notes = request.form.get('notes')
         is_emergency_contact = request.form.get('is_emergency_contact') == 'on'
+        contact_type = request.form.get('contact_type', 'business')
         
-        if not name or not role:
-            flash('Name and role are required.', 'danger')
+        if not name:
+            flash('Name is required.', 'danger')
             return redirect(url_for('contacts'))
+        
+        # Role is optional for both business contacts and residents
         
         contact = Contact(
             name=name,
@@ -189,11 +213,15 @@ def add_contact():
             company_name=company_name,
             email=email,
             phone=phone,
+            secondary_phone=secondary_phone,
+            gate_code=gate_code,
+            emergency_gate_code=emergency_gate_code,
             unit_number=unit_number,
             category=category,
             trade=trade,
             notes=notes,
-            is_emergency_contact=is_emergency_contact
+            is_emergency_contact=is_emergency_contact,
+            contact_type=contact_type
         )
         
         db.session.add(contact)
@@ -223,11 +251,15 @@ def edit_contact(contact_id):
         contact.company_name = request.form.get('company_name', '')
         contact.email = request.form.get('email')
         contact.phone = request.form.get('phone')
+        contact.secondary_phone = request.form.get('secondary_phone')
+        contact.gate_code = request.form.get('gate_code')
+        contact.emergency_gate_code = request.form.get('emergency_gate_code')
         contact.unit_number = request.form.get('unit_number')
         contact.category = request.form.get('category')
         contact.trade = request.form.get('trade', '')
         contact.notes = request.form.get('notes')
         contact.is_emergency_contact = request.form.get('is_emergency_contact') == 'on'
+        contact.contact_type = request.form.get('contact_type', 'business')
         contact.updated_at = datetime.now()
         
         db.session.commit()
@@ -329,17 +361,25 @@ def confirm_contacts_import():
         for contact_data in preview_data:
             if str(contact_data.get('row_id')) in selected_contacts:
                 try:
+                    # Determine contact type based on category or other indicators
+                    contact_type = 'business'  # default
+                    if contact_data.get('category', '').lower() == 'resident':
+                        contact_type = 'resident'
+                    
                     contact = Contact(
                         name=contact_data['name'],
                         role=contact_data['role'],
                         company_name=contact_data.get('company_name', ''),
                         email=contact_data.get('email', ''),
                         phone=contact_data.get('phone', ''),
+                        secondary_phone=contact_data.get('secondary_phone', ''),
+                        gate_code=contact_data.get('gate_code', ''),
                         unit_number=contact_data.get('unit_number', ''),
                         category=contact_data.get('category', ''),
                         trade=contact_data.get('trade', ''),
                         notes=contact_data.get('notes', ''),
-                        is_emergency_contact=contact_data.get('is_emergency_contact', False)
+                        is_emergency_contact=contact_data.get('is_emergency_contact', False),
+                        contact_type=contact_type
                     )
                     db.session.add(contact)
                     imported_count += 1
@@ -393,9 +433,11 @@ def create_sample_contacts():
     
     try:
         sample_contacts = [
-            Contact(name='John Smith', role='Property Manager', company_name='ABC Property Management', email='john@example.com', phone='(555) 123-4567', category='management', notes='Main property manager'),
-            Contact(name='Jane Doe', role='Maintenance', company_name='XYZ Maintenance Services', email='jane@example.com', phone='(555) 987-6543', category='maintenance', notes='Emergency maintenance contact', is_emergency_contact=True),
-            Contact(name='Mike Johnson', role='Security', company_name='SecureGuard Inc.', email='mike@secureguard.com', phone='(555) 456-7890', category='security', notes='24/7 security services', is_emergency_contact=True)
+            Contact(name='John Smith', role='Property Manager', company_name='ABC Property Management', email='john@example.com', phone='(555) 123-4567', category='management', notes='Main property manager', contact_type='business'),
+            Contact(name='Jane Doe', role='Maintenance', company_name='XYZ Maintenance Services', email='jane@example.com', phone='(555) 987-6543', category='maintenance', notes='Emergency maintenance contact', is_emergency_contact=True, contact_type='business'),
+            Contact(name='Mike Johnson', role='Security', company_name='SecureGuard Inc.', email='mike@secureguard.com', phone='(555) 456-7890', category='security', notes='24/7 security services', is_emergency_contact=True, contact_type='business'),
+            Contact(name='Sarah Wilson', role='', company_name='', email='sarah.wilson@email.com', phone='(555) 234-5678', secondary_phone='(555) 234-5679', gate_code='1234', unit_number='101', category='resident', notes='Unit 101 resident', contact_type='resident'),
+            Contact(name='Robert Chen', role='', company_name='', email='robert.chen@email.com', phone='(555) 345-6789', secondary_phone='(555) 345-6790', gate_code='5678', unit_number='205', category='resident', notes='Unit 205 resident', contact_type='resident')
         ]
         
         for contact in sample_contacts:

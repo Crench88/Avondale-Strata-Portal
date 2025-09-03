@@ -16,12 +16,26 @@
                     <form method="POST">
                         <div class="row">
                             <div class="col-md-6 mb-3">
+                                <label class="form-label">Contact Type *</label>
+                                <select class="form-select" name="contact_type" required onchange="toggleRoleField()">
+                                    <option value="">Select Type</option>
+                                    <option value="resident" {% if contact.contact_type == 'resident' %}selected{% endif %}>Resident</option>
+                                    <option value="business" {% if contact.contact_type == 'business' %}selected{% endif %}>Business Contact</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
                                 <label class="form-label">Full Name *</label>
                                 <input type="text" class="form-control" name="name" value="{{ contact.name }}" required>
                             </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3" id="roleField">
+                                <label class="form-label">Role/Title <span id="roleRequired" class="text-danger" style="display: none;">*</span></label>
+                                <input type="text" class="form-control" id="contactRole" name="role" value="{{ contact.role or '' }}" placeholder="Optional">
+                            </div>
                             <div class="col-md-6 mb-3">
-                                <label class="form-label">Role/Title *</label>
-                                <input type="text" class="form-control" name="role" value="{{ contact.role }}" required>
+                                <label class="form-label">Unit Number</label>
+                                <input type="text" class="form-control" name="unit_number" value="{{ contact.unit_number or '' }}" placeholder="e.g., 101, A2">
                             </div>
                         </div>
                         <div class="row">
@@ -30,14 +44,30 @@
                                 <input type="email" class="form-control" name="email" value="{{ contact.email or '' }}">
                             </div>
                             <div class="col-md-6 mb-3">
-                                <label class="form-label">Phone</label>
-                                <input type="tel" class="form-control" name="phone" value="{{ contact.phone or '' }}">
+                                <label class="form-label">Main Phone</label>
+                                <input type="tel" class="form-control" id="contactPhone" name="phone" value="{{ contact.phone or '' }}" oninput="formatEmergencyGateCode()">
                             </div>
                         </div>
                         <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Unit Number</label>
-                                <input type="text" class="form-control" name="unit_number" value="{{ contact.unit_number or '' }}" placeholder="e.g., 101, A2">
+                            <div class="col-md-6 mb-3" id="secondaryPhoneField" style="display: none;">
+                                <label class="form-label">Secondary Phone</label>
+                                <input type="tel" class="form-control" name="secondary_phone" value="{{ contact.secondary_phone or '' }}">
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3" id="gateCodeField" style="display: none;">
+                                <label class="form-label">Gate Code</label>
+                                <input type="text" class="form-control" name="gate_code" value="{{ contact.gate_code or '' }}" placeholder="e.g., 1234">
+                            </div>
+                            <div class="col-md-6 mb-3" id="emergencyGateCodeField" style="display: none;">
+                                <label class="form-label">Emergency Gate Code</label>
+                                <input type="text" class="form-control" id="contactEmergencyGateCode" name="emergency_gate_code" value="{{ contact.emergency_gate_code or '' }}" placeholder="**1234" readonly>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3" id="companyField">
+                                <label class="form-label">Company Name</label>
+                                <input type="text" class="form-control" name="company_name" value="{{ contact.company_name or '' }}" placeholder="e.g., ABC Contracting Ltd.">
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Category</label>
@@ -47,16 +77,11 @@
                                     <option value="management" {% if contact.category == 'management' %}selected{% endif %}>Property Management</option>
                                     <option value="security" {% if contact.category == 'security' %}selected{% endif %}>Security</option>
                                     <option value="utilities" {% if contact.category == 'utilities' %}selected{% endif %}>Utilities</option>
-                                    <option value="resident" {% if contact.category == 'resident' %}selected{% endif %}>Resident</option>
                                     <option value="other" {% if contact.category == 'other' %}selected{% endif %}>Other</option>
                                 </select>
                             </div>
                         </div>
                         <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Company Name</label>
-                                <input type="text" class="form-control" name="company_name" value="{{ contact.company_name or '' }}" placeholder="e.g., ABC Contracting Ltd.">
-                            </div>
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Trade</label>
                                 <select class="form-select" name="trade">
@@ -128,4 +153,85 @@
         </div>
     </div>
 </div>
+
+<script>
+// Toggle role field based on contact type
+function toggleRoleField() {
+    const contactType = document.querySelector('select[name="contact_type"]').value;
+    const roleField = document.getElementById('roleField');
+    const roleRequired = document.getElementById('roleRequired');
+    const companyField = document.getElementById('companyField');
+    const contactRole = document.getElementById('contactRole');
+    const secondaryPhoneField = document.getElementById('secondaryPhoneField');
+    const gateCodeField = document.getElementById('gateCodeField');
+    const emergencyGateCodeField = document.getElementById('emergencyGateCodeField');
+    const categoryField = document.querySelector('select[name="category"]').closest('.col-md-6');
+    const tradeField = document.querySelector('select[name="trade"]').closest('.col-md-6');
+    
+    if (contactType === 'resident') {
+        // For residents, role is optional
+        roleRequired.style.display = 'none';
+        contactRole.required = false;
+        contactRole.placeholder = 'Optional (e.g., Owner, Tenant)';
+        companyField.style.display = 'none';
+        // Show resident-specific fields
+        secondaryPhoneField.style.display = 'block';
+        gateCodeField.style.display = 'block';
+        emergencyGateCodeField.style.display = 'block';
+        // Hide business-specific fields
+        categoryField.style.display = 'none';
+        tradeField.style.display = 'none';
+    } else if (contactType === 'business') {
+        // For business contacts, role is now optional
+        roleRequired.style.display = 'none';
+        contactRole.required = false;
+        contactRole.placeholder = 'Optional (e.g., Property Manager, Maintenance)';
+        companyField.style.display = 'block';
+        // Hide resident-specific fields
+        secondaryPhoneField.style.display = 'none';
+        gateCodeField.style.display = 'none';
+        emergencyGateCodeField.style.display = 'none';
+        // Show business-specific fields
+        categoryField.style.display = 'block';
+        tradeField.style.display = 'block';
+    } else {
+        // Default state
+        roleRequired.style.display = 'none';
+        contactRole.required = false;
+        contactRole.placeholder = 'Optional';
+        companyField.style.display = 'block';
+        // Hide resident-specific fields
+        secondaryPhoneField.style.display = 'none';
+        gateCodeField.style.display = 'none';
+        emergencyGateCodeField.style.display = 'none';
+        // Show business-specific fields
+        categoryField.style.display = 'block';
+        tradeField.style.display = 'block';
+    }
+}
+
+// Format emergency gate code from main phone number
+function formatEmergencyGateCode() {
+    const mainPhone = document.getElementById('contactPhone').value;
+    const emergencyGateCode = document.getElementById('contactEmergencyGateCode');
+    
+    // Extract only digits from phone number
+    const digits = mainPhone.replace(/\D/g, '');
+    
+    if (digits.length >= 4) {
+        // Get last 4 digits and format as **1234
+        const lastFour = digits.slice(-4);
+        emergencyGateCode.value = `**${lastFour}`;
+    } else {
+        emergencyGateCode.value = '';
+    }
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    toggleRoleField();
+    // Format emergency gate code on page load if phone number exists
+    formatEmergencyGateCode();
+});
+</script>
 {% endblock %}

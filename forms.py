@@ -29,11 +29,15 @@ class RenovationApplicationForm(FlaskForm):
 
 class ContactForm(FlaskForm):
     name = StringField('Name', validators=[DataRequired(), Length(max=100)])
-    role = StringField('Role', validators=[DataRequired(), Length(max=50)])
+    role = StringField('Role', validators=[Optional(), Length(max=50)])
     email = StringField('Email', validators=[Optional(), Email()])
     phone = StringField('Phone', validators=[Optional(), Length(max=20)])
     unit_number = StringField('Unit Number', validators=[Optional(), Length(max=10)])
     is_emergency_contact = BooleanField('Emergency Contact')
+    contact_type = SelectField('Contact Type', choices=[
+        ('business', 'Business Contact'),
+        ('resident', 'Resident')
+    ], validators=[DataRequired()])
     submit = SubmitField('Add Contact')
 
 class BylawForm(FlaskForm):
