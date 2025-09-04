@@ -74,6 +74,7 @@
                                 <select class="form-select" name="category">
                                     <option value="">Select Category</option>
                                     <option value="maintenance" {% if contact.category == 'maintenance' %}selected{% endif %}>Maintenance</option>
+                                    <option value="ground_maintenance" {% if contact.category == 'ground_maintenance' %}selected{% endif %}>Ground Maintenance</option>
                                     <option value="management" {% if contact.category == 'management' %}selected{% endif %}>Property Management</option>
                                     <option value="security" {% if contact.category == 'security' %}selected{% endif %}>Security</option>
                                     <option value="utilities" {% if contact.category == 'utilities' %}selected{% endif %}>Utilities</option>
