@@ -127,7 +127,7 @@
                                 <i class="bi bi-house-door"></i> Residents
                                 <span class="badge bg-light text-success ms-2">{{ residents|length }}</span>
                             </span>
-                            <i class="bi bi-chevron-down ms-2" id="residentsChevron"></i>
+                            <i class="bi bi-chevron-down ms-2" id="residentsSectionChevron"></i>
                         </h5>
                         {% if current_user.role in ['council', 'admin'] %}
                         <div class="d-flex gap-2">
@@ -255,7 +255,7 @@
                             <i class="bi bi-building"></i> Business Contacts
                             <span class="badge bg-light text-primary ms-2">{{ business_contacts|length }}</span>
                         </span>
-                        <i class="bi bi-chevron-down" id="businessContactsChevron"></i>
+                        <i class="bi bi-chevron-down" id="businessContactsSectionChevron"></i>
                     </h5>
                 </div>
                 <div class="card-body" id="businessContactsSection">
@@ -374,7 +374,7 @@
                             <span class="badge bg-light text-warning ms-2">{{ legacy_contacts|length }}</span>
                             <small class="ms-2">(Please update these contacts to specify their type)</small>
                         </span>
-                        <i class="bi bi-chevron-down" id="legacyContactsChevron"></i>
+                        <i class="bi bi-chevron-down" id="legacyContactsSectionChevron"></i>
                     </h5>
                 </div>
                 <div class="card-body" id="legacyContactsSection">
@@ -998,7 +998,7 @@ function filterContacts() {
     
     // Handle residents section visibility
     const residentsSection = document.getElementById('residentsSection');
-    const residentsChevron = document.getElementById('residentsChevron');
+    const residentsChevron = document.getElementById('residentsSectionChevron');
     if (residentsSection && residentsChevron) {
         console.log('Residents section logic:', { residentsVisible, searchTerm, categoryFilter });
         if (residentsVisible > 0) {
@@ -1054,7 +1054,7 @@ function filterContacts() {
     
     // Handle business contacts section visibility
     const businessSection = document.getElementById('businessContactsSection');
-    const businessChevron = document.getElementById('businessContactsChevron');
+    const businessChevron = document.getElementById('businessContactsSectionChevron');
     if (businessSection && businessChevron) {
         console.log('Business section logic:', { businessVisible, searchTerm, categoryFilter });
         if (!searchTerm && !categoryFilter) {
@@ -1116,7 +1116,7 @@ function filterContacts() {
     
     // Handle legacy contacts section visibility
     const legacySection = document.getElementById('legacyContactsSection');
-    const legacyChevron = document.getElementById('legacyContactsChevron');
+    const legacyChevron = document.getElementById('legacyContactsSectionChevron');
     if (legacySection && legacyChevron) {
         if (legacyVisible > 0) {
             // Show section if there are visible results

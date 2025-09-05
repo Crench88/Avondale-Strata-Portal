@@ -96,6 +96,22 @@ class Contact(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.now)
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
 
+class ContactCategory(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(50), unique=True, nullable=False)
+    description = db.Column(db.String(200))
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+
+class ContactTrade(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(50), unique=True, nullable=False)
+    description = db.Column(db.String(200))
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+
 # Maintenance model
 class Maintenance(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -843,6 +859,242 @@ def update_maintenance_status(maintenance_id):
     flash(f'Maintenance request status updated to {new_status}!', 'success')
     return redirect(url_for('maintenance'))
 
+# Contact Options Maintenance Routes
+@app.route('/maintenance/contact_options')
+@login_required
+def contact_options_maintenance():
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    categories = ContactCategory.query.order_by(ContactCategory.name).all()
+    trades = ContactTrade.query.order_by(ContactTrade.name).all()
+    return render_template('maintenance.html', categories=categories, trades=trades)
+
+@app.route('/maintenance/add_category', methods=['POST'])
+@login_required
+def add_category():
+    if current_user.role not in ['council', 'admin']:
+        return {'success': False, 'message': 'Access denied'}, 403
+    
+    try:
+        data = request.get_json()
+        name = data.get('name', '').strip()
+        description = data.get('description', '').strip()
+        is_active = data.get('is_active', True)
+        
+        if not name:
+            return {'success': False, 'message': 'Name is required'}
+        
+        # Check if category already exists
+        existing = ContactCategory.query.filter_by(name=name).first()
+        if existing:
+            return {'success': False, 'message': 'Category already exists'}
+        
+        category = ContactCategory(
+            name=name,
+            description=description,
+            is_active=is_active
+        )
+        
+        db.session.add(category)
+        db.session.commit()
+        
+        return {'success': True, 'message': 'Category added successfully'}
+        
+    except Exception as e:
+        db.session.rollback()
+        return {'success': False, 'message': str(e)}
+
+@app.route('/maintenance/add_trade', methods=['POST'])
+@login_required
+def add_trade():
+    if current_user.role not in ['council', 'admin']:
+        return {'success': False, 'message': 'Access denied'}, 403
+    
+    try:
+        data = request.get_json()
+        name = data.get('name', '').strip()
+        description = data.get('description', '').strip()
+        is_active = data.get('is_active', True)
+        
+        if not name:
+            return {'success': False, 'message': 'Name is required'}
+        
+        # Check if trade already exists
+        existing = ContactTrade.query.filter_by(name=name).first()
+        if existing:
+            return {'success': False, 'message': 'Trade already exists'}
+        
+        trade = ContactTrade(
+            name=name,
+            description=description,
+            is_active=is_active
+        )
+        
+        db.session.add(trade)
+        db.session.commit()
+        
+        return {'success': True, 'message': 'Trade added successfully'}
+        
+    except Exception as e:
+        db.session.rollback()
+        return {'success': False, 'message': str(e)}
+
+@app.route('/maintenance/edit_category/<int:category_id>', methods=['POST'])
+@login_required
+def edit_category(category_id):
+    if current_user.role not in ['council', 'admin']:
+        return {'success': False, 'message': 'Access denied'}, 403
+    
+    try:
+        category = ContactCategory.query.get_or_404(category_id)
+        data = request.get_json()
+        
+        name = data.get('name', '').strip()
+        description = data.get('description', '').strip()
+        is_active = data.get('is_active', True)
+        
+        if not name:
+            return {'success': False, 'message': 'Name is required'}
+        
+        # Check if another category with this name exists
+        existing = ContactCategory.query.filter(ContactCategory.name == name, ContactCategory.id != category_id).first()
+        if existing:
+            return {'success': False, 'message': 'Category name already exists'}
+        
+        category.name = name
+        category.description = description
+        category.is_active = is_active
+        category.updated_at = datetime.now()
+        
+        db.session.commit()
+        
+        return {'success': True, 'message': 'Category updated successfully'}
+        
+    except Exception as e:
+        db.session.rollback()
+        return {'success': False, 'message': str(e)}
+
+@app.route('/maintenance/edit_trade/<int:trade_id>', methods=['POST'])
+@login_required
+def edit_trade(trade_id):
+    if current_user.role not in ['council', 'admin']:
+        return {'success': False, 'message': 'Access denied'}, 403
+    
+    try:
+        trade = ContactTrade.query.get_or_404(trade_id)
+        data = request.get_json()
+        
+        name = data.get('name', '').strip()
+        description = data.get('description', '').strip()
+        is_active = data.get('is_active', True)
+        
+        if not name:
+            return {'success': False, 'message': 'Name is required'}
+        
+        # Check if another trade with this name exists
+        existing = ContactTrade.query.filter(ContactTrade.name == name, ContactTrade.id != trade_id).first()
+        if existing:
+            return {'success': False, 'message': 'Trade name already exists'}
+        
+        trade.name = name
+        trade.description = description
+        trade.is_active = is_active
+        trade.updated_at = datetime.now()
+        
+        db.session.commit()
+        
+        return {'success': True, 'message': 'Trade updated successfully'}
+        
+    except Exception as e:
+        db.session.rollback()
+        return {'success': False, 'message': str(e)}
+
+@app.route('/maintenance/toggle_category/<int:category_id>', methods=['POST'])
+@login_required
+def toggle_category(category_id):
+    if current_user.role not in ['council', 'admin']:
+        return {'success': False, 'message': 'Access denied'}, 403
+    
+    try:
+        category = ContactCategory.query.get_or_404(category_id)
+        category.is_active = not category.is_active
+        category.updated_at = datetime.now()
+        
+        db.session.commit()
+        
+        return {'success': True, 'message': f'Category {"activated" if category.is_active else "deactivated"} successfully'}
+        
+    except Exception as e:
+        db.session.rollback()
+        return {'success': False, 'message': str(e)}
+
+@app.route('/maintenance/toggle_trade/<int:trade_id>', methods=['POST'])
+@login_required
+def toggle_trade(trade_id):
+    if current_user.role not in ['council', 'admin']:
+        return {'success': False, 'message': 'Access denied'}, 403
+    
+    try:
+        trade = ContactTrade.query.get_or_404(trade_id)
+        trade.is_active = not trade.is_active
+        trade.updated_at = datetime.now()
+        
+        db.session.commit()
+        
+        return {'success': True, 'message': f'Trade {"activated" if trade.is_active else "deactivated"} successfully'}
+        
+    except Exception as e:
+        db.session.rollback()
+        return {'success': False, 'message': str(e)}
+
+@app.route('/maintenance/delete_category/<int:category_id>', methods=['POST'])
+@login_required
+def delete_category(category_id):
+    if current_user.role not in ['council', 'admin']:
+        return {'success': False, 'message': 'Access denied'}, 403
+    
+    try:
+        category = ContactCategory.query.get_or_404(category_id)
+        
+        # Check if category is in use
+        contacts_using = Contact.query.filter_by(category=category.name).count()
+        if contacts_using > 0:
+            return {'success': False, 'message': f'Cannot delete category. It is used by {contacts_using} contact(s).'}
+        
+        db.session.delete(category)
+        db.session.commit()
+        
+        return {'success': True, 'message': 'Category deleted successfully'}
+        
+    except Exception as e:
+        db.session.rollback()
+        return {'success': False, 'message': str(e)}
+
+@app.route('/maintenance/delete_trade/<int:trade_id>', methods=['POST'])
+@login_required
+def delete_trade(trade_id):
+    if current_user.role not in ['council', 'admin']:
+        return {'success': False, 'message': 'Access denied'}, 403
+    
+    try:
+        trade = ContactTrade.query.get_or_404(trade_id)
+        
+        # Check if trade is in use
+        contacts_using = Contact.query.filter_by(trade=trade.name).count()
+        if contacts_using > 0:
+            return {'success': False, 'message': f'Cannot delete trade. It is used by {contacts_using} contact(s).'}
+        
+        db.session.delete(trade)
+        db.session.commit()
+        
+        return {'success': True, 'message': 'Trade deleted successfully'}
+        
+    except Exception as e:
+        db.session.rollback()
+        return {'success': False, 'message': str(e)}
+
 @app.route('/bylaws')
 @login_required
 def bylaws():
@@ -859,7 +1111,12 @@ def admin():
     if current_user.role != 'admin':
         flash('Access denied. Admin access required.', 'danger')
         return redirect(url_for('dashboard'))
-    return render_template('admin.html')
+    
+    # Get contact options data for the admin page
+    categories = ContactCategory.query.filter_by(is_active=True).order_by(ContactCategory.name).all()
+    trades = ContactTrade.query.filter_by(is_active=True).order_by(ContactTrade.name).all()
+    
+    return render_template('admin.html', categories=categories, trades=trades)
 
 @app.route('/logout')
 @login_required
