@@ -5,6 +5,9 @@ from datetime import datetime
 import os
 import tempfile
 
+# Import models from models.py
+from models import Bylaw
+
 # Try to import pandas for Excel support, but don't fail if it's not available
 try:
     import pandas as pd
