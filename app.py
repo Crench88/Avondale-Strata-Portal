@@ -5,9 +5,6 @@ from datetime import datetime
 import os
 import tempfile
 
-# Import models from models.py
-from models import Bylaw
-
 # Try to import pandas for Excel support, but don't fail if it's not available
 try:
     import pandas as pd
@@ -58,6 +55,16 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 # Initialize SQLAlchemy
 db = SQLAlchemy(app)
+
+# Bylaw model definition (moved from models.py to avoid SQLAlchemy instance conflicts)
+class Bylaw(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    content = db.Column(db.Text, nullable=False)
+    category = db.Column(db.String(50))
+    effective_date = db.Column(db.Date)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
 
 # Make phone formatting function available in templates
 @app.template_filter('format_phone')
