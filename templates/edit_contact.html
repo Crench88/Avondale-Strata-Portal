@@ -45,13 +45,13 @@
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Main Phone</label>
-                                <input type="tel" class="form-control" id="contactPhone" name="phone" value="{{ contact.phone or '' }}" oninput="formatEmergencyGateCode()">
+                                <input type="tel" class="form-control" id="contactPhone" name="phone" value="{{ (contact.phone or '')|format_phone }}" oninput="formatEmergencyGateCode()">
                             </div>
                         </div>
                         <div class="row">
                             <div class="col-md-6 mb-3" id="secondaryPhoneField" style="display: none;">
                                 <label class="form-label">Secondary Phone</label>
-                                <input type="tel" class="form-control" name="secondary_phone" value="{{ contact.secondary_phone or '' }}">
+                                <input type="tel" class="form-control" name="secondary_phone" value="{{ (contact.secondary_phone or '')|format_phone }}">
                             </div>
                         </div>
                         <div class="row">
@@ -135,6 +135,10 @@
                                     Emergency Contact
                                 </label>
                             </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Emergency Contact Information</label>
+                            <textarea class="form-control" name="emergency_contact_info" rows="2" placeholder="Emergency contact details (name, phone, relationship, etc.)">{{ contact.emergency_contact_info or '' }}</textarea>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Notes</label>

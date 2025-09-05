@@ -120,14 +120,26 @@
     <div class="row mb-4">
         <div class="col-12">
             <div class="card border-success border-2">
-                <div class="card-header bg-success text-white" style="cursor: pointer;" onclick="toggleSection('residentsSection')">
-                    <h5 class="card-title mb-0 d-flex justify-content-between align-items-center">
-                        <span>
-                            <i class="bi bi-house-door"></i> Residents
-                            <span class="badge bg-light text-success ms-2">{{ residents|length }}</span>
-                        </span>
-                        <i class="bi bi-chevron-down" id="residentsChevron"></i>
-                    </h5>
+                <div class="card-header bg-success text-white">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0" style="cursor: pointer;" onclick="toggleSection('residentsSection')">
+                            <span>
+                                <i class="bi bi-house-door"></i> Residents
+                                <span class="badge bg-light text-success ms-2">{{ residents|length }}</span>
+                            </span>
+                            <i class="bi bi-chevron-down ms-2" id="residentsChevron"></i>
+                        </h5>
+                        {% if current_user.role in ['council', 'admin'] %}
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-light btn-sm" onclick="exportResidentsXLSX()">
+                                <i class="bi bi-file-earmark-excel"></i> Export Excel
+                            </button>
+                            <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#importResidentsModal">
+                                <i class="bi bi-upload"></i> Import
+                            </button>
+                        </div>
+                        {% endif %}
+                    </div>
                 </div>
                 <div class="card-body" id="residentsSection">
                     <div class="table-responsive">
@@ -146,44 +158,39 @@
                                 <tr data-contact-id="{{ resident.id }}" data-emergency="{% if resident.is_emergency_contact %}true{% else %}false{% endif %}">
                                     <td>
                                         {% if resident.unit_number %}
-                                        <span class="badge bg-success">{{ resident.unit_number }}</span>
+                                        <span class="badge bg-success" style="cursor: pointer;" onclick="editContact({{ resident.id }})" title="Click to edit">{{ resident.unit_number }}</span>
                                         {% else %}
                                         <span class="text-muted">N/A</span>
                                         {% endif %}
                                     </td>
                                     <td>
-                                        <div class="d-flex align-items-center">
-                                            <div class="avatar-sm bg-success text-white rounded-circle me-3 d-flex align-items-center justify-content-center">
-                                                {{ resident.name[:2].upper() }}
-                                            </div>
-                                            <div>
-                                                <div class="fw-bold">{{ resident.name }}</div>
-                                                {% if resident.is_emergency_contact %}
-                                                <small class="text-danger">
-                                                    <i class="bi bi-exclamation-triangle"></i> Emergency Contact
-                                                </small>
-                                                {% endif %}
-                                            </div>
+                                        <div>
+                                            <div class="fw-bold" style="cursor: pointer;" onclick="editContact({{ resident.id }})" title="Click to edit">{{ resident.name }}</div>
+                                            {% if resident.is_emergency_contact %}
+                                            <small class="text-danger">
+                                                <i class="bi bi-exclamation-triangle"></i> Emergency Contact
+                                            </small>
+                                            {% endif %}
                                         </div>
                                     </td>
                                     <td>
-                                        {% if resident.email %}
-                                        <div class="mb-1">
-                                            <i class="bi bi-envelope text-muted me-1"></i>
-                                            <a href="mailto:{{ resident.email }}" class="text-decoration-none">{{ resident.email }}</a>
-                                        </div>
-                                        {% endif %}
                                         <div class="d-flex flex-wrap align-items-center gap-2">
                                             {% if resident.phone %}
                                             <div class="d-flex align-items-center">
-                                                <i class="bi bi-telephone text-muted me-1"></i>
-                                                <a href="tel:{{ resident.phone }}" class="text-decoration-none">{{ resident.phone }}</a>
+                                                <span class="text-muted me-1">Main:</span>
+                                                <a href="tel:{{ resident.phone }}" class="text-decoration-none">{{ resident.phone|format_phone }}</a>
                                             </div>
                                             {% endif %}
                                             {% if resident.secondary_phone %}
                                             <div class="d-flex align-items-center">
-                                                <i class="bi bi-telephone-plus text-muted me-1"></i>
-                                                <a href="tel:{{ resident.secondary_phone }}" class="text-decoration-none">{{ resident.secondary_phone }}</a>
+                                                <span class="text-muted me-1">Secondary:</span>
+                                                <a href="tel:{{ resident.secondary_phone }}" class="text-decoration-none">{{ resident.secondary_phone|format_phone }}</a>
+                                            </div>
+                                            {% endif %}
+                                            {% if resident.email %}
+                                            <div class="d-flex align-items-center">
+                                                <i class="bi bi-envelope text-muted me-1"></i>
+                                                <a href="mailto:{{ resident.email }}" class="text-decoration-none">{{ resident.email }}</a>
                                             </div>
                                             {% endif %}
                                             {% if resident.gate_code or resident.emergency_gate_code %}
@@ -194,6 +201,13 @@
                                                     {% if resident.gate_code and resident.emergency_gate_code %} - {% endif %}
                                                     {% if resident.emergency_gate_code %}Emergency Gate Code: {{ resident.emergency_gate_code }}{% endif %}
                                                 </span>
+                                            </div>
+                                            {% endif %}
+                                            {% if resident.emergency_contact_info %}
+                                            <div class="d-flex align-items-center" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                                <i class="bi bi-exclamation-triangle text-danger me-1"></i>
+                                                <span class="text-danger">Emergency:</span>
+                                                <span class="ms-1">{{ resident.emergency_contact_info }}</span>
                                             </div>
                                             {% endif %}
                                         </div>
@@ -256,6 +270,8 @@
                                      <th>Contact Information</th>
                                      <th>Category</th>
                                      <th>Unit</th>
+                                     <th>Emergency</th>
+                                     <th>Notes</th>
                                      <th>Actions</th>
                                  </tr>
                              </thead>
@@ -264,24 +280,19 @@
                                 <tr data-contact-id="{{ contact.id }}" data-emergency="{% if contact.is_emergency_contact %}true{% else %}false{% endif %}">
                                     <td>
                                          {% if contact.company_name %}
-                                         <span class="fw-bold" style="font-size: 1.05em;">{{ contact.company_name }}</span>
+                                         <span class="fw-bold" style="font-size: 1.05em; cursor: pointer;" onclick="editContact({{ contact.id }})" title="Click to edit">{{ contact.company_name }}</span>
                                          {% else %}
                                          <span class="text-muted">N/A</span>
                                          {% endif %}
                                      </td>
                                     <td>
-                                        <div class="d-flex align-items-center">
-                                            <div class="avatar-sm bg-primary text-white rounded-circle me-3 d-flex align-items-center justify-content-center">
-                                                {{ contact.name[:2].upper() }}
-                                            </div>
-                                            <div>
-                                                <div class="fw-bold">{{ contact.name }}</div>
-                                                {% if contact.is_emergency_contact %}
-                                                <small class="text-danger">
-                                                    <i class="bi bi-exclamation-triangle"></i> Emergency Contact
-                                                </small>
-                                                {% endif %}
-                                            </div>
+                                        <div>
+                                            <div class="fw-bold" style="cursor: pointer;" onclick="editContact({{ contact.id }})" title="Click to edit">{{ contact.name }}</div>
+                                            {% if contact.is_emergency_contact %}
+                                            <small class="text-danger">
+                                                <i class="bi bi-exclamation-triangle"></i> Emergency Contact
+                                            </small>
+                                            {% endif %}
                                         </div>
                                     </td>
                                                                          <td>
@@ -307,8 +318,8 @@
                                          {% endif %}
                                          {% if contact.phone %}
                                          <div>
-                                             <i class="bi bi-telephone text-muted me-1"></i>
-                                             <a href="tel:{{ contact.phone }}" class="text-decoration-none">{{ contact.phone }}</a>
+                                             <span class="text-muted me-1">Main:</span>
+                                             <a href="tel:{{ contact.phone }}" class="text-decoration-none">{{ contact.phone|format_phone }}</a>
                                          </div>
                                          {% endif %}
                                      </td>
@@ -378,6 +389,8 @@
                                     <th>Contact Information</th>
                                     <th>Category</th>
                                     <th>Unit</th>
+                                    <th>Emergency</th>
+                                    <th>Notes</th>
                                     <th>Actions</th>
                                 </tr>
                             </thead>
@@ -386,24 +399,19 @@
                                 <tr data-contact-id="{{ contact.id }}" data-emergency="{% if contact.is_emergency_contact %}true{% else %}false{% endif %}">
                                     <td>
                                         {% if contact.company_name %}
-                                        <span class="fw-bold" style="font-size: 1.05em;">{{ contact.company_name }}</span>
+                                        <span class="fw-bold" style="font-size: 1.05em; cursor: pointer;" onclick="editContact({{ contact.id }})" title="Click to edit">{{ contact.company_name }}</span>
                     {% else %}
                                         <span class="text-muted">N/A</span>
                                         {% endif %}
                                     </td>
                                     <td>
-                                        <div class="d-flex align-items-center">
-                                            <div class="avatar-sm bg-warning text-dark rounded-circle me-3 d-flex align-items-center justify-content-center">
-                                                {{ contact.name[:2].upper() }}
-                                            </div>
-                                            <div>
-                                                <div class="fw-bold">{{ contact.name }}</div>
-                                                {% if contact.is_emergency_contact %}
-                                                <small class="text-danger">
-                                                    <i class="bi bi-exclamation-triangle"></i> Emergency Contact
-                                                </small>
-                                                {% endif %}
-                                            </div>
+                                        <div>
+                                            <div class="fw-bold" style="cursor: pointer;" onclick="editContact({{ contact.id }})" title="Click to edit">{{ contact.name }}</div>
+                                            {% if contact.is_emergency_contact %}
+                                            <small class="text-danger">
+                                                <i class="bi bi-exclamation-triangle"></i> Emergency Contact
+                                            </small>
+                                            {% endif %}
                                         </div>
                                     </td>
                                     <td>
@@ -429,8 +437,8 @@
                                         {% endif %}
                                         {% if contact.phone %}
                                         <div>
-                                            <i class="bi bi-telephone text-muted me-1"></i>
-                                            <a href="tel:{{ contact.phone }}" class="text-decoration-none">{{ contact.phone }}</a>
+                                            <span class="text-muted me-1">Main:</span>
+                                            <a href="tel:{{ contact.phone }}" class="text-decoration-none">{{ contact.phone|format_phone }}</a>
                                         </div>
                                         {% endif %}
                                     </td>
@@ -525,6 +533,18 @@
                              <label class="form-label">Full Name *</label>
                              <input type="text" class="form-control" id="contactName" name="name" required>
                          </div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="emergencyContact" name="is_emergency_contact">
+                            <label class="form-check-label" for="emergencyContact">
+                                <i class="bi bi-exclamation-triangle text-danger"></i> Emergency Contact
+                            </label>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Emergency Contact Information</label>
+                        <textarea class="form-control" id="emergencyContactInfo" name="emergency_contact_info" rows="2" placeholder="Emergency contact details (name, phone, relationship, etc.)"></textarea>
                     </div>
                     <div class="row">
                                                 <div class="col-md-6 mb-3" id="roleField">
@@ -625,14 +645,6 @@
                          </div>
                      </div>
                     <div class="mb-3">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="emergencyContact" name="is_emergency_contact">
-                            <label class="form-check-label" for="emergencyContact">
-                                Emergency Contact
-                            </label>
-                        </div>
-                    </div>
-                    <div class="mb-3">
                         <label class="form-label">Notes</label>
                         <textarea class="form-control" id="contactNotes" name="notes" rows="3" placeholder="Additional information about this contact..."></textarea>
                     </div>
@@ -716,6 +728,74 @@
     </div>
 </div>
 
+<!-- Import Residents Modal -->
+<div class="modal fade" id="importResidentsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Import Residents from Spreadsheet</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    <h6><i class="bi bi-info-circle"></i> Import Instructions</h6>
+                    <p class="mb-2">Upload a CSV or Excel file with the following columns:</p>
+                    <ul class="mb-0">
+                        <li><strong>Name</strong> - Resident's full name (required)</li>
+                        <li><strong>Unit Number</strong> - Unit/apartment number (recommended for duplicate checking)</li>
+                        <li><strong>Email</strong> - Email address (optional)</li>
+                        <li><strong>Phone</strong> - Primary phone number (optional)</li>
+                        <li><strong>Secondary Phone</strong> - Additional phone number (optional)</li>
+                        <li><strong>Gate Code</strong> - Building access code (optional)</li>
+                        <li><strong>Emergency Gate Code</strong> - Emergency access code (optional)</li>
+                        <li><strong>Emergency Contact</strong> - "Yes" or "No" for emergency contacts (optional)</li>
+                        <li><strong>Notes</strong> - Additional information (optional)</li>
+                    </ul>
+                    <div class="mt-2">
+                        <small class="text-muted">
+                            <i class="bi bi-lightbulb"></i> 
+                            <strong>Note:</strong> Only Name is required. Duplicate checking is based on Name and Unit Number only. 
+                            All other fields are optional and will be imported if present in your file.
+                        </small>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Select File</label>
+                    <input type="file" class="form-control" id="importResidentsFile" name="file" accept=".csv,.xlsx,.xls">
+                    <div class="form-text">Supported formats: CSV, Excel (.xlsx, .xls)</div>
+                    <div class="form-text text-info">
+                        <i class="bi bi-info-circle"></i> 
+                        Your file will be previewed before import. You can select which residents to import and review for duplicates.
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="overwriteResidents">
+                            <label class="form-check-label" for="overwriteResidents">
+                                Overwrite existing residents with matching names and units
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success" id="importResidentsBtn">
+                    <i class="bi bi-upload"></i> Import Residents
+                </button>
+            </div>
+            
+            <!-- Hidden form for file submission -->
+            <form id="importResidentsForm" method="POST" action="{{ url_for('import_residents') }}" enctype="multipart/form-data" style="display: none;">
+                <input type="file" name="file" id="hiddenFileInput">
+            </form>
+        </div>
+    </div>
+</div>
+
 <!-- Delete Confirmation Modal -->
 <div class="modal fade" id="deleteContactModal" tabindex="-1">
     <div class="modal-dialog">
@@ -791,11 +871,15 @@
     transform: scale(1.1);
 }
 
-/* Hide collapsible sections by default */
-#residentsSection,
+/* Hide collapsible sections by default, except residents */
 #businessContactsSection,
 #legacyContactsSection {
     display: none;
+}
+
+/* Show residents section by default */
+#residentsSection {
+    display: block;
 }
 </style>
 
@@ -829,9 +913,12 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initialize emergency contacts
     initializeEmergencyContacts();
     
-    // Set all collapsible sections to collapsed state on page load
-    const sections = ['residentsSection', 'businessContactsSection', 'legacyContactsSection'];
-    sections.forEach(sectionId => {
+    // Set collapsible sections to their default state on page load
+    const collapsedSections = ['businessContactsSection', 'legacyContactsSection'];
+    const expandedSections = ['residentsSection'];
+    
+    // Set collapsed sections
+    collapsedSections.forEach(sectionId => {
         const section = document.getElementById(sectionId);
         const chevronId = sectionId + 'Chevron';
         const chevron = document.getElementById(chevronId);
@@ -841,6 +928,30 @@ document.addEventListener('DOMContentLoaded', function() {
             chevron.classList.add('bi-chevron-right');
         }
     });
+    
+    // Set expanded sections
+    expandedSections.forEach(sectionId => {
+        const section = document.getElementById(sectionId);
+        const chevronId = sectionId + 'Chevron';
+        const chevron = document.getElementById(chevronId);
+        if (section && chevron) {
+            section.style.display = 'block';
+            chevron.classList.remove('bi-chevron-right');
+            chevron.classList.add('bi-chevron-down');
+        }
+    });
+    
+    // Add event listener for import residents button
+    const importResidentsBtn = document.getElementById('importResidentsBtn');
+    if (importResidentsBtn) {
+        importResidentsBtn.addEventListener('click', function() {
+            console.log('Import residents button clicked via event listener');
+            importResidents();
+        });
+        console.log('Import residents button event listener added');
+    } else {
+        console.error('Import residents button not found');
+    }
     
     console.log('Initialization complete');
 });
@@ -885,15 +996,24 @@ function filterContacts() {
         if (showRow) residentsVisible++;
     });
     
-    // Auto-expand residents section if there are visible results
-    if (residentsVisible > 0) {
-        const residentsSection = document.getElementById('residentsSection');
-        const residentsChevron = document.getElementById('residentsChevron');
-        if (residentsSection && residentsChevron) {
+    // Handle residents section visibility
+    const residentsSection = document.getElementById('residentsSection');
+    const residentsChevron = document.getElementById('residentsChevron');
+    if (residentsSection && residentsChevron) {
+        console.log('Residents section logic:', { residentsVisible, searchTerm, categoryFilter });
+        if (residentsVisible > 0) {
+            // Show section if there are visible results
             residentsSection.style.display = 'block';
             residentsChevron.classList.remove('bi-chevron-right');
             residentsChevron.classList.add('bi-chevron-down');
             hasVisibleResults = true;
+            console.log('Residents section expanded due to visible results');
+        } else if (!searchTerm && !categoryFilter) {
+            // Return to default state when search is cleared
+            residentsSection.style.display = 'block';
+            residentsChevron.classList.remove('bi-chevron-right');
+            residentsChevron.classList.add('bi-chevron-down');
+            console.log('Residents section expanded due to cleared search');
         }
     }
     
@@ -932,15 +1052,30 @@ function filterContacts() {
         if (showRow) businessVisible++;
     });
     
-    // Auto-expand business contacts section if there are visible results
-    if (businessVisible > 0) {
-        const businessSection = document.getElementById('businessContactsSection');
-        const businessChevron = document.getElementById('businessContactsChevron');
-        if (businessSection && businessChevron) {
+    // Handle business contacts section visibility
+    const businessSection = document.getElementById('businessContactsSection');
+    const businessChevron = document.getElementById('businessContactsChevron');
+    if (businessSection && businessChevron) {
+        console.log('Business section logic:', { businessVisible, searchTerm, categoryFilter });
+        if (!searchTerm && !categoryFilter) {
+            // Return to default collapsed state when search is cleared (priority over visible results)
+            businessSection.style.display = 'none';
+            businessChevron.classList.remove('bi-chevron-down');
+            businessChevron.classList.add('bi-chevron-right');
+            console.log('Business section collapsed due to cleared search');
+        } else if (businessVisible > 0) {
+            // Show section if there are visible results and search is active
             businessSection.style.display = 'block';
             businessChevron.classList.remove('bi-chevron-right');
             businessChevron.classList.add('bi-chevron-down');
             hasVisibleResults = true;
+            console.log('Business section expanded due to visible results');
+        } else {
+            // Hide section if no visible results and search is active
+            businessSection.style.display = 'none';
+            businessChevron.classList.remove('bi-chevron-down');
+            businessChevron.classList.add('bi-chevron-right');
+            console.log('Business section collapsed due to no visible results');
         }
     }
     
@@ -979,15 +1114,21 @@ function filterContacts() {
         if (showRow) legacyVisible++;
     });
     
-    // Auto-expand legacy contacts section if there are visible results
-    if (legacyVisible > 0) {
-        const legacySection = document.getElementById('legacyContactsSection');
-        const legacyChevron = document.getElementById('legacyContactsChevron');
-        if (legacySection && legacyChevron) {
+    // Handle legacy contacts section visibility
+    const legacySection = document.getElementById('legacyContactsSection');
+    const legacyChevron = document.getElementById('legacyContactsChevron');
+    if (legacySection && legacyChevron) {
+        if (legacyVisible > 0) {
+            // Show section if there are visible results
             legacySection.style.display = 'block';
             legacyChevron.classList.remove('bi-chevron-right');
             legacyChevron.classList.add('bi-chevron-down');
             hasVisibleResults = true;
+        } else if (!searchTerm && !categoryFilter) {
+            // Return to default collapsed state when search is cleared
+            legacySection.style.display = 'none';
+            legacyChevron.classList.remove('bi-chevron-down');
+            legacyChevron.classList.add('bi-chevron-right');
         }
     }
     
@@ -1349,14 +1490,93 @@ function toggleSection(sectionId) {
     const chevronId = sectionId + 'Chevron';
     const chevron = document.getElementById(chevronId);
     
-    if (section.style.display === 'none') {
-        // Show section
-        section.style.display = 'block';
-        chevron.className = 'bi bi-chevron-down';
-    } else {
-        // Hide section
-        section.style.display = 'none';
-        chevron.className = 'bi bi-chevron-right';
+    if (section && chevron) {
+        if (section.style.display === 'none' || section.style.display === '') {
+            // Show section
+            section.style.display = 'block';
+            chevron.classList.remove('bi-chevron-right');
+            chevron.classList.add('bi-chevron-down');
+        } else {
+            // Hide section
+            section.style.display = 'none';
+            chevron.classList.remove('bi-chevron-down');
+            chevron.classList.add('bi-chevron-right');
+        }
+    }
+}
+
+// Export residents to Excel
+function exportResidentsXLSX() {
+    window.location.href = '{{ url_for("export_residents_xlsx") }}';
+}
+
+// Import residents function
+function importResidents() {
+    try {
+        console.log('DEBUG: importResidents function called');
+        
+        const fileInput = document.getElementById('importResidentsFile');
+        console.log('DEBUG: File input element:', fileInput);
+        
+        if (!fileInput) {
+            console.error('DEBUG: File input element not found');
+            alert('File input element not found');
+            return;
+        }
+        
+        const file = fileInput.files[0];
+        console.log('DEBUG: Selected file:', file);
+        
+        if (!file) {
+            alert('Please select a file to import.');
+            return;
+        }
+        
+        // Check file type
+        const allowedTypes = ['text/csv', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
+        console.log('DEBUG: File type:', file.type);
+        console.log('DEBUG: File name:', file.name);
+        
+        if (!allowedTypes.includes(file.type) && !file.name.match(/\.(csv|xlsx|xls)$/i)) {
+            alert('Please select a CSV or Excel file.');
+            return;
+        }
+        
+        console.log('DEBUG: File type validation passed');
+        
+        // Copy the file to the hidden input and submit the form
+        const hiddenFileInput = document.getElementById('hiddenFileInput');
+        console.log('DEBUG: Hidden file input element:', hiddenFileInput);
+        
+        if (!hiddenFileInput) {
+            console.error('DEBUG: Hidden file input element not found');
+            alert('Hidden file input element not found');
+            return;
+        }
+        
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(file);
+        hiddenFileInput.files = dataTransfer.files;
+        
+        console.log('DEBUG: File copied to hidden input');
+        console.log('DEBUG: Hidden input files:', hiddenFileInput.files);
+        
+        // Submit the hidden form
+        const form = document.getElementById('importResidentsForm');
+        console.log('DEBUG: Form element:', form);
+        
+        if (!form) {
+            console.error('DEBUG: Form element not found');
+            alert('Form element not found');
+            return;
+        }
+        
+        console.log('DEBUG: Submitting form...');
+        form.submit();
+        
+    } catch (error) {
+        console.error('DEBUG: Error in importResidents function:', error);
+        alert('Error in import function: ' + error.message);
     }
 }
 

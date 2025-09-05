@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+
+{% block title %}Preview Residents Import - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h2 mb-1">
+                        <i class="bi bi-people text-primary"></i> Preview Residents Import
+                    </h1>
+                    <p class="text-muted mb-0">Review and select residents to import from your file</p>
+                </div>
+                <div>
+                    <a href="{{ url_for('contacts') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left"></i> Back to Contacts
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Duplicate Analysis -->
+    {% if duplicate_analysis %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-warning">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="mb-0">
+                        <i class="bi bi-exclamation-triangle"></i> Duplicate Analysis
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if duplicate_analysis.exact_matches %}
+                    <div class="alert alert-danger">
+                        <h6><i class="bi bi-x-circle"></i> Exact Matches Found ({{ duplicate_analysis.exact_matches|length }})</h6>
+                        <p class="mb-2">These residents appear to be exact duplicates of existing records:</p>
+                        <ul class="mb-0">
+                            {% for match in duplicate_analysis.exact_matches %}
+                            <li><strong>{{ match.import.name }}</strong> (Unit {{ match.import.unit_number }}) - matches existing resident</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+
+                    {% if duplicate_analysis.similar_names %}
+                    <div class="alert alert-warning">
+                        <h6><i class="bi bi-exclamation-triangle"></i> Similar Names Found ({{ duplicate_analysis.similar_names|length }})</h6>
+                        <p class="mb-2">These residents have similar names to existing records:</p>
+                        <ul class="mb-0">
+                            {% for match in duplicate_analysis.similar_names %}
+                            <li><strong>{{ match.import.name }}</strong> - similar to existing resident <strong>{{ match.existing.name }}</strong></li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+
+
+                    {% if duplicate_analysis.same_unit %}
+                    <div class="alert alert-info">
+                        <h6><i class="bi bi-info-circle"></i> Same Unit Found ({{ duplicate_analysis.same_unit|length }})</h6>
+                        <p class="mb-2">These residents are assigned to units already occupied:</p>
+                        <ul class="mb-0">
+                            {% for match in duplicate_analysis.same_unit %}
+                            <li><strong>{{ match.import.name }}</strong> - Unit {{ match.import.unit_number }} already occupied by <strong>{{ match.existing.name }}</strong></li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+
+                    {% if not duplicate_analysis.exact_matches and not duplicate_analysis.similar_names and not duplicate_analysis.same_unit %}
+                    <div class="alert alert-success">
+                        <h6><i class="bi bi-check-circle"></i> No Duplicates Found</h6>
+                        <p class="mb-0">Great! No potential duplicates were detected in your import file.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Import Preview -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="bi bi-table"></i> Import Preview
+                        <span class="badge bg-primary ms-2">{{ preview_data|length }} residents found</span>
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('confirm_residents_import') }}">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="selectAll" onchange="toggleAllResidents()">
+                                    <label class="form-check-label" for="selectAll">
+                                        <strong>Select All Residents</strong>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-6 text-end">
+                                <span class="text-muted">
+                                    <span id="selectedCount">0</span> of {{ preview_data|length }} selected
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th width="50">Select</th>
+                                        <th>Name</th>
+                                        <th>Unit</th>
+                                        <th>Email</th>
+                                        <th>Phone</th>
+                                        <th>Gate Code</th>
+                                        <th>Emergency</th>
+                                        <th>Notes</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for resident in preview_data %}
+                                    <tr>
+                                        <td>
+                                            <div class="form-check">
+                                                <input class="form-check-input resident-checkbox" type="checkbox" 
+                                                       name="selected_residents" value="{{ resident.row_id }}" 
+                                                       id="resident_{{ resident.row_id }}"
+                                                       onchange="updateSelectedCount()">
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <strong>{{ resident.name }}</strong>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-secondary">{{ resident.unit_number or 'N/A' }}</span>
+                                        </td>
+                                        <td>
+                                            {% if resident.email %}
+                                                <a href="mailto:{{ resident.email }}">{{ resident.email }}</a>
+                                            {% else %}
+                                                <span class="text-muted">N/A</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if resident.phone %}
+                                                <a href="tel:{{ resident.phone }}">{{ resident.phone }}</a>
+                                            {% else %}
+                                                <span class="text-muted">N/A</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <code>{{ resident.gate_code or 'N/A' }}</code>
+                                        </td>
+                                        <td>
+                                            {% if resident.is_emergency_contact %}
+                                                <span class="badge bg-danger">Yes</span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">No</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if resident.notes %}
+                                                <span class="text-muted" title="{{ resident.notes }}">
+                                                    {{ resident.notes[:50] }}{% if resident.notes|length > 50 %}...{% endif %}
+                                                </span>
+                                            {% else %}
+                                                <span class="text-muted">N/A</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="row mt-4">
+                            <div class="col-12">
+                                <div class="d-flex justify-content-between">
+                                    <a href="{{ url_for('contacts') }}" class="btn btn-outline-secondary">
+                                        <i class="bi bi-arrow-left"></i> Cancel Import
+                                    </a>
+                                    <button type="submit" class="btn btn-success" id="importButton" disabled>
+                                        <i class="bi bi-upload"></i> Import Selected Residents
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function toggleAllResidents() {
+    const selectAll = document.getElementById('selectAll');
+    const checkboxes = document.querySelectorAll('.resident-checkbox');
+    
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = selectAll.checked;
+    });
+    
+    updateSelectedCount();
+}
+
+function updateSelectedCount() {
+    const checkboxes = document.querySelectorAll('.resident-checkbox:checked');
+    const selectedCount = document.getElementById('selectedCount');
+    const importButton = document.getElementById('importButton');
+    
+    selectedCount.textContent = checkboxes.length;
+    importButton.disabled = checkboxes.length === 0;
+    
+    // Update select all checkbox state
+    const allCheckboxes = document.querySelectorAll('.resident-checkbox');
+    const selectAll = document.getElementById('selectAll');
+    
+    if (checkboxes.length === 0) {
+        selectAll.indeterminate = false;
+        selectAll.checked = false;
+    } else if (checkboxes.length === allCheckboxes.length) {
+        selectAll.indeterminate = false;
+        selectAll.checked = true;
+    } else {
+        selectAll.indeterminate = true;
+    }
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    updateSelectedCount();
+});
+</script>
+{% endblock %}

@@ -28,10 +28,16 @@ class Contact(db.Model):
     company_name = db.Column(db.String(100), default='')
     email = db.Column(db.String(120))
     phone = db.Column(db.String(20))
+    secondary_phone = db.Column(db.String(20))
+    gate_code = db.Column(db.String(20))
+    emergency_gate_code = db.Column(db.String(20))
     unit_number = db.Column(db.String(10))
     category = db.Column(db.String(50), default='')
+    trade = db.Column(db.String(50), default='')
     notes = db.Column(db.Text, default='')
     is_emergency_contact = db.Column(db.Boolean, default=False)
+    emergency_contact_info = db.Column(db.Text, default='')
+    contact_type = db.Column(db.String(20), default='business')  # 'resident' or 'business'
     created_at = db.Column(db.DateTime, default=datetime.now)
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
 
@@ -44,6 +50,12 @@ class Contact(db.Model):
             self.company_name = ''
         if not hasattr(self, 'notes'):
             self.notes = ''
+        if not hasattr(self, 'trade'):
+            self.trade = ''
+        if not hasattr(self, 'emergency_contact_info'):
+            self.emergency_contact_info = ''
+        if not hasattr(self, 'contact_type'):
+            self.contact_type = 'business'
         if not hasattr(self, 'updated_at'):
             self.updated_at = self.created_at
 

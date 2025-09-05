@@ -15,6 +15,29 @@ except ImportError:
     pd = None
     print("Warning: pandas not available. Excel import will not work.")
 
+# Phone number formatting function
+def format_phone_number(phone):
+    """Format phone number to (XXX) XXX-XXXX format"""
+    if not phone:
+        return phone
+    
+    # Remove all non-digit characters
+    digits = ''.join(filter(str.isdigit, str(phone)))
+    
+    # Handle different lengths
+    if len(digits) == 10:
+        # Format as (XXX) XXX-XXXX
+        return f"({digits[:3]}) {digits[3:6]}-{digits[6:]}"
+    elif len(digits) == 11 and digits[0] == '1':
+        # Format as 1 (XXX) XXX-XXXX
+        return f"1 ({digits[1:4]}) {digits[4:7]}-{digits[7:]}"
+    elif len(digits) == 7:
+        # Format as XXX-XXXX
+        return f"{digits[:3]}-{digits[3:]}"
+    else:
+        # Return original if can't format
+        return phone
+
 # Initialize Flask app
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'dev-secret-key-change-in-production'
@@ -23,6 +46,11 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 # Initialize SQLAlchemy
 db = SQLAlchemy(app)
+
+# Make phone formatting function available in templates
+@app.template_filter('format_phone')
+def format_phone_filter(phone):
+    return format_phone_number(phone)
 
 # Initialize LoginManager
 login_manager = LoginManager()
@@ -63,6 +91,7 @@ class Contact(db.Model):
     trade = db.Column(db.String(50), default='')
     notes = db.Column(db.Text, default='')
     is_emergency_contact = db.Column(db.Boolean, default=False)
+    emergency_contact_info = db.Column(db.Text, default='')
     contact_type = db.Column(db.String(20), default='business')  # 'resident' or 'business'
     created_at = db.Column(db.DateTime, default=datetime.now)
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
@@ -199,6 +228,7 @@ def add_contact():
         trade = request.form.get('trade', '')
         notes = request.form.get('notes')
         is_emergency_contact = request.form.get('is_emergency_contact') == 'on'
+        emergency_contact_info = request.form.get('emergency_contact_info', '')
         contact_type = request.form.get('contact_type', 'business')
         
         if not name:
@@ -221,6 +251,7 @@ def add_contact():
             trade=trade,
             notes=notes,
             is_emergency_contact=is_emergency_contact,
+            emergency_contact_info=emergency_contact_info,
             contact_type=contact_type
         )
         
@@ -259,6 +290,7 @@ def edit_contact(contact_id):
         contact.trade = request.form.get('trade', '')
         contact.notes = request.form.get('notes')
         contact.is_emergency_contact = request.form.get('is_emergency_contact') == 'on'
+        contact.emergency_contact_info = request.form.get('emergency_contact_info', '')
         contact.contact_type = request.form.get('contact_type', 'business')
         contact.updated_at = datetime.now()
         
@@ -379,6 +411,7 @@ def confirm_contacts_import():
                         trade=contact_data.get('trade', ''),
                         notes=contact_data.get('notes', ''),
                         is_emergency_contact=contact_data.get('is_emergency_contact', False),
+                        emergency_contact_info=contact_data.get('emergency_contact_info', ''),
                         contact_type=contact_type
                     )
                     db.session.add(contact)
@@ -411,9 +444,9 @@ def export_contacts():
         contacts = Contact.query.all()
         
         # Create CSV content
-        csv_content = "Name,Role,Company,Trade,Email,Phone,Unit,Category,Emergency,Notes\n"
+        csv_content = "Name,Role,Company,Trade,Email,Phone,Unit,Category,Emergency,Emergency Contact Info,Notes\n"
         for contact in contacts:
-            csv_content += f'"{contact.name}","{contact.role}","{contact.company_name}","{contact.trade or ""}","{contact.email or ""}","{contact.phone or ""}","{contact.unit_number or ""}","{contact.category or ""}","{"Yes" if contact.is_emergency_contact else "No"}","{contact.notes or ""}"\n'
+            csv_content += f'"{contact.name}","{contact.role}","{contact.company_name}","{contact.trade or ""}","{contact.email or ""}","{contact.phone or ""}","{contact.unit_number or ""}","{contact.category or ""}","{"Yes" if contact.is_emergency_contact else "No"}","{contact.emergency_contact_info or ""}","{contact.notes or ""}"\n'
         
         from flask import Response
         response = Response(csv_content, mimetype='text/csv')
@@ -422,6 +455,255 @@ def export_contacts():
         
     except Exception as e:
         flash(f'Error exporting contacts: {str(e)}', 'danger')
+        return redirect(url_for('contacts'))
+
+@app.route('/export_residents_xlsx')
+@login_required
+def export_residents_xlsx():
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    try:
+        if not PANDAS_AVAILABLE:
+            flash('Excel export requires pandas and openpyxl. Please install them first.', 'danger')
+            return redirect(url_for('contacts'))
+        
+        # Get only residential contacts
+        residents = Contact.query.filter_by(contact_type='resident').order_by(
+            Contact.unit_number.asc().nullslast(),
+            Contact.name.asc()
+        ).all()
+        
+        # Create DataFrame
+        data = []
+        for resident in residents:
+            data.append({
+                'Name': resident.name,
+                'Unit Number': resident.unit_number or '',
+                'Email': resident.email or '',
+                'Phone': resident.phone or '',
+                'Secondary Phone': resident.secondary_phone or '',
+                'Gate Code': resident.gate_code or '',
+                'Emergency Gate Code': resident.emergency_gate_code or '',
+                'Emergency Contact': 'Yes' if resident.is_emergency_contact else 'No',
+                'Emergency Contact Info': resident.emergency_contact_info or '',
+                'Notes': resident.notes or '',
+                'Created': resident.created_at.strftime('%Y-%m-%d') if resident.created_at else '',
+                'Updated': resident.updated_at.strftime('%Y-%m-%d') if resident.updated_at else ''
+            })
+        
+        df = pd.DataFrame(data)
+        
+        # Create Excel file in memory
+        from io import BytesIO
+        output = BytesIO()
+        
+        with pd.ExcelWriter(output, engine='openpyxl') as writer:
+            df.to_excel(writer, sheet_name='Residents', index=False)
+            
+            # Get the workbook and worksheet
+            workbook = writer.book
+            worksheet = writer.sheets['Residents']
+            
+            # Auto-adjust column widths
+            for column in worksheet.columns:
+                max_length = 0
+                column_letter = column[0].column_letter
+                for cell in column:
+                    try:
+                        if len(str(cell.value)) > max_length:
+                            max_length = len(str(cell.value))
+                    except:
+                        pass
+                adjusted_width = min(max_length + 2, 50)
+                worksheet.column_dimensions[column_letter].width = adjusted_width
+        
+        output.seek(0)
+        
+        from flask import Response
+        response = Response(
+            output.getvalue(),
+            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        response.headers['Content-Disposition'] = 'attachment; filename=residents_export.xlsx'
+        return response
+        
+    except Exception as e:
+        flash(f'Error exporting residents: {str(e)}', 'danger')
+        return redirect(url_for('contacts'))
+
+@app.route('/import_residents', methods=['POST'])
+@login_required
+def import_residents():
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    import tempfile
+    import json
+    
+    try:
+        print(f"DEBUG: Import residents request received. Files: {request.files}")
+        print(f"DEBUG: PANDAS_AVAILABLE: {PANDAS_AVAILABLE}")
+        
+        if not PANDAS_AVAILABLE:
+            flash('Excel import requires pandas and openpyxl. Please install them first.', 'danger')
+            return redirect(url_for('contacts'))
+        
+        if 'file' not in request.files:
+            flash('No file selected', 'danger')
+            return redirect(url_for('contacts'))
+        
+        file = request.files['file']
+        if file.filename == '':
+            flash('No file selected', 'danger')
+            return redirect(url_for('contacts'))
+        
+        if file and allowed_file(file.filename):
+            print(f"DEBUG: File accepted: {file.filename}")
+            temp_dir = tempfile.mkdtemp()
+            temp_path = os.path.join(temp_dir, file.filename)
+            file.save(temp_path)
+            print(f"DEBUG: File saved to: {temp_path}")
+            
+            preview_data = parse_residents_file(temp_path)
+            print(f"DEBUG: Parsed data length: {len(preview_data)}")
+            print(f"DEBUG: Preview data: {preview_data}")
+            
+            # Store preview data in a temporary file instead of session (session too large)
+            # Create a temporary file to store the preview data
+            temp_preview_file = tempfile.NamedTemporaryFile(mode='w', delete=False, suffix='.json')
+            json.dump(preview_data, temp_preview_file)
+            temp_preview_file.close()
+            
+            # Store the temp file paths in session instead of the data
+            session['import_residents_temp_file'] = temp_preview_file.name
+            session['temp_file_path'] = temp_path
+            
+            print(f"DEBUG: Temp preview file created: {temp_preview_file.name}")
+            print(f"DEBUG: Preview data length: {len(preview_data)}")
+            
+            flash(f'File uploaded successfully. Found {len(preview_data)} residents to review.', 'success')
+            return redirect(url_for('preview_residents_import'))
+        else:
+            flash('Invalid file type. Please upload CSV or Excel files.', 'danger')
+            return redirect(url_for('contacts'))
+            
+    except Exception as e:
+        print(f"DEBUG: Error in import_residents: {str(e)}")
+        flash(f'Error processing file: {str(e)}', 'danger')
+        return redirect(url_for('contacts'))
+
+@app.route('/preview_residents_import')
+@login_required
+def preview_residents_import():
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    # Read preview data from temporary file instead of session
+    import json
+    import os
+    
+    temp_file_path = session.get('import_residents_temp_file')
+    print(f"DEBUG: Preview route - temp file path: {temp_file_path}")
+    
+    if not temp_file_path or not os.path.exists(temp_file_path):
+        print("DEBUG: No temp file found or file doesn't exist")
+        flash('No import data found. Please upload a file first.', 'warning')
+        return redirect(url_for('contacts'))
+    
+    try:
+        with open(temp_file_path, 'r') as f:
+            preview_data = json.load(f)
+        print(f"DEBUG: Preview route - loaded data length: {len(preview_data)}")
+    except Exception as e:
+        print(f"DEBUG: Error loading temp file: {str(e)}")
+        flash('Error loading import data. Please try again.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    duplicate_analysis = analyze_resident_duplicates(preview_data)
+    
+    return render_template('preview_residents_import.html', 
+                         preview_data=preview_data, 
+                         duplicate_analysis=duplicate_analysis)
+
+@app.route('/confirm_residents_import', methods=['POST'])
+@login_required
+def confirm_residents_import():
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    try:
+        selected_residents = request.form.getlist('selected_residents')
+        
+        # Read preview data from temporary file instead of session
+        import json
+        import os
+        
+        temp_file_path = session.get('import_residents_temp_file')
+        if not temp_file_path or not os.path.exists(temp_file_path):
+            flash('No import data found. Please upload a file first.', 'warning')
+            return redirect(url_for('contacts'))
+        
+        with open(temp_file_path, 'r') as f:
+            preview_data = json.load(f)
+        
+        if not selected_residents:
+            flash('No residents selected for import.', 'warning')
+            return redirect(url_for('contacts'))
+        
+        imported_count = 0
+        for resident_data in preview_data:
+            if str(resident_data.get('row_id')) in selected_residents:
+                try:
+                    resident = Contact(
+                        name=resident_data['name'],
+                        role='',  # Residents typically don't have roles
+                        company_name='',  # Residents don't have companies
+                        email=resident_data.get('email', ''),
+                        phone=resident_data.get('phone', ''),
+                        secondary_phone=resident_data.get('secondary_phone', ''),
+                        gate_code=resident_data.get('gate_code', ''),
+                        emergency_gate_code=resident_data.get('emergency_gate_code', ''),
+                        unit_number=resident_data.get('unit_number', ''),
+                        category='resident',
+                        trade='',
+                        notes=resident_data.get('notes', ''),
+                        is_emergency_contact=resident_data.get('is_emergency_contact', False),
+                        emergency_contact_info=resident_data.get('emergency_contact_info', ''),
+                        contact_type='resident'
+                    )
+                    db.session.add(resident)
+                    imported_count += 1
+                except Exception as e:
+                    flash(f'Error importing {resident_data.get("name", "Unknown")}: {str(e)}', 'danger')
+        
+        db.session.commit()
+        flash(f'Successfully imported {imported_count} residents!', 'success')
+        
+        # Clean up temporary files first
+        import os
+        temp_file_path = session.get('import_residents_temp_file')
+        if temp_file_path and os.path.exists(temp_file_path):
+            try:
+                os.unlink(temp_file_path)
+                print(f"DEBUG: Cleaned up temp file: {temp_file_path}")
+            except Exception as e:
+                print(f"DEBUG: Error cleaning up temp file: {str(e)}")
+        
+        # Clean up session data
+        session.pop('import_residents_preview', None)
+        session.pop('import_residents_temp_file', None)
+        session.pop('temp_file_path', None)
+        
+        return redirect(url_for('contacts'))
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error during import: {str(e)}', 'danger')
         return redirect(url_for('contacts'))
 
 @app.route('/create_sample_contacts')
@@ -627,6 +909,8 @@ def parse_contacts_file(file_path):
             'Category': 'category', 'category': 'category', 'Type': 'category',
             'Trade': 'trade', 'trade': 'trade', 'Service': 'trade', 'service': 'trade',
             'Emergency': 'is_emergency_contact', 'emergency': 'is_emergency_contact',
+            'Emergency Contact Info': 'emergency_contact_info', 'emergency_contact_info': 'emergency_contact_info',
+            'EmergencyContactInfo': 'emergency_contact_info', 'Emergency Info': 'emergency_contact_info',
             'Notes': 'notes', 'notes': 'notes', 'Description': 'notes', 'Comments': 'notes'
         }
         
@@ -645,7 +929,8 @@ def parse_contacts_file(file_path):
                 'category': str(row.get('category', '')).strip() if pd.notna(row.get('category')) else '',
                 'trade': str(row.get('trade', '')).strip() if pd.notna(row.get('trade')) else '',
                 'notes': str(row.get('notes', '')).strip() if pd.notna(row.get('notes')) else '',
-                'is_emergency_contact': bool(row.get('is_emergency_contact', False))
+                'is_emergency_contact': bool(row.get('is_emergency_contact', False)),
+                'emergency_contact_info': str(row.get('emergency_contact_info', '')).strip() if pd.notna(row.get('emergency_contact_info')) else ''
             }
             
             if contact['name'] and contact['role']:
@@ -694,6 +979,137 @@ def analyze_duplicates(contacts_data):
             elif phone and phone == existing_phone:
                 duplicate_analysis['same_phone'].append({
                     'import': contact_data,
+                    'existing': existing
+                })
+    
+    return duplicate_analysis
+
+def parse_residents_file(file_path):
+    """Parse residents file (CSV or Excel) and return structured data."""
+    if not PANDAS_AVAILABLE:
+        raise Exception("pandas is not available. Please install pandas and openpyxl for Excel support.")
+    
+    try:
+        print(f"DEBUG: Parsing file: {file_path}")
+        
+        if file_path.endswith('.csv'):
+            # Try different encodings for CSV files
+            encodings = ['utf-8', 'latin-1', 'cp1252', 'iso-8859-1']
+            df = None
+            for encoding in encodings:
+                try:
+                    df = pd.read_csv(file_path, encoding=encoding, keep_default_na=False)
+                    print(f"DEBUG: Successfully read CSV with encoding: {encoding}")
+                    print(f"DEBUG: CSV columns: {list(df.columns)}")
+                    print(f"DEBUG: CSV shape: {df.shape}")
+                    break
+                except UnicodeDecodeError:
+                    continue
+            
+            if df is None:
+                raise Exception("Could not read CSV file with any supported encoding")
+        else:
+            df = pd.read_excel(file_path, keep_default_na=False)
+            print(f"DEBUG: Excel columns: {list(df.columns)}")
+            print(f"DEBUG: Excel shape: {df.shape}")
+        
+        # Column mapping for residents - more flexible mapping
+        column_mapping = {
+            'Name': 'name', 'name': 'name', 'Full Name': 'name', 'full_name': 'name', 'FullName': 'name',
+            'Unit': 'unit_number', 'unit_number': 'unit_number', 'Unit Number': 'unit_number', 'UnitNumber': 'unit_number',
+            'Unit #': 'unit_number', 'Unit#': 'unit_number', 'Apt': 'unit_number', 'Apartment': 'unit_number',
+            'Email': 'email', 'email': 'email', 'Email Address': 'email', 'EmailAddress': 'email',
+            'Phone': 'phone', 'phone': 'phone', 'Phone Number': 'phone', 'PhoneNumber': 'phone', 'Primary Phone': 'phone',
+            'Secondary Phone': 'secondary_phone', 'secondary_phone': 'secondary_phone', 'Alt Phone': 'secondary_phone',
+            'SecondaryPhone': 'secondary_phone', 'AltPhone': 'secondary_phone', 'Phone 2': 'secondary_phone',
+            'Gate Code': 'gate_code', 'gate_code': 'gate_code', 'Access Code': 'gate_code', 'GateCode': 'gate_code',
+            'Emergency Gate Code': 'emergency_gate_code', 'emergency_gate_code': 'emergency_gate_code',
+            'EmergencyGateCode': 'emergency_gate_code', 'Emergency Code': 'emergency_gate_code',
+            'Emergency Contact': 'is_emergency_contact', 'emergency': 'is_emergency_contact', 'Emergency': 'is_emergency_contact',
+            'EmergencyContact': 'is_emergency_contact', 'Is Emergency': 'is_emergency_contact',
+            'Emergency Contact Info': 'emergency_contact_info', 'emergency_contact_info': 'emergency_contact_info',
+            'EmergencyContactInfo': 'emergency_contact_info', 'Emergency Info': 'emergency_contact_info',
+            'Notes': 'notes', 'notes': 'notes', 'Comments': 'notes', 'Description': 'notes', 'Comment': 'notes'
+        }
+        
+        # Convert column names to lowercase and map them
+        original_columns = list(df.columns)
+        df.columns = [column_mapping.get(col.strip(), col.lower().strip()) for col in df.columns]
+        print(f"DEBUG: Mapped columns: {list(df.columns)}")
+        
+        residents_data = []
+        for index, row in df.iterrows():
+            print(f"DEBUG: Processing row {index}: {dict(row)}")
+            
+            # Only require name - unit_number is optional but recommended
+            name = str(row.get('name', '')).strip()
+            if not name or name == 'nan':  # Skip rows without names
+                print(f"DEBUG: Skipping row {index} - no name")
+                continue
+                
+            # Helper function to safely get string values, handling blanks as empty strings
+            def safe_str(value, default=''):
+                if pd.isna(value) or value == '' or str(value).lower() == 'nan':
+                    return default
+                return str(value).strip()
+            
+            resident = {
+                'row_id': index,
+                'name': name,
+                'unit_number': safe_str(row.get('unit_number', '')),
+                'email': safe_str(row.get('email', '')),
+                'phone': safe_str(row.get('phone', '')),
+                'secondary_phone': safe_str(row.get('secondary_phone', '')),
+                'gate_code': safe_str(row.get('gate_code', '')),
+                'emergency_gate_code': safe_str(row.get('emergency_gate_code', '')),
+                'notes': safe_str(row.get('notes', '')),
+                'is_emergency_contact': str(row.get('is_emergency_contact', '')).lower() in ['yes', 'true', '1', 'y'],
+                'emergency_contact_info': safe_str(row.get('emergency_contact_info', ''))
+            }
+            
+            print(f"DEBUG: Created resident: {resident}")
+            residents_data.append(resident)
+        
+        print(f"DEBUG: Total residents parsed: {len(residents_data)}")
+        return residents_data
+        
+    except Exception as e:
+        print(f"DEBUG: Error in parse_residents_file: {str(e)}")
+        raise Exception(f'Error parsing residents file: {str(e)}')
+
+def analyze_resident_duplicates(residents_data):
+    """Analyze potential duplicates in residents import data based on name and unit number only."""
+    existing_residents = Contact.query.filter_by(contact_type='resident').all()
+    duplicate_analysis = {
+        'exact_matches': [],
+        'similar_names': [],
+        'same_unit': []
+    }
+    
+    for resident_data in residents_data:
+        name = resident_data['name'].lower().strip()
+        unit = resident_data['unit_number'].lower().strip() if resident_data['unit_number'] else ''
+        
+        for existing in existing_residents:
+            existing_name = existing.name.lower().strip()
+            existing_unit = existing.unit_number.lower().strip() if existing.unit_number else ''
+            
+            # Check for exact matches (same name and same unit)
+            if name == existing_name and unit == existing_unit:
+                duplicate_analysis['exact_matches'].append({
+                    'import': resident_data,
+                    'existing': existing
+                })
+            # Check for similar names (partial match in name)
+            elif name and existing_name and (name in existing_name or existing_name in name):
+                duplicate_analysis['similar_names'].append({
+                    'import': resident_data,
+                    'existing': existing
+                })
+            # Check for same unit (different name but same unit)
+            elif unit and existing_unit and unit == existing_unit:
+                duplicate_analysis['same_unit'].append({
+                    'import': resident_data,
                     'existing': existing
                 })
     
