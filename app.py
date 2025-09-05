@@ -1107,7 +1107,115 @@ def delete_trade(trade_id):
 @app.route('/bylaws')
 @login_required
 def bylaws():
-    return render_template('bylaws.html')
+    # Get all bylaws/documents
+    documents = Bylaw.query.order_by(Bylaw.created_at.desc()).all()
+    return render_template('bylaws.html', documents=documents)
+
+@app.route('/add_document', methods=['POST'])
+@login_required
+def add_document():
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('bylaws'))
+    
+    try:
+        title = request.form.get('title', '').strip()
+        content = request.form.get('content', '').strip()
+        category = request.form.get('category', '').strip()
+        effective_date_str = request.form.get('effective_date', '').strip()
+        
+        if not title:
+            flash('Document title is required.', 'danger')
+            return redirect(url_for('bylaws'))
+        
+        if not content:
+            flash('Document content is required.', 'danger')
+            return redirect(url_for('bylaws'))
+        
+        # Parse effective date
+        effective_date = None
+        if effective_date_str:
+            try:
+                effective_date = datetime.strptime(effective_date_str, '%Y-%m-%d').date()
+            except ValueError:
+                flash('Invalid effective date format.', 'danger')
+                return redirect(url_for('bylaws'))
+        
+        # Create new document
+        document = Bylaw(
+            title=title,
+            content=content,
+            category=category,
+            effective_date=effective_date
+        )
+        
+        db.session.add(document)
+        db.session.commit()
+        
+        flash('Document added successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error adding document: {str(e)}', 'danger')
+    
+    return redirect(url_for('bylaws'))
+
+@app.route('/edit_document/<int:document_id>', methods=['GET', 'POST'])
+@login_required
+def edit_document(document_id):
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('bylaws'))
+    
+    document = Bylaw.query.get_or_404(document_id)
+    
+    if request.method == 'POST':
+        try:
+            document.title = request.form.get('title', '').strip()
+            document.content = request.form.get('content', '').strip()
+            document.category = request.form.get('category', '').strip()
+            
+            effective_date_str = request.form.get('effective_date', '').strip()
+            if effective_date_str:
+                try:
+                    document.effective_date = datetime.strptime(effective_date_str, '%Y-%m-%d').date()
+                except ValueError:
+                    flash('Invalid effective date format.', 'danger')
+                    return redirect(url_for('bylaws'))
+            else:
+                document.effective_date = None
+            
+            document.updated_at = datetime.now()
+            
+            db.session.commit()
+            flash('Document updated successfully!', 'success')
+            
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Error updating document: {str(e)}', 'danger')
+        
+        return redirect(url_for('bylaws'))
+    
+    return render_template('edit_document.html', document=document)
+
+@app.route('/delete_document/<int:document_id>', methods=['POST'])
+@login_required
+def delete_document(document_id):
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('bylaws'))
+    
+    try:
+        document = Bylaw.query.get_or_404(document_id)
+        db.session.delete(document)
+        db.session.commit()
+        flash('Document deleted successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error deleting document: {str(e)}', 'danger')
+    
+    return redirect(url_for('bylaws'))
 
 @app.route('/clubhouse')
 @login_required
