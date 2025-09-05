@@ -15,6 +15,15 @@ except ImportError:
     pd = None
     print("Warning: pandas not available. Excel import will not work.")
 
+# Helper function to convert form data to boolean
+def convert_to_boolean(value):
+    """Convert various string/boolean values to proper boolean"""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.lower() in ['true', 'on', '1', 'yes']
+    return bool(value)
+
 # Phone number formatting function
 def format_phone_number(phone):
     """Format phone number to (XXX) XXX-XXXX format"""
@@ -881,7 +890,7 @@ def add_category():
         data = request.get_json()
         name = data.get('name', '').strip()
         description = data.get('description', '').strip()
-        is_active = data.get('is_active', True)
+        is_active = convert_to_boolean(data.get('is_active', True))
         
         if not name:
             return {'success': False, 'message': 'Name is required'}
@@ -916,7 +925,7 @@ def add_trade():
         data = request.get_json()
         name = data.get('name', '').strip()
         description = data.get('description', '').strip()
-        is_active = data.get('is_active', True)
+        is_active = convert_to_boolean(data.get('is_active', True))
         
         if not name:
             return {'success': False, 'message': 'Name is required'}
@@ -953,7 +962,7 @@ def edit_category(category_id):
         
         name = data.get('name', '').strip()
         description = data.get('description', '').strip()
-        is_active = data.get('is_active', True)
+        is_active = convert_to_boolean(data.get('is_active', True))
         
         if not name:
             return {'success': False, 'message': 'Name is required'}
@@ -988,7 +997,7 @@ def edit_trade(trade_id):
         
         name = data.get('name', '').strip()
         description = data.get('description', '').strip()
-        is_active = data.get('is_active', True)
+        is_active = convert_to_boolean(data.get('is_active', True))
         
         if not name:
             return {'success': False, 'message': 'Name is required'}
