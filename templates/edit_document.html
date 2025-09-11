@@ -18,7 +18,7 @@
                     <h5 class="card-title mb-0">Document Information</h5>
                 </div>
                 <div class="card-body">
-                    <form method="POST">
+                    <form method="POST" enctype="multipart/form-data">
                         <div class="row">
                             <div class="col-md-8 mb-3">
                                 <label class="form-label">Document Title *</label>
@@ -32,13 +32,32 @@
                                     <option value="rules" {% if document.category == 'rules' %}selected{% endif %}>Rules</option>
                                     <option value="minutes" {% if document.category == 'minutes' %}selected{% endif %}>Minutes</option>
                                     <option value="forms" {% if document.category == 'forms' %}selected{% endif %}>Forms</option>
+                                    <option value="finance" {% if document.category == 'finance' %}selected{% endif %}>Finance</option>
                                     <option value="other" {% if document.category == 'other' %}selected{% endif %}>Other</option>
                                 </select>
                             </div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Document Content *</label>
-                            <textarea class="form-control" name="content" rows="10" required>{{ document.content }}</textarea>
+                            <label class="form-label">Document Content (Optional)</label>
+                            <textarea class="form-control" name="content" rows="10" placeholder="Enter a description or summary of the document...">{{ document.content }}</textarea>
+                            <div class="form-text">Provide a description or leave blank if this document has an attached file</div>
+                        </div>
+                        {% if document.file_name %}
+                        <div class="mb-3">
+                            <label class="form-label">Current File</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" value="{{ document.file_name }}" readonly>
+                                <a href="{{ url_for('download_document', document_id=document.id) }}" class="btn btn-outline-primary" target="_blank">
+                                    <i class="bi bi-download"></i> Download
+                                </a>
+                            </div>
+                            <div class="form-text">Current file: {{ document.file_name }}{% if document.file_size %} ({{ format_file_size(document.file_size) }}){% endif %}</div>
+                        </div>
+                        {% endif %}
+                        <div class="mb-3">
+                            <label class="form-label">Upload New File (Optional)</label>
+                            <input type="file" class="form-control" name="file" accept=".txt,.pdf,.png,.jpg,.jpeg,.gif,.bmp,.tiff,.tif,.svg,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.rtf,.odt,.ods,.odp,.csv,.zip,.rar,.7z">
+                            <div class="form-text">Upload a new file to replace the current one. Allowed types: PDF, Word, Excel, PowerPoint, Images, Text files, Archives (Max 16MB)</div>
                         </div>
                         <div class="row">
                             <div class="col-md-6 mb-3">

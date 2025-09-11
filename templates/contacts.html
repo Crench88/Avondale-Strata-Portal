@@ -19,15 +19,6 @@
                     <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addContactModal">
                         <i class="bi bi-person-plus"></i> Add Contact
                     </button>
-                    <button class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#importContactsModal">
-                        <i class="bi bi-upload"></i> Import
-                    </button>
-                    <button class="btn btn-outline-primary" onclick="exportContacts()">
-                        <i class="bi bi-download"></i> Export
-                    </button>
-                    <a href="{{ url_for('create_sample_contacts') }}" class="btn btn-outline-info">
-                        <i class="bi bi-database-add"></i> Sample Data
-                    </a>
                 </div>
                 {% endif %}
             </div>
@@ -95,17 +86,18 @@
         <div class="col-12">
             <div class="card border-danger border-2">
                 <div class="card-header bg-danger text-white">
-                    <h5 class="card-title mb-0">
-                        <i class="bi bi-exclamation-triangle"></i> Emergency Contacts
+                    <h5 class="card-title mb-0" style="cursor: pointer;" onclick="toggleSection('emergencyContactsSection')">
+                        <span>
+                            <i class="bi bi-exclamation-triangle"></i> Emergency Contacts
+                            <i class="bi bi-chevron-right ms-2" id="emergencyContactsSectionChevron"></i>
+                        </span>
                     </h5>
                 </div>
-                <div class="card-body">
+                <div class="card-body" id="emergencyContactsSection">
                     <div class="row mb-2 p-2 fw-bold text-muted border-bottom">
                         <div class="col-md-3">Name</div>
-                        <div class="col-md-2">Role</div>
-                        <div class="col-md-2">Company</div>
+                        <div class="col-md-6">Company</div>
                         <div class="col-md-3">Phone</div>
-                        <div class="col-md-2 text-end">Action</div>
                     </div>
                     <div id="emergencyContacts">
                         <!-- Emergency contacts will be populated here -->
@@ -127,21 +119,29 @@
                                 <i class="bi bi-house-door"></i> Residents
                                 <span class="badge bg-light text-success ms-2">{{ residents|length }}</span>
                             </span>
-                            <i class="bi bi-chevron-down ms-2" id="residentsSectionChevron"></i>
                         </h5>
-                        {% if current_user.role in ['council', 'admin'] %}
-                        <div class="d-flex gap-2">
-                            <button class="btn btn-light btn-sm" onclick="exportResidentsXLSX()">
-                                <i class="bi bi-file-earmark-excel"></i> Export Excel
-                            </button>
-                            <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#importResidentsModal">
-                                <i class="bi bi-upload"></i> Import
-                            </button>
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi bi-chevron-right" id="residentsSectionChevron" style="cursor: pointer;" onclick="toggleSection('residentsSection')"></i>
+                            {% if current_user.role in ['council', 'admin'] %}
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-light btn-sm" onclick="exportResidentsXLSX()">
+                                    <i class="bi bi-file-earmark-excel"></i> Export Excel
+                                </button>
+                                <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#importResidentsModal">
+                                    <i class="bi bi-upload"></i> Import
+                                </button>
+                            </div>
+                            {% endif %}
                         </div>
-                        {% endif %}
                     </div>
                 </div>
                 <div class="card-body" id="residentsSection">
+                    <!-- Floating collapse button for residents section -->
+                    <div class="floating-collapse-btn" id="residentsCollapseBtn" style="display: none;">
+                        <button class="btn btn-outline-success btn-sm" onclick="toggleSection('residentsSection')" title="Collapse Residents Section">
+                            <i class="bi bi-chevron-up"></i> Collapse Residents
+                        </button>
+                    </div>
                     <div class="table-responsive">
                         <table class="table table-hover" id="residentsTable">
                             <thead>
@@ -174,35 +174,43 @@
                                         </div>
                                     </td>
                                     <td>
-                                        <div class="d-flex flex-wrap align-items-center gap-2">
-                                            {% if resident.phone %}
-                                            <div class="d-flex align-items-center">
-                                                <span class="text-muted me-1">Main:</span>
-                                                <a href="tel:{{ resident.phone }}" class="text-decoration-none">{{ resident.phone|format_phone }}</a>
+                                        <div class="d-flex flex-column gap-2">
+                                            <!-- First line: Phone numbers, email, and gate codes -->
+                                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                                {% if resident.phone %}
+                                                <div class="d-flex align-items-center">
+                                                    <span class="text-muted me-1">Main:</span>
+                                                    <a href="tel:{{ resident.phone }}" class="text-decoration-none">{{ resident.phone|format_phone }}</a>
+                                                </div>
+                                                {% endif %}
+                                                
+                                                {% if resident.secondary_phone %}
+                                                <div class="d-flex align-items-center">
+                                                    <span class="text-muted me-1">Secondary:</span>
+                                                    <a href="tel:{{ resident.secondary_phone }}" class="text-decoration-none">{{ resident.secondary_phone|format_phone }}</a>
+                                                </div>
+                                                {% endif %}
+                                                
+                                                {% if resident.email %}
+                                                <div class="d-flex align-items-center">
+                                                    <i class="bi bi-envelope text-muted me-1"></i>
+                                                    <a href="mailto:{{ resident.email }}" class="text-decoration-none">{{ resident.email }}</a>
+                                                </div>
+                                                {% endif %}
+                                                
+                                                {% if resident.gate_code or resident.emergency_gate_code %}
+                                                <div class="d-flex align-items-center">
+                                                    <i class="bi bi-key text-muted me-1"></i>
+                                                    <span class="text-muted">
+                                                        {% if resident.gate_code %}Gate: {{ resident.gate_code }}{% endif %}
+                                                        {% if resident.gate_code and resident.emergency_gate_code %} - {% endif %}
+                                                        {% if resident.emergency_gate_code %}Emergency Gate Code: {{ resident.emergency_gate_code }}{% endif %}
+                                                    </span>
+                                                </div>
+                                                {% endif %}
                                             </div>
-                                            {% endif %}
-                                            {% if resident.secondary_phone %}
-                                            <div class="d-flex align-items-center">
-                                                <span class="text-muted me-1">Secondary:</span>
-                                                <a href="tel:{{ resident.secondary_phone }}" class="text-decoration-none">{{ resident.secondary_phone|format_phone }}</a>
-                                            </div>
-                                            {% endif %}
-                                            {% if resident.email %}
-                                            <div class="d-flex align-items-center">
-                                                <i class="bi bi-envelope text-muted me-1"></i>
-                                                <a href="mailto:{{ resident.email }}" class="text-decoration-none">{{ resident.email }}</a>
-                                            </div>
-                                            {% endif %}
-                                            {% if resident.gate_code or resident.emergency_gate_code %}
-                                            <div class="d-flex align-items-center">
-                                                <i class="bi bi-key text-muted me-1"></i>
-                                                <span class="text-muted">
-                                                    {% if resident.gate_code %}Gate: {{ resident.gate_code }}{% endif %}
-                                                    {% if resident.gate_code and resident.emergency_gate_code %} - {% endif %}
-                                                    {% if resident.emergency_gate_code %}Emergency Gate Code: {{ resident.emergency_gate_code }}{% endif %}
-                                                </span>
-                                            </div>
-                                            {% endif %}
+                                            
+                                            <!-- Second line: Emergency contact information -->
                                             {% if resident.emergency_contact_info %}
                                             <div class="d-flex align-items-center" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                                                 <i class="bi bi-exclamation-triangle text-danger me-1"></i>
@@ -249,16 +257,36 @@
     <div class="row mb-4">
         <div class="col-12">
             <div class="card border-primary border-2">
-                <div class="card-header bg-primary text-white" style="cursor: pointer;" onclick="toggleSection('businessContactsSection')">
-                    <h5 class="card-title mb-0 d-flex justify-content-between align-items-center">
-                        <span>
-                            <i class="bi bi-building"></i> Business Contacts
-                            <span class="badge bg-light text-primary ms-2">{{ business_contacts|length }}</span>
-                        </span>
-                        <i class="bi bi-chevron-down" id="businessContactsSectionChevron"></i>
-                    </h5>
+                <div class="card-header bg-primary text-white">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0" style="cursor: pointer;" onclick="toggleSection('businessContactsSection')">
+                            <span>
+                                <i class="bi bi-building"></i> Business Contacts
+                                <span class="badge bg-light text-primary ms-2">{{ business_contacts|length }}</span>
+                            </span>
+                        </h5>
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi bi-chevron-right" id="businessContactsSectionChevron" style="cursor: pointer;" onclick="toggleSection('businessContactsSection')"></i>
+                            {% if current_user.role in ['council', 'admin'] %}
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#importContactsModal">
+                                    <i class="bi bi-upload"></i> Import
+                                </button>
+                                <button class="btn btn-outline-light btn-sm" onclick="exportContacts()">
+                                    <i class="bi bi-download"></i> Export
+                                </button>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
                 </div>
                 <div class="card-body" id="businessContactsSection">
+                    <!-- Floating collapse button for business contacts section -->
+                    <div class="floating-collapse-btn" id="businessCollapseBtn" style="display: none;">
+                        <button class="btn btn-outline-primary btn-sm" onclick="toggleSection('businessContactsSection')" title="Collapse Business Contacts Section">
+                            <i class="bi bi-chevron-up"></i> Collapse Business
+                        </button>
+                    </div>
                     <div class="table-responsive">
                         <table class="table table-hover" id="businessContactsTable">
                                                          <thead>
@@ -333,6 +361,20 @@
                                     <td>
                                         {% if contact.unit_number %}
                                         <span class="badge bg-light text-dark">{{ contact.unit_number }}</span>
+                                        {% else %}
+                                        <span class="text-muted">N/A</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if contact.is_emergency_contact %}
+                                        <span class="badge bg-danger">Emergency</span>
+                                        {% else %}
+                                        <span class="text-muted">No</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if contact.notes %}
+                                        <small class="text-muted">{{ contact.notes }}</small>
                                         {% else %}
                                         <span class="text-muted">N/A</span>
                                         {% endif %}
@@ -457,6 +499,20 @@
                                         {% endif %}
                                     </td>
                                     <td>
+                                        {% if contact.is_emergency_contact %}
+                                        <span class="badge bg-danger">Emergency</span>
+                                        {% else %}
+                                        <span class="text-muted">No</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if contact.notes %}
+                                        <small class="text-muted">{{ contact.notes }}</small>
+                                        {% else %}
+                                        <span class="text-muted">N/A</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
                                         {% if current_user.role in ['council', 'admin'] %}
                                         <div class="btn-group btn-group-sm" role="group">
                                             <button class="btn btn-outline-primary" onclick="editContact({{ contact.id }})" title="Edit">
@@ -565,12 +621,9 @@
                              <label class="form-label">Category</label>
                              <select class="form-select" id="contactCategory" name="category">
                                  <option value="">Select Category</option>
-                                 <option value="maintenance">Maintenance</option>
-                                 <option value="ground_maintenance">Ground Maintenance</option>
-                                 <option value="management">Property Management</option>
-                                 <option value="security">Security</option>
-                                 <option value="utilities">Utilities</option>
-                                 <option value="other">Other</option>
+                                 {% for category in categories %}
+                                 <option value="{{ category.name }}">{{ category.name }}</option>
+                                 {% endfor %}
                              </select>
                          </div>
                      </div>
@@ -583,44 +636,9 @@
                              <label class="form-label">Trade</label>
                              <select class="form-select" id="contactTrade" name="trade">
                                  <option value="">Select Trade</option>
-                                 <option value="Appraisal">Appraisal</option>
-                                 <option value="Arborist">Arborist</option>
-                                 <option value="Block Watch">Block Watch</option>
-                                 <option value="Concrete Crack">Concrete Crack</option>
-                                 <option value="Concrete Lifting">Concrete Lifting</option>
-                                 <option value="Electrical">Electrical</option>
-                                 <option value="Emergency Rep">Emergency Rep</option>
-                                 <option value="Enterphone">Enterphone</option>
-                                 <option value="Fencing">Fencing</option>
-                                 <option value="Fire Safety">Fire Safety</option>
-                                 <option value="Garage Doors">Garage Doors</option>
-                                 <option value="Garbage">Garbage</option>
-                                 <option value="Gas">Gas</option>
-                                 <option value="Gates">Gates</option>
-                                 <option value="Gutter Cleaning">Gutter Cleaning</option>
-                                 <option value="Gutters">Gutters</option>
-                                 <option value="Handyman">Handyman</option>
-                                 <option value="Hydrants">Hydrants</option>
-                                 <option value="Insurance">Insurance</option>
-                                 <option value="Irrigation System">Irrigation System</option>
-                                 <option value="Janitorial">Janitorial</option>
-                                 <option value="Landscaping">Landscaping</option>
-                                 <option value="Locksmith">Locksmith</option>
-                                 <option value="Mail">Mail</option>
-                                 <option value="Patio Concrete">Patio Concrete</option>
-                                 <option value="Pest Control">Pest Control</option>
-                                 <option value="Plumbing">Plumbing</option>
-                                 <option value="Recycling">Recycling</option>
-                                 <option value="Remotes for Gate">Remotes for Gate</option>
-                                 <option value="Roofing">Roofing</option>
-                                 <option value="Roadway Paving">Roadway Paving</option>
-                                 <option value="Road Seal Coat">Road Seal Coat</option>
-                                 <option value="Schafer Beetles">Schafer Beetles</option>
-                                 <option value="Snow Removal">Snow Removal</option>
-                                 <option value="Strata Agents">Strata Agents</option>
-                                 <option value="Tree Service">Tree Service</option>
-                                 <option value="Tree Removal">Tree Removal</option>
-                                 <option value="Window Glass">Window Glass</option>
+                                 {% for trade in trades %}
+                                 <option value="{{ trade.name }}">{{ trade.name }}</option>
+                                 {% endfor %}
                              </select>
                          </div>
                      </div>
@@ -871,6 +889,25 @@
     transform: scale(1.1);
 }
 
+/* Chevron icon styling for better visibility */
+#residentsSectionChevron,
+#businessContactsSectionChevron,
+#legacyContactsSectionChevron,
+#emergencyContactsSectionChevron {
+    font-size: 1.2em;
+    transition: all 0.2s ease;
+    padding: 4px;
+    border-radius: 3px;
+}
+
+#residentsSectionChevron:hover,
+#businessContactsSectionChevron:hover,
+#legacyContactsSectionChevron:hover,
+#emergencyContactsSectionChevron:hover {
+    background-color: rgba(255, 255, 255, 0.2);
+    transform: scale(1.1);
+}
+
 /* Hide collapsible sections by default, except residents */
 #businessContactsSection,
 #legacyContactsSection {
@@ -881,6 +918,31 @@
 #residentsSection {
     display: block;
 }
+
+/* Floating collapse button styling */
+.floating-collapse-btn {
+    position: sticky;
+    top: 20px;
+    z-index: 1000;
+    text-align: right;
+    margin-bottom: 10px;
+    padding: 5px 10px;
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 5px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    backdrop-filter: blur(5px);
+}
+
+.floating-collapse-btn button {
+    font-weight: 600;
+    border-width: 2px;
+    transition: all 0.2s ease;
+}
+
+.floating-collapse-btn button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+}
 </style>
 
 <script>
@@ -889,6 +951,9 @@ let currentContactId = null;
 // Initialize search and filter functionality when DOM is loaded
 document.addEventListener('DOMContentLoaded', function() {
     console.log('DOM loaded, initializing search functionality');
+    
+    // Initialize floating collapse buttons
+    initializeFloatingCollapseButtons();
 
 // Search and filter functionality
     const searchInput = document.getElementById('searchContacts');
@@ -914,8 +979,8 @@ document.addEventListener('DOMContentLoaded', function() {
     initializeEmergencyContacts();
     
     // Set collapsible sections to their default state on page load
-    const collapsedSections = ['businessContactsSection', 'legacyContactsSection'];
-    const expandedSections = ['residentsSection'];
+    const collapsedSections = ['emergencyContactsSection', 'residentsSection', 'businessContactsSection', 'legacyContactsSection'];
+    const expandedSections = [];
     
     // Set collapsed sections
     collapsedSections.forEach(sectionId => {
@@ -1001,19 +1066,25 @@ function filterContacts() {
     const residentsChevron = document.getElementById('residentsSectionChevron');
     if (residentsSection && residentsChevron) {
         console.log('Residents section logic:', { residentsVisible, searchTerm, categoryFilter });
-        if (residentsVisible > 0) {
-            // Show section if there are visible results
+        if (!searchTerm && !categoryFilter) {
+            // Return to default collapsed state when search is cleared (priority)
+            residentsSection.style.display = 'none';
+            residentsChevron.classList.remove('bi-chevron-down');
+            residentsChevron.classList.add('bi-chevron-right');
+            console.log('Residents section collapsed due to cleared search');
+        } else if (residentsVisible > 0) {
+            // Show section if there are visible results and search is active
             residentsSection.style.display = 'block';
             residentsChevron.classList.remove('bi-chevron-right');
             residentsChevron.classList.add('bi-chevron-down');
             hasVisibleResults = true;
             console.log('Residents section expanded due to visible results');
-        } else if (!searchTerm && !categoryFilter) {
-            // Return to default state when search is cleared
-            residentsSection.style.display = 'block';
-            residentsChevron.classList.remove('bi-chevron-right');
-            residentsChevron.classList.add('bi-chevron-down');
-            console.log('Residents section expanded due to cleared search');
+        } else {
+            // Hide section if no visible results and search is active
+            residentsSection.style.display = 'none';
+            residentsChevron.classList.remove('bi-chevron-down');
+            residentsChevron.classList.add('bi-chevron-right');
+            console.log('Residents section collapsed due to no visible results');
         }
     }
     
@@ -1118,17 +1189,38 @@ function filterContacts() {
     const legacySection = document.getElementById('legacyContactsSection');
     const legacyChevron = document.getElementById('legacyContactsSectionChevron');
     if (legacySection && legacyChevron) {
-        if (legacyVisible > 0) {
-            // Show section if there are visible results
+        if (!searchTerm && !categoryFilter) {
+            // Return to default collapsed state when search is cleared (priority)
+            legacySection.style.display = 'none';
+            legacyChevron.classList.remove('bi-chevron-down');
+            legacyChevron.classList.add('bi-chevron-right');
+            console.log('Legacy section collapsed due to cleared search');
+        } else if (legacyVisible > 0) {
+            // Show section if there are visible results and search is active
             legacySection.style.display = 'block';
             legacyChevron.classList.remove('bi-chevron-right');
             legacyChevron.classList.add('bi-chevron-down');
             hasVisibleResults = true;
-        } else if (!searchTerm && !categoryFilter) {
-            // Return to default collapsed state when search is cleared
+            console.log('Legacy section expanded due to visible results');
+        } else {
+            // Hide section if no visible results and search is active
             legacySection.style.display = 'none';
             legacyChevron.classList.remove('bi-chevron-down');
             legacyChevron.classList.add('bi-chevron-right');
+            console.log('Legacy section collapsed due to no visible results');
+        }
+    }
+    
+    // Handle emergency contacts section visibility
+    const emergencySection = document.getElementById('emergencyContactsSection');
+    const emergencyChevron = document.getElementById('emergencyContactsSectionChevron');
+    if (emergencySection && emergencyChevron) {
+        if (!searchTerm && !categoryFilter) {
+            // Return to default collapsed state when search is cleared
+            emergencySection.style.display = 'none';
+            emergencyChevron.classList.remove('bi-chevron-down');
+            emergencyChevron.classList.add('bi-chevron-right');
+            console.log('Emergency section collapsed due to cleared search');
         }
     }
     
@@ -1226,7 +1318,35 @@ function clearFilters() {
     document.getElementById('searchContacts').value = '';
     document.getElementById('categoryFilter').value = '';
     document.getElementById('sortFilter').value = 'name';
+    
+    // Collapse all sections immediately
+    collapseAllSections();
+    
+    // Then run the filter to ensure everything is properly reset
     filterContacts();
+}
+
+function collapseAllSections() {
+    const sections = [
+        'emergencyContactsSection',
+        'residentsSection', 
+        'businessContactsSection', 
+        'legacyContactsSection'
+    ];
+    
+    sections.forEach(sectionId => {
+        const section = document.getElementById(sectionId);
+        const chevronId = sectionId + 'Chevron';
+        const chevron = document.getElementById(chevronId);
+        
+        if (section && chevron) {
+            section.style.display = 'none';
+            chevron.classList.remove('bi-chevron-down');
+            chevron.classList.add('bi-chevron-right');
+        }
+    });
+    
+    console.log('All sections collapsed via clear button');
 }
 
 function editContact(contactId) {
@@ -1363,7 +1483,7 @@ function initializeEmergencyContacts() {
                 const contactId = contact.dataset.contactId;
             const tableId = contact.closest('table').id;
             
-            let name, role, company, phone;
+            let name, role, company, phone, notes;
             
             if (tableId === 'residentsTable') {
                 // Residents table structure: Unit, Name, Contact Info, Notes, Actions
@@ -1371,34 +1491,50 @@ function initializeEmergencyContacts() {
                 role = 'Resident';
                 company = 'N/A';
                 phone = contact.querySelector('td:nth-child(3) a[href^="tel:"]')?.textContent || 'N/A';
+                notes = contact.querySelector('td:nth-child(4)')?.textContent.trim() || 'N/A';
             } else {
-                // Business/Legacy table structure: Company, Contact, Role, Trade, Contact Info, Category, Unit, Actions
+                // Business/Legacy table structure: Company, Contact, Role, Trade, Contact Info, Category, Unit, Emergency, Notes, Actions
                 name = contact.querySelector('td:nth-child(2) .fw-bold').textContent;
                 role = contact.querySelector('td:nth-child(3)').textContent.trim();
                 company = contact.querySelector('td:first-child .fw-bold')?.textContent || 'N/A';
                 phone = contact.querySelector('td:nth-child(5) a[href^="tel:"]')?.textContent || 'N/A';
+                // Notes is in column 9 for business/legacy contacts
+                notes = contact.querySelector('td:nth-child(9)')?.textContent.trim() || 'N/A';
             }
             
             const contactRow = document.createElement('div');
             contactRow.className = 'row mb-2 p-2 border-bottom border-danger border-opacity-25 emergency-contact-row';
+            // Format phone numbers in notes to be bold and larger with blue color
+            const formatNotes = (notesText) => {
+                if (!notesText || notesText === 'N/A' || notesText === '') return '';
+                // Regex to match phone numbers (various formats)
+                const phoneRegex = /(\d{3}[-.\s]?\d{3}[-.\s]?\d{4}|\d{3}[-.\s]?\d{4}|\d{10,11}|\d{1}[-.\s]?\d{3}[-.\s]?\d{3}[-.\s]?\d{4})/g;
+                return notesText.replace(phoneRegex, '<strong style="font-size: 1.2em; color: #0d6efd;">$1</strong>');
+            };
+
+            // Format the main phone number display
+            const formatPhoneDisplay = (phoneNumber) => {
+                if (phoneNumber === '911') {
+                    return '<strong style="font-size: 1.2em; color: #dc3545;">911</strong>';
+                }
+                return `<span style="font-size: 1.2em; font-weight: 600;">${phoneNumber}</span>`;
+            };
+
             contactRow.innerHTML = `
                 <div class="col-md-3">
-                    <strong class="text-danger">${name}</strong>
+                    <strong class="text-danger" style="font-size: 1.2em;">${name}</strong>
                 </div>
-                <div class="col-md-2">
-                    <span class="badge bg-secondary">${role}</span>
-                </div>
-                <div class="col-md-2">
-                    ${company !== 'N/A' ? `<small class="text-muted">${company}</small>` : '<span class="text-muted">N/A</span>'}
+                <div class="col-md-6">
+                    <div>
+                        ${company !== 'N/A' ? `<span class="text-muted" style="font-size: 1.2em;">${company}</span>` : '<span class="text-muted" style="font-size: 1.2em;">N/A</span>'}
+                    </div>
+                    ${notes !== 'N/A' && notes !== '' ? `<div class="mt-1"><span class="text-muted" style="font-size: 1.2em;"><i class="bi bi-sticky"></i> ${formatNotes(notes)}</span></div>` : ''}
                 </div>
                 <div class="col-md-3">
-                    <i class="bi bi-telephone text-danger me-1"></i>
-                    <a href="tel:${phone}" class="text-decoration-none">${phone}</a>
-                </div>
-                <div class="col-md-2 text-end">
-                    <button class="btn btn-danger btn-sm" onclick="callContact('${phone}')">
-                        <i class="bi bi-telephone"></i> Call
-                    </button>
+                    <div>
+                        <i class="bi bi-telephone text-danger me-1"></i>
+                        <span>${formatPhoneDisplay(phone)}</span>
+                    </div>
                 </div>
             `;
             emergencySection.appendChild(contactRow);
@@ -1406,11 +1542,6 @@ function initializeEmergencyContacts() {
         });
 }
 
-function callContact(phone) {
-    if (phone !== 'N/A') {
-        window.location.href = `tel:${phone}`;
-    }
-}
 
 // Toggle role field based on contact type
 function toggleRoleField() {
@@ -1578,6 +1709,60 @@ function importResidents() {
         console.error('DEBUG: Error in importResidents function:', error);
         alert('Error in import function: ' + error.message);
     }
+}
+
+// Initialize floating collapse buttons
+function initializeFloatingCollapseButtons() {
+    const residentsSection = document.getElementById('residentsSection');
+    const businessSection = document.getElementById('businessContactsSection');
+    const residentsCollapseBtn = document.getElementById('residentsCollapseBtn');
+    const businessCollapseBtn = document.getElementById('businessCollapseBtn');
+    
+    // Show/hide floating collapse button for residents section
+    if (residentsSection && residentsCollapseBtn) {
+        residentsSection.addEventListener('scroll', function() {
+            if (residentsSection.scrollTop > 100) {
+                residentsCollapseBtn.style.display = 'block';
+            } else {
+                residentsCollapseBtn.style.display = 'none';
+            }
+        });
+    }
+    
+    // Show/hide floating collapse button for business section
+    if (businessSection && businessCollapseBtn) {
+        businessSection.addEventListener('scroll', function() {
+            if (businessSection.scrollTop > 100) {
+                businessCollapseBtn.style.display = 'block';
+            } else {
+                businessCollapseBtn.style.display = 'none';
+            }
+        });
+    }
+    
+    // Also show buttons when scrolling the main page within sections
+    window.addEventListener('scroll', function() {
+        const residentsSectionRect = residentsSection ? residentsSection.getBoundingClientRect() : null;
+        const businessSectionRect = businessSection ? businessSection.getBoundingClientRect() : null;
+        
+        // Check if residents section is visible and scrolled
+        if (residentsSection && residentsCollapseBtn && residentsSectionRect) {
+            if (residentsSectionRect.top < 0 && residentsSectionRect.bottom > 200) {
+                residentsCollapseBtn.style.display = 'block';
+            } else if (residentsSectionRect.top > 0 || residentsSectionRect.bottom < 0) {
+                residentsCollapseBtn.style.display = 'none';
+            }
+        }
+        
+        // Check if business section is visible and scrolled
+        if (businessSection && businessCollapseBtn && businessSectionRect) {
+            if (businessSectionRect.top < 0 && businessSectionRect.bottom > 200) {
+                businessCollapseBtn.style.display = 'block';
+            } else if (businessSectionRect.top > 0 || businessSectionRect.bottom < 0) {
+                businessCollapseBtn.style.display = 'none';
+            }
+        }
+    });
 }
 
 // Page initialization is now handled in the main DOMContentLoaded event listener above

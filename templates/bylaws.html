@@ -43,44 +43,96 @@
     <!-- Document Categories -->
     <div class="row mb-4">
         <div class="col-md-3 mb-3">
+            {% if most_recent_bylaws %}
+            <a href="{{ url_for('view_document', document_id=most_recent_bylaws.id, search=search_query, category=category_filter) }}" class="text-decoration-none">
+                <div class="card border-0 shadow-sm text-center h-100 clickable-card">
+                    <div class="card-body">
+                        <i class="bi bi-file-earmark-text display-4 text-primary mb-3"></i>
+                        <h5>Bylaws and Rules</h5>
+                        <p class="text-muted">Community bylaws, rules and regulations</p>
+                        <span class="badge bg-primary">{{ bylaws_count }} documents</span>
+                    </div>
+                </div>
+            </a>
+            {% else %}
             <div class="card border-0 shadow-sm text-center h-100">
                 <div class="card-body">
                     <i class="bi bi-file-earmark-text display-4 text-primary mb-3"></i>
-                    <h5>Bylaws</h5>
-                    <p class="text-muted">Community bylaws and regulations</p>
-                    <span class="badge bg-primary">0 documents</span>
+                    <h5>Bylaws and Rules</h5>
+                    <p class="text-muted">Community bylaws, rules and regulations</p>
+                    <span class="badge bg-primary">{{ bylaws_count }} documents</span>
                 </div>
             </div>
+            {% endif %}
         </div>
         <div class="col-md-3 mb-3">
-            <div class="card border-0 shadow-sm text-center h-100">
-                <div class="card-body">
-                    <i class="bi bi-shield-check display-4 text-success mb-3"></i>
-                    <h5>Rules</h5>
-                    <p class="text-muted">Community rules and guidelines</p>
-                    <span class="badge bg-success">0 documents</span>
+            {% if most_recent_minutes %}
+            <a href="{{ url_for('view_document', document_id=most_recent_minutes.id, search=search_query, category=category_filter) }}" class="text-decoration-none">
+                <div class="card border-0 shadow-sm text-center h-100 clickable-card">
+                    <div class="card-body">
+                        <i class="bi bi-calendar-event display-4 text-warning mb-3"></i>
+                        <h5>Minutes</h5>
+                        <p class="text-muted">Council meeting minutes</p>
+                        <span class="badge bg-warning">{{ minutes_count }} documents</span>
+                    </div>
                 </div>
-            </div>
-        </div>
-        <div class="col-md-3 mb-3">
+            </a>
+            {% else %}
             <div class="card border-0 shadow-sm text-center h-100">
                 <div class="card-body">
                     <i class="bi bi-calendar-event display-4 text-warning mb-3"></i>
                     <h5>Minutes</h5>
                     <p class="text-muted">Council meeting minutes</p>
-                    <span class="badge bg-warning">0 documents</span>
+                    <span class="badge bg-warning">{{ minutes_count }} documents</span>
                 </div>
             </div>
+            {% endif %}
         </div>
         <div class="col-md-3 mb-3">
+            {% if most_recent_forms %}
+            <a href="{{ url_for('view_document', document_id=most_recent_forms.id, search=search_query, category=category_filter) }}" class="text-decoration-none">
+                <div class="card border-0 shadow-sm text-center h-100 clickable-card">
+                    <div class="card-body">
+                        <i class="bi bi-file-earmark-pdf display-4 text-danger mb-3"></i>
+                        <h5>Forms</h5>
+                        <p class="text-muted">Community forms and applications</p>
+                        <span class="badge bg-danger">{{ forms_count }} documents</span>
+                    </div>
+                </div>
+            </a>
+            {% else %}
             <div class="card border-0 shadow-sm text-center h-100">
                 <div class="card-body">
                     <i class="bi bi-file-earmark-pdf display-4 text-danger mb-3"></i>
                     <h5>Forms</h5>
                     <p class="text-muted">Community forms and applications</p>
-                    <span class="badge bg-danger">0 documents</span>
+                    <span class="badge bg-danger">{{ forms_count }} documents</span>
                 </div>
             </div>
+            {% endif %}
+        </div>
+        <div class="col-md-3 mb-3">
+            {% if most_recent_finance %}
+            <a href="{{ url_for('view_document', document_id=most_recent_finance.id, search=search_query, category=category_filter) }}" class="text-decoration-none">
+                <div class="card border-0 shadow-sm text-center h-100 clickable-card">
+                    <div class="card-body">
+                        <i class="bi bi-cash-coin display-4 text-success mb-3"></i>
+                        <h5>Finance</h5>
+                        <p class="text-muted">Financial reports and budgets</p>
+                        <span class="badge bg-success">{{ finance_count }} documents</span>
+                    </div>
+                </div>
+            </a>
+            {% else %}
+            <div class="card border-0 shadow-sm text-center h-100">
+                <div class="card-body">
+                    <i class="bi bi-cash-coin display-4 text-success mb-3"></i>
+                    <h5>Finance</h5>
+                    <p class="text-muted">Financial reports and budgets</p>
+                    <span class="badge bg-success">{{ finance_count }} documents</span>
+                </div>
+            </div>
+            {% endif %}
         </div>
     </div>
 
@@ -89,32 +141,66 @@
         <div class="col-12">
             <div class="card border-0 shadow-sm">
                 <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label class="form-label">Search Documents</label>
-                            <input type="text" class="form-control" placeholder="Search by title, category, or description...">
+                    <form method="GET" action="{{ url_for('bylaws') }}" id="searchForm">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Search Documents</label>
+                                <input type="text" class="form-control" name="search" 
+                                       placeholder="Search by title, category, or description..." 
+                                       value="{{ search_query }}">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Category</label>
+                                <select class="form-select" name="category">
+                                    <option value="">All Categories</option>
+                                    <option value="bylaws" {% if category_filter == 'bylaws' %}selected{% endif %}>Bylaws</option>
+                                    <option value="rules" {% if category_filter == 'rules' %}selected{% endif %}>Rules</option>
+                                    <option value="minutes" {% if category_filter == 'minutes' %}selected{% endif %}>Minutes</option>
+                                    <option value="forms" {% if category_filter == 'forms' %}selected{% endif %}>Forms</option>
+                                    <option value="finance" {% if category_filter == 'finance' %}selected{% endif %}>Finance</option>
+                                    <option value="other" {% if category_filter == 'other' %}selected{% endif %}>Other</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2 d-flex align-items-end">
+                                <button type="submit" class="btn btn-outline-secondary w-100 me-2">
+                                    <i class="bi bi-search"></i> Search
+                                </button>
+                                {% if search_query or category_filter %}
+                                <a href="{{ url_for('bylaws') }}" class="btn btn-outline-danger">
+                                    <i class="bi bi-x"></i> Clear
+                                </a>
+                                {% endif %}
+                            </div>
                         </div>
-                        <div class="col-md-4">
-                            <label class="form-label">Category</label>
-                            <select class="form-select">
-                                <option value="">All Categories</option>
-                                <option value="bylaws">Bylaws</option>
-                                <option value="rules">Rules</option>
-                                <option value="minutes">Minutes</option>
-                                <option value="forms">Forms</option>
-                                <option value="other">Other</option>
-                            </select>
-                        </div>
-                        <div class="col-md-2 d-flex align-items-end">
-                            <button class="btn btn-outline-secondary w-100">
-                                <i class="bi bi-search"></i> Search
-                            </button>
-                        </div>
-                    </div>
+                    </form>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- Search Results Indicator -->
+    {% if search_query or category_filter %}
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="alert alert-info d-flex justify-content-between align-items-center">
+                <div>
+                    <i class="bi bi-search"></i>
+                    {% if search_query and category_filter %}
+                        Showing results for "{{ search_query }}" in {{ category_filter.title() }} category
+                    {% elif search_query %}
+                        Showing results for "{{ search_query }}"
+                    {% elif category_filter %}
+                        Showing documents in {{ category_filter.title() }} category
+                    {% endif %}
+                    <span class="badge bg-primary ms-2">{{ documents|length }} document(s) found</span>
+                </div>
+                <a href="{{ url_for('bylaws') }}" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-x"></i> Clear Search
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 
     <!-- Documents List -->
     <div class="row">
@@ -122,7 +208,12 @@
             <div class="card border-0 shadow-sm">
                 <div class="card-header bg-transparent border-0">
                     <h5 class="card-title mb-0">
-                        <i class="bi bi-list-ul"></i> All Documents
+                        <i class="bi bi-list-ul"></i> 
+                        {% if search_query or category_filter %}
+                            Search Results
+                        {% else %}
+                            All Documents
+                        {% endif %}
                     </h5>
                 </div>
                 <div class="card-body">
@@ -143,15 +234,32 @@
                                     <tr>
                                         <td>
                                             <div class="d-flex align-items-center">
-                                                <i class="bi bi-file-earmark-text text-primary me-2"></i>
+                                                {% if document.file_name %}
+                                                    <i class="bi bi-file-earmark-{{ 'pdf' if document.file_type == 'application/pdf' else 'word' if 'word' in document.file_type else 'excel' if 'excel' in document.file_type or 'spreadsheet' in document.file_type else 'image' if 'image' in document.file_type else 'text' }} text-primary me-2"></i>
+                                                {% else %}
+                                                    <i class="bi bi-file-earmark-text text-primary me-2"></i>
+                                                {% endif %}
                                                 <div>
                                                     <div class="fw-bold">{{ document.title }}</div>
                                                     <small class="text-muted">{{ document.content[:100] }}{% if document.content|length > 100 %}...{% endif %}</small>
+                                                    {% if document.file_name %}
+                                                        <div class="mt-1">
+                                                            <small class="text-info">
+                                                                <i class="bi bi-paperclip"></i> 
+                                                                <a href="{{ url_for('view_document', document_id=document.id, search=search_query, category=category_filter) }}" class="text-decoration-none">
+                                                                    {{ document.file_name }}
+                                                                </a>
+                                                                {% if document.file_size %}
+                                                                    <span class="text-muted">({{ format_file_size(document.file_size) }})</span>
+                                                                {% endif %}
+                                                            </small>
+                                                        </div>
+                                                    {% endif %}
                                                 </div>
                                             </div>
                                         </td>
                                         <td>
-                                            <span class="badge bg-{{ 'primary' if document.category == 'bylaws' else 'success' if document.category == 'rules' else 'warning' if document.category == 'minutes' else 'danger' if document.category == 'forms' else 'secondary' }}">
+                                            <span class="badge bg-{{ 'primary' if document.category == 'bylaws' else 'success' if document.category in ['rules', 'finance'] else 'warning' if document.category == 'minutes' else 'danger' if document.category == 'forms' else 'secondary' }}">
                                                 {{ document.category.title() if document.category else 'Other' }}
                                             </span>
                                         </td>
@@ -165,9 +273,9 @@
                                         <td>{{ document.created_at.strftime('%Y-%m-%d') }}</td>
                                         <td>
                                             <div class="btn-group" role="group">
-                                                <button class="btn btn-outline-primary btn-sm" onclick="viewDocument({{ document.id }})">
-                                                    <i class="bi bi-eye"></i>
-                                                </button>
+                                                <a href="{{ url_for('view_document', document_id=document.id, search=search_query, category=category_filter) }}" class="btn btn-outline-primary btn-sm">
+                                                    <i class="bi bi-eye"></i> View
+                                                </a>
                                                 {% if current_user.role in ['council', 'admin'] %}
                                                 <a href="{{ url_for('edit_document', document_id=document.id) }}" class="btn btn-outline-warning btn-sm">
                                                     <i class="bi bi-pencil"></i>
@@ -185,13 +293,30 @@
                         </div>
                     {% else %}
                         <div class="text-center py-5">
-                            <i class="bi bi-file-earmark-text display-1 text-muted"></i>
-                            <h3 class="text-muted mt-3">No documents found</h3>
-                            <p class="text-muted">Community documents will appear here once they are added.</p>
-                            {% if current_user.role in ['council', 'admin'] %}
-                            <button class="btn btn-info" data-bs-toggle="modal" data-bs-target="#addDocumentModal">
-                                <i class="bi bi-plus-circle"></i> Add First Document
-                            </button>
+                            {% if search_query or category_filter %}
+                                <i class="bi bi-search display-1 text-muted"></i>
+                                <h3 class="text-muted mt-3">No documents found</h3>
+                                <p class="text-muted">
+                                    {% if search_query and category_filter %}
+                                        No documents match "{{ search_query }}" in the {{ category_filter.title() }} category.
+                                    {% elif search_query %}
+                                        No documents match "{{ search_query }}".
+                                    {% elif category_filter %}
+                                        No documents found in the {{ category_filter.title() }} category.
+                                    {% endif %}
+                                </p>
+                                <a href="{{ url_for('bylaws') }}" class="btn btn-outline-primary">
+                                    <i class="bi bi-arrow-left"></i> View All Documents
+                                </a>
+                            {% else %}
+                                <i class="bi bi-file-earmark-text display-1 text-muted"></i>
+                                <h3 class="text-muted mt-3">No documents found</h3>
+                                <p class="text-muted">Community documents will appear here once they are added.</p>
+                                {% if current_user.role in ['council', 'admin'] %}
+                                <button class="btn btn-info" data-bs-toggle="modal" data-bs-target="#addDocumentModal">
+                                    <i class="bi bi-plus-circle"></i> Add First Document
+                                </button>
+                                {% endif %}
                             {% endif %}
                         </div>
                     {% endif %}
@@ -210,7 +335,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <form id="addDocumentForm" method="POST" action="{{ url_for('add_document') }}">
+                <form id="addDocumentForm" method="POST" action="{{ url_for('add_document') }}" enctype="multipart/form-data">
                     <div class="row">
                         <div class="col-md-8 mb-3">
                             <label class="form-label">Document Title *</label>
@@ -224,13 +349,20 @@
                                 <option value="rules">Rules</option>
                                 <option value="minutes">Minutes</option>
                                 <option value="forms">Forms</option>
+                                <option value="finance">Finance</option>
                                 <option value="other">Other</option>
                             </select>
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Document Content *</label>
-                        <textarea class="form-control" name="content" rows="6" placeholder="Enter the document content..." required></textarea>
+                        <label class="form-label">Document Content (Optional)</label>
+                        <textarea class="form-control" name="content" rows="4" placeholder="Enter a description or summary of the document..."></textarea>
+                        <div class="form-text">Provide a description or leave blank if uploading a file</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Upload File (Optional)</label>
+                        <input type="file" class="form-control" name="file" accept=".txt,.pdf,.png,.jpg,.jpeg,.gif,.bmp,.tiff,.tif,.svg,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.rtf,.odt,.ods,.odp,.csv,.zip,.rar,.7z">
+                        <div class="form-text">Allowed types: PDF, Word, Excel, PowerPoint, Images, Text files, Archives (Max 16MB)</div>
                     </div>
                     <div class="row">
                         <div class="col-md-6 mb-3">
@@ -258,28 +390,20 @@
     box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
 }
 
+.clickable-card {
+    cursor: pointer;
+}
+
+.clickable-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+}
+
 .display-4 {
     font-size: 3rem;
 }
 </style>
 
-<!-- View Document Modal -->
-<div class="modal fade" id="viewDocumentModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="viewDocumentTitle">Document</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div id="viewDocumentContent"></div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-            </div>
-        </div>
-    </div>
-</div>
 
 <!-- Delete Confirmation Modal -->
 <div class="modal fade" id="deleteDocumentModal" tabindex="-1">
@@ -301,19 +425,48 @@
     </div>
 </div>
 
+{% endblock %}
+
+{% block extra_js %}
 <script>
 let currentDocumentId = null;
 
-// View document
-function viewDocument(documentId) {
-    // For now, we'll just show a placeholder. In a real implementation,
-    // you might want to fetch the document content via AJAX
-    document.getElementById('viewDocumentTitle').textContent = 'Document Details';
-    document.getElementById('viewDocumentContent').innerHTML = '<p>Document content would be displayed here.</p>';
+// Search functionality
+document.addEventListener('DOMContentLoaded', function() {
+    const searchForm = document.getElementById('searchForm');
+    const searchInput = document.querySelector('input[name="search"]');
+    const categorySelect = document.querySelector('select[name="category"]');
     
-    const modal = new bootstrap.Modal(document.getElementById('viewDocumentModal'));
-    modal.show();
-}
+    // Auto-submit form when category changes
+    if (categorySelect) {
+        categorySelect.addEventListener('change', function() {
+            searchForm.submit();
+        });
+    }
+    
+    // Add Enter key support for search
+    if (searchInput) {
+        searchInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                searchForm.submit();
+            }
+        });
+    }
+    
+    // Add search suggestions (basic implementation)
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            const query = this.value.trim();
+            if (query.length > 2) {
+                // Could add AJAX search suggestions here in the future
+                console.log('Searching for:', query);
+            }
+        });
+    }
+});
+
+
 
 // Delete document
 function deleteDocument(documentId, documentTitle) {
@@ -325,26 +478,29 @@ function deleteDocument(documentId, documentTitle) {
 }
 
 // Confirm delete
-document.getElementById('confirmDeleteDocument').addEventListener('click', function() {
-    if (currentDocumentId) {
-        // Create a form and submit it
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = `/delete_document/${currentDocumentId}`;
-        
-        // Add CSRF token if needed
-        const csrfToken = document.querySelector('meta[name="csrf-token"]');
-        if (csrfToken) {
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = 'csrf_token';
-            input.value = csrfToken.getAttribute('content');
-            form.appendChild(input);
+const confirmDeleteBtn = document.getElementById('confirmDeleteDocument');
+if (confirmDeleteBtn) {
+    confirmDeleteBtn.addEventListener('click', function() {
+        if (currentDocumentId) {
+            // Create a form and submit it
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = `/delete_document/${currentDocumentId}`;
+            
+            // Add CSRF token if needed
+            const csrfToken = document.querySelector('meta[name="csrf-token"]');
+            if (csrfToken) {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'csrf_token';
+                input.value = csrfToken.getAttribute('content');
+                form.appendChild(input);
+            }
+            
+            document.body.appendChild(form);
+            form.submit();
         }
-        
-        document.body.appendChild(form);
-        form.submit();
-    }
-});
+    });
+}
 </script>
 {% endblock %}

@@ -1,9 +1,11 @@
-from flask import Flask, render_template, redirect, url_for, flash, request, session
+from flask import Flask, render_template, redirect, url_for, flash, request, session, send_file, abort
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, login_user, login_required, logout_user, current_user, UserMixin
 from datetime import datetime
 import os
 import tempfile
+import uuid
+from werkzeug.utils import secure_filename
 
 # Try to import pandas for Excel support, but don't fail if it's not available
 try:
@@ -53,6 +55,41 @@ app.config['SECRET_KEY'] = 'dev-secret-key-change-in-production'
 app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{os.path.join(os.getcwd(), "avondale_strata.db")}'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
+# File upload configuration
+UPLOAD_FOLDER = os.path.join(os.getcwd(), 'Uploads')
+ALLOWED_EXTENSIONS = {
+    'txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
+    'bmp', 'tiff', 'tif', 'svg', 'webp',  # Additional image formats
+    'rtf', 'odt', 'ods', 'odp',  # OpenDocument formats
+    'csv',  # CSV files
+    'zip', 'rar', '7z'  # Archive formats
+}
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
+
+# Create upload folder if it doesn't exist
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+# Helper functions for file handling
+def allowed_file(filename):
+    """Check if file extension is allowed"""
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+def get_file_extension(filename):
+    """Get file extension from filename"""
+    return filename.rsplit('.', 1)[1].lower() if '.' in filename else ''
+
+def format_file_size(size_bytes):
+    """Format file size in human readable format"""
+    if size_bytes == 0:
+        return "0 B"
+    size_names = ["B", "KB", "MB", "GB"]
+    i = 0
+    while size_bytes >= 1024 and i < len(size_names) - 1:
+        size_bytes /= 1024.0
+        i += 1
+    return f"{size_bytes:.1f} {size_names[i]}"
+
 # Initialize SQLAlchemy
 db = SQLAlchemy(app)
 
@@ -63,6 +100,11 @@ class Bylaw(db.Model):
     content = db.Column(db.Text, nullable=False)
     category = db.Column(db.String(50))
     effective_date = db.Column(db.Date)
+    file_name = db.Column(db.String(255))  # Original filename
+    file_path = db.Column(db.String(500))  # Path to stored file (legacy, for migration)
+    file_size = db.Column(db.Integer)      # File size in bytes
+    file_type = db.Column(db.String(100))  # MIME type
+    file_data = db.Column(db.LargeBinary)  # File content as BLOB
     created_at = db.Column(db.DateTime, default=datetime.now)
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
 
@@ -70,6 +112,16 @@ class Bylaw(db.Model):
 @app.template_filter('format_phone')
 def format_phone_filter(phone):
     return format_phone_number(phone)
+
+# Make file size formatting function available in templates
+@app.template_filter('format_file_size')
+def format_file_size_filter(size_bytes):
+    return format_file_size(size_bytes)
+
+# Make format_file_size available globally in templates
+@app.context_processor
+def inject_format_file_size():
+    return dict(format_file_size=format_file_size)
 
 # Initialize LoginManager
 login_manager = LoginManager()
@@ -237,10 +289,16 @@ def contacts():
     # Get legacy contacts (without contact_type set) sorted by name
     legacy_contacts = Contact.query.filter(Contact.contact_type.is_(None)).order_by(Contact.name).all()
     
+    # Get active categories and trades for dropdowns
+    categories = ContactCategory.query.filter_by(is_active=True).order_by(ContactCategory.name).all()
+    trades = ContactTrade.query.filter_by(is_active=True).order_by(ContactTrade.name).all()
+    
     return render_template('contacts.html', 
                          residents=residents, 
                          business_contacts=business_contacts,
-                         legacy_contacts=legacy_contacts)
+                         legacy_contacts=legacy_contacts,
+                         categories=categories,
+                         trades=trades)
 
 @app.route('/add_contact', methods=['POST'])
 @login_required
@@ -333,7 +391,11 @@ def edit_contact(contact_id):
         flash('Contact updated successfully!', 'success')
         return redirect(url_for('contacts'))
     
-    return render_template('edit_contact.html', contact=contact)
+    # Get active categories and trades for dropdowns
+    categories = ContactCategory.query.filter_by(is_active=True).order_by(ContactCategory.name).all()
+    trades = ContactTrade.query.filter_by(is_active=True).order_by(ContactTrade.name).all()
+    
+    return render_template('edit_contact.html', contact=contact, categories=categories, trades=trades)
 
 @app.route('/delete_contact/<int:contact_id>', methods=['POST'])
 @login_required
@@ -371,7 +433,7 @@ def import_contacts():
             flash('No file selected', 'danger')
             return redirect(url_for('contacts'))
         
-        if file and allowed_file(file.filename):
+        if file and allowed_contacts_file(file.filename):
             temp_dir = tempfile.mkdtemp()
             temp_path = os.path.join(temp_dir, file.filename)
             file.save(temp_path)
@@ -595,7 +657,7 @@ def import_residents():
             flash('No file selected', 'danger')
             return redirect(url_for('contacts'))
         
-        if file and allowed_file(file.filename):
+        if file and allowed_contacts_file(file.filename):
             print(f"DEBUG: File accepted: {file.filename}")
             temp_dir = tempfile.mkdtemp()
             temp_path = os.path.join(temp_dir, file.filename)
@@ -741,33 +803,6 @@ def confirm_residents_import():
         flash(f'Error during import: {str(e)}', 'danger')
         return redirect(url_for('contacts'))
 
-@app.route('/create_sample_contacts')
-@login_required
-def create_sample_contacts():
-    if current_user.role not in ['council', 'admin']:
-        flash('Access denied. Council or admin access required.', 'danger')
-        return redirect(url_for('contacts'))
-    
-    try:
-        sample_contacts = [
-            Contact(name='John Smith', role='Property Manager', company_name='ABC Property Management', email='john@example.com', phone='(555) 123-4567', category='management', notes='Main property manager', contact_type='business'),
-            Contact(name='Jane Doe', role='Maintenance', company_name='XYZ Maintenance Services', email='jane@example.com', phone='(555) 987-6543', category='maintenance', notes='Emergency maintenance contact', is_emergency_contact=True, contact_type='business'),
-            Contact(name='Mike Johnson', role='Security', company_name='SecureGuard Inc.', email='mike@secureguard.com', phone='(555) 456-7890', category='security', notes='24/7 security services', is_emergency_contact=True, contact_type='business'),
-            Contact(name='Sarah Wilson', role='', company_name='', email='sarah.wilson@email.com', phone='(555) 234-5678', secondary_phone='(555) 234-5679', gate_code='1234', unit_number='101', category='resident', notes='Unit 101 resident', contact_type='resident'),
-            Contact(name='Robert Chen', role='', company_name='', email='robert.chen@email.com', phone='(555) 345-6789', secondary_phone='(555) 345-6790', gate_code='5678', unit_number='205', category='resident', notes='Unit 205 resident', contact_type='resident')
-        ]
-        
-        for contact in sample_contacts:
-            db.session.add(contact)
-        
-        db.session.commit()
-        flash('Sample contacts created successfully!', 'success')
-        
-    except Exception as e:
-        db.session.rollback()
-        flash(f'Error creating sample contacts: {str(e)}', 'danger')
-    
-    return redirect(url_for('contacts'))
 
 @app.route('/maintenance')
 @login_required
@@ -1117,9 +1152,79 @@ def delete_trade(trade_id):
 @app.route('/bylaws')
 @login_required
 def bylaws():
-    # Get all bylaws/documents
-    documents = Bylaw.query.order_by(Bylaw.created_at.desc()).all()
-    return render_template('bylaws.html', documents=documents)
+    # Get search parameters
+    search_query = request.args.get('search', '').strip()
+    category_filter = request.args.get('category', '').strip()
+    
+    # Build query
+    query = Bylaw.query
+    
+    # Apply search filter
+    if search_query:
+        query = query.filter(
+            db.or_(
+                Bylaw.title.contains(search_query),
+                Bylaw.content.contains(search_query),
+                Bylaw.category.contains(search_query)
+            )
+        )
+    
+    # Apply category filter
+    if category_filter:
+        if category_filter == 'bylaws':
+            query = query.filter(Bylaw.category.in_(['bylaws', 'rules']))
+        else:
+            query = query.filter(Bylaw.category == category_filter)
+    
+    # Get filtered documents
+    documents = query.order_by(Bylaw.created_at.desc()).all()
+    
+    # Count documents by category
+    bylaws_count = Bylaw.query.filter(Bylaw.category.in_(['bylaws', 'rules'])).count()
+    minutes_count = Bylaw.query.filter_by(category='minutes').count()
+    forms_count = Bylaw.query.filter_by(category='forms').count()
+    finance_count = Bylaw.query.filter_by(category='finance').count()
+    
+    # Get the most recent bylaws/rules PDF (any PDF file, not requiring content)
+    most_recent_bylaws = Bylaw.query.filter(
+        Bylaw.category.in_(['bylaws', 'rules']),
+        Bylaw.file_name.isnot(None),
+        Bylaw.file_name.like('%.pdf')
+    ).order_by(Bylaw.created_at.desc()).first()
+    
+    # Get the most recent minutes PDF (any PDF file, not requiring content)
+    most_recent_minutes = Bylaw.query.filter(
+        Bylaw.category == 'minutes',
+        Bylaw.file_name.isnot(None),
+        Bylaw.file_name.like('%.pdf')
+    ).order_by(Bylaw.created_at.desc()).first()
+    
+    # Get the most recent forms PDF (any PDF file, not requiring content)
+    most_recent_forms = Bylaw.query.filter(
+        Bylaw.category == 'forms',
+        Bylaw.file_name.isnot(None),
+        Bylaw.file_name.like('%.pdf')
+    ).order_by(Bylaw.created_at.desc()).first()
+    
+    # Get the most recent finance PDF (any PDF file, not requiring content)
+    most_recent_finance = Bylaw.query.filter(
+        Bylaw.category == 'finance',
+        Bylaw.file_name.isnot(None),
+        Bylaw.file_name.like('%.pdf')
+    ).order_by(Bylaw.created_at.desc()).first()
+    
+    return render_template('bylaws.html', 
+                         documents=documents,
+                         bylaws_count=bylaws_count,
+                         minutes_count=minutes_count,
+                         forms_count=forms_count,
+                         finance_count=finance_count,
+                         most_recent_bylaws=most_recent_bylaws,
+                         most_recent_minutes=most_recent_minutes,
+                         most_recent_forms=most_recent_forms,
+                         most_recent_finance=most_recent_finance,
+                         search_query=search_query,
+                         category_filter=category_filter)
 
 @app.route('/add_document', methods=['POST'])
 @login_required
@@ -1138,10 +1243,6 @@ def add_document():
             flash('Document title is required.', 'danger')
             return redirect(url_for('bylaws'))
         
-        if not content:
-            flash('Document content is required.', 'danger')
-            return redirect(url_for('bylaws'))
-        
         # Parse effective date
         effective_date = None
         if effective_date_str:
@@ -1151,12 +1252,42 @@ def add_document():
                 flash('Invalid effective date format.', 'danger')
                 return redirect(url_for('bylaws'))
         
+        # Handle file upload
+        file_name = None
+        file_data = None
+        file_size = None
+        file_type = None
+        
+        if 'file' in request.files:
+            file = request.files['file']
+            if file and file.filename != '':
+                if allowed_file(file.filename):
+                    # Read file data into memory
+                    file_data = file.read()
+                    file_name = secure_filename(file.filename)
+                    file_size = len(file_data)
+                    file_type = file.content_type or 'application/octet-stream'
+                else:
+                    # Get the actual file extension for better error message
+                    file_ext = get_file_extension(file.filename)
+                    flash(f'File type not allowed. File: "{file.filename}" (extension: "{file_ext}"). Allowed types: txt, pdf, png, jpg, jpeg, gif, doc, docx, xls, xlsx, ppt, pptx, bmp, tiff, svg, webp, rtf, odt, ods, odp, csv, zip, rar, 7z', 'danger')
+                    return redirect(url_for('bylaws'))
+        
+        # Validate that either content or file is provided
+        if not content and not file_name:
+            flash('Either document content or a file must be provided.', 'danger')
+            return redirect(url_for('bylaws'))
+        
         # Create new document
         document = Bylaw(
             title=title,
             content=content,
             category=category,
-            effective_date=effective_date
+            effective_date=effective_date,
+            file_name=file_name,
+            file_data=file_data,
+            file_size=file_size,
+            file_type=file_type
         )
         
         db.session.add(document)
@@ -1169,6 +1300,58 @@ def add_document():
         flash(f'Error adding document: {str(e)}', 'danger')
     
     return redirect(url_for('bylaws'))
+
+@app.route('/view_document/<int:document_id>')
+@login_required
+def view_document(document_id):
+    """View a document within the app"""
+    document = Bylaw.query.get_or_404(document_id)
+    
+    # Get search parameters to maintain them when returning
+    search_query = request.args.get('search', '').strip()
+    category_filter = request.args.get('category', '').strip()
+    
+    return render_template('view_document.html', 
+                         document=document,
+                         search_query=search_query,
+                         category_filter=category_filter)
+
+@app.route('/download_document/<int:document_id>')
+@login_required
+def download_document(document_id):
+    """Download/view a document file"""
+    document = Bylaw.query.get_or_404(document_id)
+    
+    # Check if file exists as BLOB data
+    if document.file_data:
+        try:
+            from io import BytesIO
+            return send_file(
+                BytesIO(document.file_data),
+                as_attachment=False,  # Display in browser instead of downloading
+                download_name=document.file_name,
+                mimetype=document.file_type
+            )
+        except Exception as e:
+            flash(f'Error opening file: {str(e)}', 'danger')
+            return redirect(url_for('bylaws'))
+    
+    # Fallback to file system for legacy files
+    elif document.file_path and os.path.exists(document.file_path):
+        try:
+            return send_file(
+                document.file_path,
+                as_attachment=False,  # Display in browser instead of downloading
+                download_name=document.file_name,
+                mimetype=document.file_type
+            )
+        except Exception as e:
+            flash(f'Error opening file: {str(e)}', 'danger')
+            return redirect(url_for('bylaws'))
+    
+    else:
+        flash('File not found.', 'danger')
+        return redirect(url_for('bylaws'))
 
 @app.route('/edit_document/<int:document_id>', methods=['GET', 'POST'])
 @login_required
@@ -1185,6 +1368,10 @@ def edit_document(document_id):
             document.content = request.form.get('content', '').strip()
             document.category = request.form.get('category', '').strip()
             
+            if not document.title:
+                flash('Document title is required.', 'danger')
+                return redirect(url_for('bylaws'))
+            
             effective_date_str = request.form.get('effective_date', '').strip()
             if effective_date_str:
                 try:
@@ -1194,6 +1381,27 @@ def edit_document(document_id):
                     return redirect(url_for('bylaws'))
             else:
                 document.effective_date = None
+            
+            # Handle file upload if provided
+            if 'file' in request.files:
+                file = request.files['file']
+                if file and file.filename != '':
+                    if allowed_file(file.filename):
+                        # Read file data into memory and update document
+                        document.file_data = file.read()
+                        document.file_name = secure_filename(file.filename)
+                        document.file_size = len(document.file_data)
+                        document.file_type = file.content_type or 'application/octet-stream'
+                    else:
+                        # Get the actual file extension for better error message
+                        file_ext = get_file_extension(file.filename)
+                        flash(f'File type not allowed. File: "{file.filename}" (extension: "{file_ext}"). Allowed types: txt, pdf, png, jpg, jpeg, gif, doc, docx, xls, xlsx, ppt, pptx, bmp, tiff, svg, webp, rtf, odt, ods, odp, csv, zip, rar, 7z', 'danger')
+                        return redirect(url_for('bylaws'))
+            
+            # Validate that either content or file is provided
+            if not document.content and not document.file_name:
+                flash('Either document content or a file must be provided.', 'danger')
+                return redirect(url_for('bylaws'))
             
             document.updated_at = datetime.now()
             
@@ -1257,7 +1465,7 @@ def test_browser_import():
     return render_template('test_browser_import.html')
 
 # Helper functions
-def allowed_file(filename):
+def allowed_contacts_file(filename):
     ALLOWED_EXTENSIONS = {'csv', 'xlsx', 'xls'}
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 

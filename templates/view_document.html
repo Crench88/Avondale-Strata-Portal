@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+
+{% block title %}{{ document.title }} - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Navigation Header -->
+    <div class="row mb-2">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-0">
+                            <li class="breadcrumb-item">
+                                <a href="{{ url_for('bylaws', search=search_query, category=category_filter) }}">
+                                    <i class="bi bi-file-earmark-text"></i> Documents
+                                </a>
+                            </li>
+                            <li class="breadcrumb-item active" aria-current="page">{{ document.title }}</li>
+                        </ol>
+                    </nav>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('bylaws', search=search_query, category=category_filter) }}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-arrow-left"></i> Back to Documents
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Document Header -->
+    <div class="row mb-2">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <h6 class="mb-0 text-primary">
+                        <i class="bi bi-file-earmark-text"></i> {{ document.title }}
+                    </h6>
+                    <span class="badge bg-{{ 'primary' if document.category == 'bylaws' else 'success' if document.category in ['rules', 'finance'] else 'warning' if document.category == 'minutes' else 'danger' if document.category == 'forms' else 'secondary' }} badge-sm">
+                        {{ document.category.title() if document.category else 'Other' }}
+                    </span>
+                    {% if document.file_name %}
+                    <small class="text-muted">{{ document.file_name }} ({{ format_file_size(document.file_size) if document.file_size else 'Unknown size' }})</small>
+                    {% endif %}
+                </div>
+                <div class="d-flex gap-1">
+                    {% if document.file_name %}
+                    <a href="{{ url_for('download_document', document_id=document.id) }}" class="btn btn-primary btn-sm" target="_blank">
+                        <i class="bi bi-download"></i> Download
+                    </a>
+                    <a href="{{ url_for('view_document', document_id=document.id, search=search_query, category=category_filter) }}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-arrow-clockwise"></i> Refresh
+                    </a>
+                    {% endif %}
+                    {% if current_user.role in ['council', 'admin'] %}
+                    <button class="btn btn-danger btn-sm" onclick="deleteDocument({{ document.id }}, '{{ document.title }}')">
+                        <i class="bi bi-trash"></i> Delete
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PDF Viewer -->
+    {% if document.file_name and document.file_type == 'application/pdf' %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0 py-2">
+                    <h6 class="card-title mb-0 text-muted">
+                        <i class="bi bi-file-earmark-pdf text-danger"></i> PDF Viewer
+                    </h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="embed-responsive embed-responsive-16by9" style="height: 90vh;">
+                        <iframe 
+                            src="{{ url_for('download_document', document_id=document.id) }}#toolbar=1&navpanes=1&scrollbar=1" 
+                            class="embed-responsive-item w-100 h-100 border-0"
+                            style="min-height: 800px;"
+                            title="{{ document.title }}">
+                        </iframe>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% elif document.file_name %}
+    <!-- Non-PDF File Display -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-file-earmark text-secondary"></i> File Preview
+                    </h5>
+                </div>
+                <div class="card-body text-center py-5">
+                    {% if 'image' in document.file_type %}
+                        <img src="{{ url_for('download_document', document_id=document.id) }}" 
+                             class="img-fluid" 
+                             alt="{{ document.title }}"
+                             style="max-height: 500px;">
+                    {% else %}
+                        <i class="bi bi-file-earmark display-1 text-muted mb-3"></i>
+                        <h5>{{ document.file_name }}</h5>
+                        <p class="text-muted">{{ format_file_size(document.file_size) if document.file_size else 'Unknown size' }}</p>
+                        <p class="text-muted">This file type cannot be previewed. Please download to view.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <!-- Text-only Document -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-file-earmark-text text-primary"></i> Document Content
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="border rounded p-4 bg-light">
+                        <p class="text-muted">This document contains only text content. No file is attached.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteDocumentModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Confirm Delete</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete <strong id="deleteDocumentName"></strong>?</p>
+                <p class="text-muted">This action cannot be undone.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteDocument">Delete</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentDocumentId = null;
+
+// Delete document
+function deleteDocument(documentId, documentTitle) {
+    currentDocumentId = documentId;
+    document.getElementById('deleteDocumentName').textContent = documentTitle;
+    
+    const modal = new bootstrap.Modal(document.getElementById('deleteDocumentModal'));
+    modal.show();
+}
+
+// Confirm delete
+const confirmDeleteBtn = document.getElementById('confirmDeleteDocument');
+if (confirmDeleteBtn) {
+    confirmDeleteBtn.addEventListener('click', function() {
+        if (currentDocumentId) {
+            // Create a form and submit it
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = `/delete_document/${currentDocumentId}`;
+            
+            // Add CSRF token if needed
+            const csrfToken = document.querySelector('meta[name="csrf-token"]');
+            if (csrfToken) {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'csrf_token';
+                input.value = csrfToken.getAttribute('content');
+                form.appendChild(input);
+            }
+            
+            document.body.appendChild(form);
+            form.submit();
+        }
+    });
+}
+</script>
+{% endblock %}
