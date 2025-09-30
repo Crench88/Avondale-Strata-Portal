@@ -50,10 +50,48 @@
             color: #667eea !important;
         }
         
+        .navbar-brand img {
+            max-height: 40px;
+            width: auto;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
         .card {
             border: none;
             box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
             border-radius: 0.75rem;
+        }
+        
+        /* Improved readability - larger fonts for reports and tables */
+        .table {
+            font-size: 1rem;
+        }
+        
+        .table td, .table th {
+            padding: 0.75rem;
+            font-size: 1rem;
+        }
+        
+        .badge {
+            font-size: 0.9em;
+        }
+        
+        /* Better spacing for contact info in tables */
+        .table td div {
+            line-height: 1.4;
+        }
+        
+        /* Ensure form labels are readable */
+        .form-label {
+            font-size: 1rem;
+            font-weight: 500;
+        }
+        
+        /* Modal content readability */
+        .modal-body {
+            font-size: 1rem;
+            line-height: 1.5;
         }
     </style>
     
@@ -63,22 +101,31 @@
     <!-- Navigation -->
     <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm">
         <div class="container-fluid">
-            <a class="navbar-brand" href="{{ url_for('index') }}">
-                <i class="bi bi-building"></i> Avondale Strata Portal
+            <a class="navbar-brand d-flex align-items-center" href="{{ url_for('index') }}">
+                <img src="{{ url_for('static', filename='images/Avondale Sign.png') }}" alt="Avondale Strata" height="40" class="me-2">
+                <span>Avondale Strata Portal</span>
             </a>
             
-            <div class="navbar-nav ms-auto">
+            <div class="navbar-nav ms-auto d-flex align-items-center">
                 {% if current_user.is_authenticated %}
-                <div class="nav-item dropdown">
+                <div class="nav-item dropdown me-2">
                     <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
                         <i class="bi bi-person-circle"></i> {{ current_user.first_name }}
                     </a>
                     <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="{{ url_for('dashboard') }}">Dashboard</a></li>
+                        <li><a class="dropdown-item" href="{{ url_for('dashboard') }}">
+                            <i class="bi bi-speedometer2"></i> Dashboard
+                        </a></li>
                         <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="{{ url_for('logout') }}">Logout</a></li>
+                        <li><a class="dropdown-item" href="{{ url_for('logout') }}">
+                            <i class="bi bi-box-arrow-right"></i> Logout
+                        </a></li>
                     </ul>
                 </div>
+                <!-- Prominent Logout Button -->
+                <a href="{{ url_for('logout') }}" class="btn btn-outline-danger btn-sm">
+                    <i class="bi bi-box-arrow-right"></i> Logout
+                </a>
                 {% else %}
                 <a class="nav-link" href="{{ url_for('login') }}">Login</a>
                 <a class="nav-link" href="{{ url_for('register') }}">Register</a>
@@ -116,7 +163,7 @@
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link {% if request.endpoint == 'maintenance' %}active{% endif %}" href="{{ url_for('maintenance') }}">
+                            <a class="nav-link {% if request.endpoint == 'maintenance.index' %}active{% endif %}" href="{{ url_for('maintenance.index') }}">
                                 <i class="bi bi-tools"></i> Maintenance
                             </a>
                         </li>

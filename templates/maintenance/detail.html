@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+
+{% block title %}Maintenance Request #{{ log.id }} - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h2 mb-1">
+                        <i class="bi bi-tools text-warning"></i> Maintenance Request #{{ log.id }}
+                    </h1>
+                    <p class="text-muted mb-0">Request details and status</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('maintenance.index') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left"></i> Back to Maintenance
+                    </a>
+                    <a href="{{ url_for('maintenance.print_record', log_id=log.id) }}" class="btn btn-outline-primary" target="_blank">
+                        <i class="bi bi-printer"></i> Print Record
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="row">
+        <!-- Main Content -->
+        <div class="col-md-8">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-clipboard-data"></i> Issue Details
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <small class="text-muted">Area</small>
+                            <div><span class="badge bg-info">{{ log.area.replace('_', ' ').title() }}</span></div>
+                        </div>
+                        <div class="col-md-4">
+                            <small class="text-muted">Priority</small>
+                            <div>
+                                <span class="badge bg-{% if log.priority == 'urgent' %}danger{% elif log.priority == 'high' %}warning{% elif log.priority == 'medium' %}info{% else %}secondary{% endif %}">
+                                    {{ log.priority.title() }}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <small class="text-muted">Year</small>
+                            <div>
+                                {% if log.year %}
+                                    <span class="badge bg-secondary">{{ log.year }}</span>
+                                {% else %}
+                                    <span class="badge bg-success">{{ log.reported_at.year }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <small class="text-muted">Description</small>
+                        <div class="mt-1">{{ log.description }}</div>
+                    </div>
+                    
+                    {% if log.images %}
+                    <div class="mb-3">
+                        <small class="text-muted">Images</small>
+                        <div class="mt-2">
+                            <div class="row g-2">
+                                {% for image in log.images %}
+                                <div class="col-md-3">
+                                    <img src="{{ url_for('serve_file', filename=image.filename) }}" 
+                                         class="img-fluid rounded shadow-sm" 
+                                         style="cursor: pointer;" 
+                                         onclick="showImageModal('{{ url_for('serve_file', filename=image.filename) }}', '{{ image.filename }}')"
+                                         alt="Maintenance image">
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Status Update Form (Admin/Council only) -->
+            {% if current_user.role in ['admin', 'council'] %}
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-gear"></i> Update Status
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('maintenance.update_status', log_id=log.id) }}">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Status</label>
+                                <select name="status" class="form-select">
+                                    <option value="open" {% if log.status == 'open' %}selected{% endif %}>Open</option>
+                                    <option value="in_progress" {% if log.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+                                    <option value="completed" {% if log.status == 'completed' %}selected{% endif %}>Completed</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3 d-flex align-items-end">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-check-circle"></i> Update Status
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-info-circle"></i> Request Information
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <small class="text-muted">Status</small>
+                        <div>
+                            <span class="badge bg-{% if log.status == 'completed' %}success{% elif log.status == 'in_progress' %}warning{% else %}secondary{% endif %}">
+                                {{ log.status.replace('_', ' ').title() }}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <small class="text-muted">Reported By</small>
+                        <div class="fw-bold">{{ log.reporter.first_name }} {{ log.reporter.last_name }}</div>
+                    </div>
+                    <div class="mb-3">
+                        <small class="text-muted">Reported At</small>
+                        <div class="fw-bold">{{ log.reported_at.strftime('%Y-%m-%d %H:%M') }}</div>
+                    </div>
+                    {% if log.completed_at %}
+                    <div class="mb-3">
+                        <small class="text-muted">Completed At</small>
+                        <div class="fw-bold">{{ log.completed_at.strftime('%Y-%m-%d %H:%M') }}</div>
+                    </div>
+                    {% endif %}
+                    {% if log.cost %}
+                    <div class="mb-3">
+                        <small class="text-muted">Cost</small>
+                        <div class="fw-bold">${{ "%.2f"|format(log.cost) }}</div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Image Modal -->
+<div class="modal fade" id="imageModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="imageModalTitle">Image</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+                <img id="modalImage" src="" class="img-fluid" alt="Full size image">
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function showImageModal(imageSrc, imageTitle) {
+    document.getElementById('modalImage').src = imageSrc;
+    document.getElementById('imageModalTitle').textContent = imageTitle;
+    const modal = new bootstrap.Modal(document.getElementById('imageModal'));
+    modal.show();
+}
+</script>
+{% endblock %}
+

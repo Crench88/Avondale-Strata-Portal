@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Clubhouse Term{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2><i class="fas fa-edit"></i> Edit Term #{{ term.term_number }}</h2>
+                <a href="{{ url_for('clubhouse_terms') }}" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left"></i> Back to Terms
+                </a>
+            </div>
+            
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+            
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Edit Term Content</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        <div class="mb-3">
+                            <label for="term_number" class="form-label">Term Number</label>
+                            <input type="number" class="form-control" id="term_number" 
+                                   value="{{ term.term_number }}" disabled>
+                            <div class="form-text">Term numbers cannot be changed. They are automatically assigned.</div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="content" class="form-label">Term Content <span class="text-danger">*</span></label>
+                            <textarea class="form-control" id="content" name="content" rows="6" 
+                                      placeholder="Enter the term content..." required>{{ term.content }}</textarea>
+                            <div class="form-text">
+                                <strong>Tip:</strong> Be clear and specific. This content will appear on rental agreements.
+                            </div>
+                        </div>
+                        
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle"></i>
+                            <strong>Preview:</strong> This term will appear as:
+                            <div class="mt-2 p-2 bg-light border rounded">
+                                <strong>{{ term.term_number }}.</strong> <span id="previewContent">{{ term.content }}</span>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between">
+                            <a href="{{ url_for('clubhouse_terms') }}" class="btn btn-secondary">
+                                <i class="fas fa-times"></i> Cancel
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save"></i> Update Term
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Term Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <strong>Created:</strong> {{ term.created_at.strftime('%B %d, %Y at %I:%M %p') }}
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Last Updated:</strong> {{ term.updated_at.strftime('%B %d, %Y at %I:%M %p') }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('content').addEventListener('input', function() {
+    document.getElementById('previewContent').textContent = this.value;
+});
+</script>
+{% endblock %}

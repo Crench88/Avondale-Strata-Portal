@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Clubhouse Maintenance History - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h2 mb-1">
+                        <i class="bi bi-house text-primary"></i> Clubhouse Maintenance History
+                    </h1>
+                    <p class="text-muted mb-0">Track and manage clubhouse maintenance requests</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('clubhouse.index') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left"></i> Back to Clubhouse
+                    </a>
+                    <a href="{{ url_for('clubhouse.maintenance_print') }}" class="btn btn-outline-info" target="_blank">
+                        <i class="bi bi-printer"></i> Print Report
+                    </a>
+                    <a href="{{ url_for('clubhouse.maintenance_report') }}" class="btn btn-primary">
+                        <i class="bi bi-plus-circle"></i> Report Issue
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Maintenance Logs -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-list-ul"></i> Clubhouse Maintenance Requests
+                        </h5>
+                        <span class="badge bg-secondary">{{ logs|length }} total</span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if logs %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Description</th>
+                                    <th>Priority</th>
+                                    <th>Status</th>
+                                    <th>Reported</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for log in logs %}
+                                <tr class="{% if log.priority == 'urgent' %}table-danger{% elif log.priority == 'high' %}table-warning{% endif %}">
+                                    <td><strong>#{{ log.id }}</strong></td>
+                                    <td>
+                                        <div class="text-truncate" style="max-width: 300px;" title="{{ log.description }}">
+                                            {{ log.description }}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-{% if log.priority == 'urgent' %}danger{% elif log.priority == 'high' %}warning{% elif log.priority == 'medium' %}info{% else %}secondary{% endif %}">
+                                            {{ log.priority.title() }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-{% if log.status == 'completed' %}success{% elif log.status == 'in_progress' %}warning{% else %}secondary{% endif %}">
+                                            {{ log.status.replace('_', ' ').title() }}
+                                        </span>
+                                    </td>
+                                    <td>{{ log.reported_at.strftime('%Y-%m-%d') }}</td>
+                                    <td>
+                                        <a href="{{ url_for('clubhouse.maintenance_detail', log_id=log.id) }}" class="btn btn-sm btn-outline-primary">
+                                            <i class="bi bi-eye"></i> View
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-inbox display-1 text-muted"></i>
+                        <h4 class="mt-3">No maintenance requests</h4>
+                        <p class="text-muted">Start by reporting a clubhouse maintenance issue</p>
+                        <a href="{{ url_for('clubhouse.maintenance_report') }}" class="btn btn-primary">
+                            <i class="bi bi-plus-circle"></i> Report Issue
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,701 @@
+{% extends "base.html" %}
+
+{% block title %}Site Drawings - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h2 mb-1">
+                        <i class="bi bi-file-earmark-image text-primary"></i> Site Drawings
+                    </h1>
+                    <p class="text-muted mb-0">Access and download site drawings and plans</p>
+                </div>
+                <a href="{{ url_for('maintenance.index') }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i> Back to Maintenance
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Site Drawings Grid -->
+    <div class="row">
+        <!-- Water Shut Off Valves -->
+        <div class="col-lg-4 col-md-6 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-info bg-opacity-10 rounded-circle mb-3" style="width: 80px; height: 80px;">
+                        <i class="bi bi-droplet text-info" style="font-size: 2rem;"></i>
+                    </div>
+                    <h5 class="card-title">Water Shut Off Valves</h5>
+                    <p class="card-text text-muted">Site plan showing location of all water shut off valves</p>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-info" onclick="downloadDrawing('water_shutoff')">
+                            <i class="bi bi-download"></i> Download PDF
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="previewDrawing('water_shutoff')">
+                            <i class="bi bi-eye"></i> Preview
+                        </button>
+                        {% if current_user.role in ['council', 'admin'] %}
+                        <button class="btn btn-outline-success" onclick="uploadDrawing('water_shutoff')">
+                            <i class="bi bi-upload"></i> Upload New Drawing
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BC Hydro Site Plan -->
+        <div class="col-lg-4 col-md-6 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-warning bg-opacity-10 rounded-circle mb-3" style="width: 80px; height: 80px;">
+                        <i class="bi bi-lightning text-warning" style="font-size: 2rem;"></i>
+                    </div>
+                    <h5 class="card-title">BC Hydro Site Plan</h5>
+                    <p class="card-text text-muted">Electrical infrastructure and power distribution plan</p>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-warning" onclick="downloadDrawing('bc_hydro')">
+                            <i class="bi bi-download"></i> Download PDF
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="previewDrawing('bc_hydro')">
+                            <i class="bi bi-eye"></i> Preview
+                        </button>
+                        {% if current_user.role in ['council', 'admin'] %}
+                        <button class="btn btn-outline-success" onclick="uploadDrawing('bc_hydro')">
+                            <i class="bi bi-upload"></i> Upload New Drawing
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BC Gas Site Plan -->
+        <div class="col-lg-4 col-md-6 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-danger bg-opacity-10 rounded-circle mb-3" style="width: 80px; height: 80px;">
+                        <i class="bi bi-fire text-danger" style="font-size: 2rem;"></i>
+                    </div>
+                    <h5 class="card-title">BC Gas Site Plan</h5>
+                    <p class="card-text text-muted">Gas line locations and infrastructure plan</p>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-danger" onclick="downloadDrawing('bc_gas')">
+                            <i class="bi bi-download"></i> Download PDF
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="previewDrawing('bc_gas')">
+                            <i class="bi bi-eye"></i> Preview
+                        </button>
+                        {% if current_user.role in ['council', 'admin'] %}
+                        <button class="btn btn-outline-success" onclick="uploadDrawing('bc_gas')">
+                            <i class="bi bi-upload"></i> Upload New Drawing
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Avondale Exterior Paint Colours -->
+        <div class="col-lg-4 col-md-6 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-success bg-opacity-10 rounded-circle mb-3" style="width: 80px; height: 80px;">
+                        <i class="bi bi-palette text-success" style="font-size: 2rem;"></i>
+                    </div>
+                    <h5 class="card-title">Avondale Exterior Paint Colours</h5>
+                    <p class="card-text text-muted">Exterior paint colour specifications and details</p>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-success" onclick="viewPaintColours()">
+                            <i class="bi bi-eye"></i> View Colours
+                        </button>
+                        {% if current_user.role in ['council', 'admin'] %}
+                        <button class="btn btn-outline-primary" onclick="editPaintColours()">
+                            <i class="bi bi-pencil"></i> Edit Details
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Additional Information -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-light">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-info-circle text-primary"></i> Important Information
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Download Guidelines</h6>
+                            <ul class="list-unstyled">
+                                <li><i class="bi bi-check-circle text-success"></i> All drawings are in PDF format</li>
+                                <li><i class="bi bi-check-circle text-success"></i> Files are optimized for printing</li>
+                                <li><i class="bi bi-check-circle text-success"></i> High resolution for detailed viewing</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Emergency Contacts</h6>
+                            <ul class="list-unstyled">
+                                <li><strong>Water Emergency:</strong> <a href="tel:311">311</a></li>
+                                <li><strong>BC Hydro Emergency:</strong> <a href="tel:1-800-224-9376">1-800-224-9376</a></li>
+                                <li><strong>BC Gas Emergency:</strong> <a href="tel:1-800-663-9911">1-800-663-9911</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Preview Modal -->
+<div class="modal fade" id="previewModal" tabindex="-1" aria-labelledby="previewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="previewModalLabel">Drawing Preview</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center">
+                <div id="previewContent">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Loading preview...</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="downloadFromPreview">
+                    <i class="bi bi-download"></i> Download
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Paint Colours View Modal -->
+<div class="modal fade" id="paintColoursModal" tabindex="-1" aria-labelledby="paintColoursModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="paintColoursModalLabel">Avondale Exterior Paint Colours</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="paintColoursContent">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Loading paint colour details...</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                {% if current_user.role in ['council', 'admin'] %}
+                <button type="button" class="btn btn-primary" onclick="editPaintColours()">
+                    <i class="bi bi-pencil"></i> Edit
+                </button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Paint Colours Edit Modal -->
+<div class="modal fade" id="editPaintColoursModal" tabindex="-1" aria-labelledby="editPaintColoursModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editPaintColoursModalLabel">Edit Paint Colour Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="paintColoursForm">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Avondale Strata Colors</h6>
+                            <div class="mb-3">
+                                <label for="primaryColour1" class="form-label">Main Stucco Colour</label>
+                                <input type="text" class="form-control" id="primaryColour1" name="primary_colour_1" placeholder="e.g., Benjamin Moore 2134-40">
+                            </div>
+                            <div class="mb-3">
+                                <label for="primaryColour2" class="form-label">Clubhouse Colour</label>
+                                <input type="text" class="form-control" id="primaryColour2" name="primary_colour_2" placeholder="e.g., Sherwin Williams SW 7006">
+                            </div>
+                            <div class="mb-3">
+                                <label for="primaryColour3" class="form-label">Fence - Solid Colour</label>
+                                <input type="text" class="form-control" id="primaryColour3" name="primary_colour_3" placeholder="e.g., Behr Premium Plus 780F">
+                            </div>
+                            <div class="mb-3">
+                                <label for="primaryColour4" class="form-label">Fence Stain</label>
+                                <input type="text" class="form-control" id="primaryColour4" name="primary_colour_4" placeholder="e.g., Olympic Maximum Stain">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-12">
+                            <h6>Additional Information</h6>
+                            <div class="mb-3">
+                                <label for="paintNotes" class="form-label">Notes & Specifications</label>
+                                <textarea class="form-control" id="paintNotes" name="paint_notes" rows="4" placeholder="Additional paint specifications, application notes, or special requirements..."></textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label for="lastUpdated" class="form-label">Last Updated</label>
+                                <input type="date" class="form-control" id="lastUpdated" name="last_updated">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save"></i> Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Upload Drawing Modal -->
+<div class="modal fade" id="uploadDrawingModal" tabindex="-1" aria-labelledby="uploadDrawingModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="uploadDrawingModalLabel">Upload New Drawing</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="uploadDrawingForm" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <input type="hidden" id="drawingType" name="drawing_type">
+                    
+                    <div class="mb-3">
+                        <label for="drawingFile" class="form-label">Select Drawing File <span class="text-danger">*</span></label>
+                        <input type="file" class="form-control" id="drawingFile" name="drawing_file" accept=".pdf,.PDF" required>
+                        <div class="form-text">
+                            <i class="bi bi-info-circle"></i> 
+                            Only PDF files are accepted. Maximum file size: 10MB
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="fileDescription" class="form-label">File Description</label>
+                        <input type="text" class="form-control" id="fileDescription" name="file_description" placeholder="e.g., Updated Water Shut Off Valves Plan - 2025">
+                        <div class="form-text">Optional description for the uploaded file</div>
+                    </div>
+                    
+                    <div class="alert alert-warning">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        <strong>Warning:</strong> Uploading a new file will replace the existing drawing. 
+                        Make sure you have a backup if needed.
+                    </div>
+                    
+                    <!-- File Preview Area -->
+                    <div id="filePreview" class="mt-3" style="display: none;">
+                        <h6>File Preview:</h6>
+                        <div class="border rounded p-3 bg-light">
+                            <div id="previewContent">
+                                <!-- Preview content will be loaded here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success" id="uploadButton">
+                        <i class="bi bi-upload"></i> Upload Drawing
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentDrawing = '';
+
+function downloadDrawing(drawingType) {
+    // Show loading state
+    const button = event.target;
+    const originalText = button.innerHTML;
+    button.innerHTML = '<i class="bi bi-hourglass-split"></i> Downloading...';
+    button.disabled = true;
+    
+    // Simulate download (replace with actual file paths)
+    setTimeout(() => {
+        // In a real implementation, this would trigger a file download
+        window.open(`/download_drawing/${drawingType}`, '_blank');
+        
+        // Reset button
+        button.innerHTML = originalText;
+        button.disabled = false;
+    }, 1000);
+}
+
+function previewDrawing(drawingType) {
+    currentDrawing = drawingType;
+    const modal = new bootstrap.Modal(document.getElementById('previewModal'));
+    
+    // Update modal title
+    const titles = {
+        'water_shutoff': 'Water Shut Off Valves',
+        'bc_hydro': 'BC Hydro Site Plan',
+        'bc_gas': 'BC Gas Site Plan'
+    };
+    document.getElementById('previewModalLabel').textContent = titles[drawingType] + ' - Preview';
+    
+    // Show loading state
+    document.getElementById('previewContent').innerHTML = `
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        <p class="mt-2">Loading preview...</p>
+    `;
+    
+    modal.show();
+    
+    // Check if file exists and get file info
+    fetch(`/preview_drawing/${drawingType}`, {
+        method: 'HEAD'  // Just check if file exists
+    })
+    .then(response => {
+        if (response.ok) {
+            const contentLength = parseInt(response.headers.get('Content-Length') || '0');
+            
+            // Check if file is too small (likely empty/placeholder)
+            if (contentLength < 5000) {  // Less than 5KB is likely empty
+                document.getElementById('previewContent').innerHTML = `
+                    <div class="alert alert-warning">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        <strong>Drawing Not Available</strong><br>
+                        The "${titles[drawingType]}" file exists but appears to be empty or a placeholder. 
+                        Please contact an administrator to upload the actual drawing file.
+                        <div class="mt-3">
+                            <small class="text-muted">
+                                <i class="bi bi-info-circle"></i> 
+                                File size: ${contentLength} bytes (Expected: >5KB for actual drawings)
+                            </small>
+                        </div>
+                    </div>
+                `;
+            } else {
+                // File exists and is large enough, show PDF preview
+                document.getElementById('previewContent').innerHTML = `
+                    <div class="ratio ratio-16x9" style="min-height: 500px;">
+                        <iframe 
+                            src="/preview_drawing/${drawingType}" 
+                            type="application/pdf"
+                            style="border: 1px solid #ddd; border-radius: 4px;"
+                            title="${titles[drawingType]} Preview">
+                            <p>Your browser does not support PDF preview. 
+                               <a href="/download_drawing/${drawingType}" class="btn btn-primary btn-sm">
+                                   <i class="bi bi-download"></i> Download PDF
+                               </a>
+                            </p>
+                        </iframe>
+                    </div>
+                    <div class="mt-2 text-muted text-center">
+                        <small><i class="bi bi-info-circle"></i> If the preview doesn't load, try downloading the PDF directly.</small>
+                    </div>
+                `;
+            }
+        } else {
+            // File not found
+            document.getElementById('previewContent').innerHTML = `
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    <strong>File Not Found</strong><br>
+                    The drawing file "${titles[drawingType]}" is not available. 
+                    Please contact an administrator to upload this drawing.
+                </div>
+            `;
+        }
+    })
+    .catch(error => {
+        console.error('Error loading preview:', error);
+        document.getElementById('previewContent').innerHTML = `
+            <div class="alert alert-danger">
+                <i class="bi bi-exclamation-circle"></i>
+                <strong>Preview Error</strong><br>
+                Unable to load the drawing preview. You can try downloading the PDF directly.
+                <div class="mt-2">
+                    <a href="/download_drawing/${drawingType}" class="btn btn-primary btn-sm">
+                        <i class="bi bi-download"></i> Download PDF
+                    </a>
+                </div>
+            </div>
+        `;
+    });
+}
+
+// Download from preview modal
+document.getElementById('downloadFromPreview').addEventListener('click', function() {
+    if (currentDrawing) {
+        downloadDrawing(currentDrawing);
+    }
+});
+
+// Upload Drawing Functions
+function uploadDrawing(drawingType) {
+    currentDrawing = drawingType;
+    document.getElementById('drawingType').value = drawingType;
+    document.getElementById('uploadDrawingForm').reset();
+    document.getElementById('filePreview').style.display = 'none';
+    
+    // Update modal title based on drawing type
+    const titles = {
+        'water_shutoff': 'Upload Water Shut Off Valves Drawing',
+        'bc_hydro': 'Upload BC Hydro Site Plan Drawing',
+        'bc_gas': 'Upload BC Gas Site Plan Drawing'
+    };
+    document.getElementById('uploadDrawingModalLabel').textContent = titles[drawingType] || 'Upload New Drawing';
+    
+    const modal = new bootstrap.Modal(document.getElementById('uploadDrawingModal'));
+    modal.show();
+}
+
+// File input change handler
+document.getElementById('drawingFile').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    const filePreview = document.getElementById('filePreview');
+    const previewContent = document.getElementById('previewContent');
+    
+    if (file) {
+        // Show file info
+        const fileSize = (file.size / 1024 / 1024).toFixed(2);
+        previewContent.innerHTML = `
+            <div class="d-flex align-items-center">
+                <i class="bi bi-file-pdf text-danger me-2" style="font-size: 2rem;"></i>
+                <div>
+                    <h6 class="mb-1">${file.name}</h6>
+                    <small class="text-muted">Size: ${fileSize} MB</small>
+                </div>
+            </div>
+        `;
+        filePreview.style.display = 'block';
+        
+        // Validate file size (10MB limit)
+        if (file.size > 10 * 1024 * 1024) {
+            previewContent.innerHTML += `
+                <div class="alert alert-danger mt-2 mb-0">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    File size exceeds 10MB limit. Please choose a smaller file.
+                </div>
+            `;
+            document.getElementById('uploadButton').disabled = true;
+        } else {
+            document.getElementById('uploadButton').disabled = false;
+        }
+    } else {
+        filePreview.style.display = 'none';
+        document.getElementById('uploadButton').disabled = false;
+    }
+});
+
+// Form submission for file upload
+document.getElementById('uploadDrawingForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const uploadButton = document.getElementById('uploadButton');
+    const originalText = uploadButton.innerHTML;
+    
+    // Show loading state
+    uploadButton.innerHTML = '<i class="bi bi-hourglass-split"></i> Uploading...';
+    uploadButton.disabled = true;
+    
+    fetch('/upload_drawing', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Show success message
+            alert('Drawing uploaded successfully!');
+            
+            // Close modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('uploadDrawingModal'));
+            modal.hide();
+            
+            // Optionally refresh the page or update UI
+            location.reload();
+        } else {
+            alert('Error uploading drawing: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while uploading the drawing.');
+    })
+    .finally(() => {
+        // Reset button
+        uploadButton.innerHTML = originalText;
+        uploadButton.disabled = false;
+    });
+});
+
+// Paint Colours Functions
+function viewPaintColours() {
+    const modal = new bootstrap.Modal(document.getElementById('paintColoursModal'));
+    
+    // Show loading state
+    document.getElementById('paintColoursContent').innerHTML = `
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        <p class="mt-2">Loading paint colour details...</p>
+    `;
+    
+    modal.show();
+    
+    // Load paint colour data
+    fetch('/api/paint_colours')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayPaintColours(data.colours);
+            } else {
+                document.getElementById('paintColoursContent').innerHTML = `
+                    <div class="alert alert-warning">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        No paint colour information available. Please contact an administrator to add details.
+                    </div>
+                `;
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            document.getElementById('paintColoursContent').innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="bi bi-exclamation-circle"></i>
+                    Error loading paint colour information. Please try again.
+                </div>
+            `;
+        });
+}
+
+function editPaintColours() {
+    const modal = new bootstrap.Modal(document.getElementById('editPaintColoursModal'));
+    
+    // Load existing data
+    fetch('/api/paint_colours')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.colours) {
+                populateEditForm(data.colours);
+            }
+            modal.show();
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            modal.show();
+        });
+}
+
+function displayPaintColours(colours) {
+    const content = `
+        <div class="row">
+            <div class="col-md-6">
+                <h6 class="text-primary">Avondale Strata Colors</h6>
+                <ul class="list-unstyled">
+                    <li><strong>Main Stucco Colour:</strong> ${colours.primary_colour_1 || 'Not specified'}</li>
+                    <li><strong>Clubhouse Colour:</strong> ${colours.primary_colour_2 || 'Not specified'}</li>
+                    <li><strong>Fence - Solid Colour:</strong> ${colours.primary_colour_3 || 'Not specified'}</li>
+                    <li><strong>Fence Stain:</strong> ${colours.primary_colour_4 || 'Not specified'}</li>
+                </ul>
+            </div>
+        </div>
+        ${colours.paint_notes ? `
+        <div class="row mt-3">
+            <div class="col-12">
+                <h6 class="text-info">Notes & Specifications</h6>
+                <p class="text-muted">${colours.paint_notes}</p>
+            </div>
+        </div>
+        ` : ''}
+        <div class="row mt-3">
+            <div class="col-12">
+                <small class="text-muted">
+                    <i class="bi bi-calendar"></i> 
+                    Last updated: ${colours.last_updated ? new Date(colours.last_updated).toLocaleDateString() : 'Never'}
+                </small>
+            </div>
+        </div>
+    `;
+    
+    document.getElementById('paintColoursContent').innerHTML = content;
+}
+
+function populateEditForm(colours) {
+    document.getElementById('primaryColour1').value = colours.primary_colour_1 || '';
+    document.getElementById('primaryColour2').value = colours.primary_colour_2 || '';
+    document.getElementById('primaryColour3').value = colours.primary_colour_3 || '';
+    document.getElementById('primaryColour4').value = colours.primary_colour_4 || '';
+    document.getElementById('paintNotes').value = colours.paint_notes || '';
+    document.getElementById('lastUpdated').value = colours.last_updated || '';
+}
+
+// Form submission for paint colours
+document.getElementById('paintColoursForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const data = Object.fromEntries(formData);
+    
+    fetch('/api/paint_colours', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Close edit modal
+            const editModal = bootstrap.Modal.getInstance(document.getElementById('editPaintColoursModal'));
+            editModal.hide();
+            
+            // Show success message
+            alert('Paint colour details saved successfully!');
+            
+            // Refresh the view if it's open
+            if (document.getElementById('paintColoursModal').classList.contains('show')) {
+                viewPaintColours();
+            }
+        } else {
+            alert('Error saving paint colour details: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while saving paint colour details.');
+    });
+});
+</script>
+{% endblock %}

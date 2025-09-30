@@ -66,7 +66,7 @@
                     </div>
                     <h4 class="card-title mb-1">Maintenance</h4>
                     <p class="card-text text-muted">Report issues and track maintenance requests</p>
-                    <a href="{{ url_for('maintenance') }}" class="btn btn-outline-warning btn-sm">Report Issue</a>
+                    <a href="{{ url_for('maintenance.index') }}" class="btn btn-outline-warning btn-sm">Report Issue</a>
                 </div>
             </div>
         </div>
@@ -156,7 +156,7 @@
                         <a href="{{ url_for('contacts') }}" class="btn btn-outline-primary">
                             <i class="bi bi-person-plus"></i> Add Contact
                         </a>
-                        <a href="{{ url_for('maintenance') }}" class="btn btn-outline-warning">
+                        <a href="{{ url_for('maintenance.index') }}" class="btn btn-outline-warning">
                             <i class="bi bi-exclamation-triangle"></i> Report Issue
                         </a>
                         <a href="{{ url_for('clubhouse') }}" class="btn btn-outline-success">

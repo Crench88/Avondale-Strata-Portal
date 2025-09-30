@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RV Rentals Report - {{ current_date }}</title>
+    <style>
+        @media print {
+            body { margin: 0; }
+            .no-print { display: none !important; }
+            .page-break { page-break-before: always; }
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 11pt;
+            line-height: 1.4;
+            margin: 20px;
+            color: #333;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #333;
+            padding-bottom: 15px;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 24pt;
+            color: #2c3e50;
+        }
+        
+        .header .date {
+            margin: 5px 0 0 0;
+            font-size: 14pt;
+            color: #666;
+        }
+        
+        .summary {
+            margin-bottom: 20px;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-left: 4px solid #007bff;
+        }
+        
+        .summary-stats {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 10px;
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-number {
+            font-size: 18pt;
+            font-weight: bold;
+            color: #007bff;
+        }
+        
+        .stat-label {
+            font-size: 11pt;
+            color: #666;
+            text-transform: uppercase;
+        }
+        
+        .rentals-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        .rentals-table th,
+        .rentals-table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+            vertical-align: top;
+        }
+        
+        .rentals-table th {
+            background-color: #f8f9fa;
+            font-weight: bold;
+            font-size: 11pt;
+            text-transform: uppercase;
+            color: #495057;
+        }
+        
+        .rentals-table td {
+            font-size: 11pt;
+        }
+        
+        .vehicle-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10pt;
+            font-weight: bold;
+            text-align: center;
+            min-width: 22px;
+        }
+        
+        .vehicle-rv {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .vehicle-v {
+            background-color: #d1ecf1;
+            color: #0c5460;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10pt;
+            font-weight: bold;
+            text-align: center;
+        }
+        
+        .status-active {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .status-completed {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        
+        .stall-number {
+            font-weight: bold;
+            color: #007bff;
+        }
+        
+        .contact-info {
+            font-size: 10pt;
+            line-height: 1.3;
+        }
+        
+        .print-controls {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .btn {
+            display: inline-block;
+            padding: 8px 16px;
+            margin: 0 5px;
+            background-color: #007bff;
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .btn:hover {
+            background-color: #0056b3;
+        }
+        
+        .btn-secondary {
+            background-color: #6c757d;
+        }
+        
+        .btn-secondary:hover {
+            background-color: #545b62;
+        }
+        
+        .footer {
+            margin-top: 30px;
+            text-align: center;
+            font-size: 10pt;
+            color: #666;
+            border-top: 1px solid #ddd;
+            padding-top: 15px;
+        }
+        
+        @media screen {
+            .container {
+                max-width: 1200px;
+                margin: 0 auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Print Controls (hidden when printing) -->
+        <div class="print-controls no-print">
+            <a href="javascript:window.print()" class="btn">🖨️ Print Report</a>
+            <a href="{{ url_for('rv_rentals') }}" class="btn btn-secondary">← Back to RV Rentals</a>
+            <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">🏠 Back to Menu</a>
+        </div>
+
+        <!-- Header -->
+        <div class="header">
+            <h1>RV Rentals Report</h1>
+            <p class="date">Generated on {{ current_date }}</p>
+        </div>
+
+        <!-- Summary Statistics -->
+        <div class="summary">
+            <h3 style="margin: 0 0 10px 0;">Summary</h3>
+            <div class="summary-stats">
+                <div class="stat-item">
+                    <div class="stat-number">{{ rentals|length }}</div>
+                    <div class="stat-label">Total Rentals</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">{{ rentals|selectattr('vehicle_type', 'equalto', 'RV')|list|length }}</div>
+                    <div class="stat-label">RV Rentals</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">{{ rentals|selectattr('vehicle_type', 'equalto', 'V')|list|length }}</div>
+                    <div class="stat-label">Vehicle Rentals</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">{{ rentals|selectattr('status', 'equalto', 'active')|list|length }}</div>
+                    <div class="stat-label">Active Rentals</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Rentals Table -->
+        <table class="rentals-table">
+            <thead>
+                <tr>
+                    <th>Stall #</th>
+                    <th>Type</th>
+                    <th>Renter Information</th>
+                    <th>Vehicle Details</th>
+                    <th>Rental Info</th>
+                    <th>Status</th>
+                    <th>Notes</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rental in rentals %}
+                <tr>
+                    <td>
+                        {% if rental.stall_number %}
+                            <span class="stall-number">{{ rental.stall_number }}</span>
+                        {% else %}
+                            <em>Not assigned</em>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="vehicle-badge {% if rental.vehicle_type == 'RV' %}vehicle-rv{% else %}vehicle-v{% endif %}">
+                            {{ rental.vehicle_type }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if rental.unit_number %}
+                            <strong>Unit {{ rental.unit_number }}</strong><br>
+                            {% if rental.resident_name %}
+                                {{ rental.resident_name }}
+                            {% else %}
+                                <em>Resident</em>
+                            {% endif %}
+                        {% else %}
+                            <div class="contact-info">
+                                <strong>{{ rental.name }}</strong><br>
+                                {{ rental.address }}<br>
+                                📧 {{ rental.email }}<br>
+                                📞 {{ rental.phone }}
+                            </div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if rental.length %}
+                            <strong>Length:</strong> {{ rental.length }}<br>
+                        {% endif %}
+                        {% if rental.license_number %}
+                            <strong>License:</strong> {{ rental.license_number }}
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong>Date:</strong> {{ rental.rental_date.strftime('%m/%d/%Y') if rental.rental_date else 'N/A' }}<br>
+                        <strong>Rate:</strong> ${{ "%.2f"|format(rental.rental_rate) if rental.rental_rate else '0.00' }}
+                    </td>
+                    <td>
+                        <span class="status-badge {% if rental.status == 'active' %}status-active{% else %}status-completed{% endif %}">
+                            {{ rental.status|title }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if rental.notes %}
+                            {{ rental.notes[:50] }}{% if rental.notes|length > 50 %}...{% endif %}
+                        {% else %}
+                            <em>None</em>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" style="text-align: center; padding: 20px; color: #666;">
+                        No RV rentals found.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>Strata Management System - RV Rentals Report</p>
+            <p>Report generated by {{ session.get('username', 'System') }} on {{ current_date }}</p>
+        </div>
+    </div>
+</body>
+</html>

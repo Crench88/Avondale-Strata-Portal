@@ -18,9 +18,20 @@
                     <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#bookClubhouseModal">
                         <i class="bi bi-calendar-plus"></i> Book Clubhouse
                     </button>
-                    <button class="btn btn-outline-info">
-                        <i class="bi bi-calendar-event"></i> View Calendar
+                    {% if current_user.role in ['admin', 'council'] %}
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#adminBookClubhouseModal">
+                        <i class="bi bi-person-plus"></i> Admin Book
                     </button>
+                    {% endif %}
+                    <a href="{{ url_for('clubhouse_calendar') }}" class="btn btn-outline-info">
+                        <i class="bi bi-calendar-event"></i> View Calendar
+                    </a>
+                    <a href="{{ url_for('rv_rentals') }}" class="btn btn-outline-warning">
+                        <i class="bi bi-truck"></i> RV Rentals
+                    </a>
+                    <a href="{{ url_for('clubhouse.maintenance') }}" class="btn btn-outline-danger">
+                        <i class="bi bi-tools"></i> Maintenance
+                    </a>
                 </div>
             </div>
         </div>
@@ -51,15 +62,15 @@
                             <ul class="list-unstyled">
                                 <li><strong>Capacity:</strong> Up to 50 people</li>
                                 <li><strong>Kitchen:</strong> Fully equipped</li>
-                                <li><strong>Audio/Visual:</strong> TV, sound system</li>
+                                <li><strong>Audio/Visual:</strong> TV</li>
                                 <li><strong>Furniture:</strong> Tables and chairs included</li>
                             </ul>
                         </div>
                         <div class="col-md-6">
                             <ul class="list-unstyled">
                                 <li><strong>Hours:</strong> 8:00 AM - 10:00 PM</li>
-                                <li><strong>Cleaning:</strong> Included in booking</li>
-                                <li><strong>Security:</strong> Key card access</li>
+                                <li><strong>Cleaning : by Renter:</strong></li>
+                                <li><strong>Security:</strong> Key</li>
                                 <li><strong>Parking:</strong> Available on-site</li>
                             </ul>
                         </div>
@@ -96,6 +107,99 @@
                     </h5>
                 </div>
                 <div class="card-body">
+                    {% if upcoming_bookings %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Time</th>
+                                        <th>Duration</th>
+                                        <th>Event</th>
+                                        <th>Guests</th>
+                                        <th>Booked By</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for booking in upcoming_bookings %}
+                                    <tr>
+                                        <td>{{ booking.event_date.strftime('%B %d, %Y') }}</td>
+                                        <td>{{ booking.start_time }}</td>
+                                        <td>{{ booking.duration }} hour{{ 's' if booking.duration > 1 else '' }}</td>
+                                        <td>
+                                            <strong>{{ booking.event_type.title() }}</strong>
+                                            <br><small class="text-muted">{{ booking.event_description[:50] }}{{ '...' if booking.event_description|length > 50 else '' }}</small>
+                                        </td>
+                                        <td>{{ booking.expected_guests }}</td>
+                                        <td>
+                                            {% if booking.booked_by < 0 %}
+                                                <!-- Contact table resident (negative ID) -->
+                                                {% set contact_id = -booking.booked_by %}
+                                                {% for resident in residents %}
+                                                    {% if resident.id == contact_id %}
+                                                        <strong>{{ resident.name }}</strong>
+                                                        <br><small class="text-muted">Unit {{ resident.unit_number or 'N/A' }}</small>
+                                                    {% endif %}
+                                                {% endfor %}
+                                            {% else %}
+                                                <!-- User table resident -->
+                                                <strong>{{ booking.booker.first_name }} {{ booking.booker.last_name }}</strong>
+                                                <br><small class="text-muted">Unit {{ booking.booker.unit_number or 'N/A' }}</small>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if booking.status == 'pending' %}
+                                                <span class="badge bg-warning">Pending</span>
+                                            {% elif booking.status == 'approved' %}
+                                                <span class="badge bg-success">Approved</span>
+                                            {% elif booking.status == 'rejected' %}
+                                                <span class="badge bg-danger">Rejected</span>
+                                            {% elif booking.status == 'cancelled' %}
+                                                <span class="badge bg-secondary">Cancelled</span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">{{ booking.status.title() }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm" role="group">
+                                                {% if booking.booked_by == current_user.id or current_user.role in ['admin', 'council'] or booking.booked_by < 0 %}
+                                                    <button class="btn btn-outline-primary btn-sm" onclick="viewBooking({{ booking.id }})" title="View Details">
+                                                        <i class="bi bi-eye"></i>
+                                                    </button>
+                                                    <a href="/download_rental_agreement/{{ booking.id }}" class="btn btn-outline-info btn-sm" title="Download Rental Agreement">
+                                                        <i class="bi bi-download"></i>
+                                                    </a>
+                                                    {% if booking.status in ['pending', 'approved'] %}
+                                                        {% if booking.booked_by == current_user.id and booking.booked_by > 0 %}
+                                                            <button class="btn btn-outline-warning btn-sm" onclick="editBooking({{ booking.id }})" title="Edit Booking">
+                                                                <i class="bi bi-pencil"></i>
+                                                            </button>
+                                                        {% endif %}
+                                                        {% if (booking.booked_by == current_user.id and booking.booked_by > 0) or current_user.role in ['admin', 'council'] %}
+                                                            <button class="btn btn-outline-danger btn-sm" onclick="cancelBooking({{ booking.id }})" title="Cancel Booking">
+                                                                <i class="bi bi-x-circle"></i>
+                                                            </button>
+                                                        {% endif %}
+                                                    {% endif %}
+                                                    {% if current_user.role in ['admin', 'council'] and booking.status == 'pending' %}
+                                                        <button class="btn btn-outline-success btn-sm" onclick="approveBooking({{ booking.id }})" title="Approve">
+                                                            <i class="bi bi-check-circle"></i>
+                                                        </button>
+                                                        <button class="btn btn-outline-danger btn-sm" onclick="rejectBooking({{ booking.id }})" title="Reject">
+                                                            <i class="bi bi-x-circle"></i>
+                                                        </button>
+                                                    {% endif %}
+                                                {% endif %}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
                     <div class="text-center py-5">
                         <i class="bi bi-calendar-x display-1 text-muted"></i>
                         <h3 class="text-muted mt-3">No upcoming bookings</h3>
@@ -103,6 +207,53 @@
                         <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#bookClubhouseModal">
                             <i class="bi bi-calendar-plus"></i> Book Now
                         </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Maintenance Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-tools text-danger"></i> Clubhouse Maintenance
+                        </h5>
+                        <div class="d-flex gap-2">
+                            <a href="{{ url_for('clubhouse.maintenance_report') }}" class="btn btn-danger btn-sm">
+                                <i class="bi bi-exclamation-triangle"></i> Report Issue
+                            </a>
+                            <a href="{{ url_for('clubhouse.maintenance') }}" class="btn btn-outline-danger btn-sm">
+                                <i class="bi bi-list-ul"></i> View All
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <p class="text-muted mb-2">Report any maintenance issues or problems with the clubhouse facilities.</p>
+                            <ul class="list-unstyled mb-0">
+                                <li><i class="bi bi-check-circle text-success me-2"></i> Electrical or plumbing issues</li>
+                                <li><i class="bi bi-check-circle text-success me-2"></i> Heating, ventilation, or air conditioning problems</li>
+                                <li><i class="bi bi-check-circle text-success me-2"></i> Kitchen appliances or equipment malfunctions</li>
+                                <li><i class="bi bi-check-circle text-success me-2"></i> Structural damage or safety concerns</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-4 text-center">
+                            <div class="d-grid gap-2">
+                                <a href="{{ url_for('clubhouse.maintenance_report') }}" class="btn btn-danger">
+                                    <i class="bi bi-plus-circle"></i> Report New Issue
+                                </a>
+                                <a href="{{ url_for('clubhouse.maintenance') }}" class="btn btn-outline-secondary">
+                                    <i class="bi bi-list-ul"></i> View Maintenance History
+                                </a>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -154,15 +305,15 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <form>
+                <form id="bookingForm">
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Event Date *</label>
-                            <input type="date" class="form-control" required>
+                            <input type="date" class="form-control" name="event_date" required>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Start Time *</label>
-                            <select class="form-select" required>
+                            <select class="form-select" name="start_time" required>
                                 <option value="">Select Time</option>
                                 <option value="08:00">8:00 AM</option>
                                 <option value="09:00">9:00 AM</option>
@@ -184,7 +335,7 @@
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Duration *</label>
-                            <select class="form-select" required>
+                            <select class="form-select" name="duration" required>
                                 <option value="">Select Duration</option>
                                 <option value="1">1 Hour</option>
                                 <option value="2">2 Hours</option>
@@ -194,12 +345,12 @@
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Expected Guests *</label>
-                            <input type="number" class="form-control" min="1" max="50" required>
+                            <input type="number" class="form-control" name="expected_guests" min="1" max="50" required>
                         </div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Event Type *</label>
-                        <select class="form-select" required>
+                        <select class="form-select" name="event_type" required>
                             <option value="">Select Event Type</option>
                             <option value="birthday">Birthday Party</option>
                             <option value="anniversary">Anniversary</option>
@@ -210,7 +361,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Event Description *</label>
-                        <textarea class="form-control" rows="3" placeholder="Brief description of your event..." required></textarea>
+                        <textarea class="form-control" name="event_description" rows="3" placeholder="Brief description of your event..." required></textarea>
                     </div>
                     <div class="mb-3">
                         <div class="form-check">
@@ -224,7 +375,229 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-success">Book Clubhouse</button>
+                <button type="button" class="btn btn-success" id="submitBookingBtn">Book Clubhouse</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Admin Book Clubhouse Modal -->
+<div class="modal fade" id="adminBookClubhouseModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Admin: Book Clubhouse</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> <strong>Admin Booking:</strong> You are creating a booking on behalf of a resident. The booking will be associated with the selected renter.
+                </div>
+                <form id="adminBookingForm">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Renter *</label>
+                            <select class="form-select" name="renter_id" id="adminRenterId" required>
+                                <option value="">Select Renter</option>
+                                <!-- Residents will be loaded dynamically -->
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Event Date *</label>
+                            <input type="date" class="form-control" name="event_date" id="adminEventDate" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Start Time *</label>
+                            <select class="form-select" name="start_time" id="adminStartTime" required>
+                                <option value="">Select Time</option>
+                                <option value="08:00">8:00 AM</option>
+                                <option value="09:00">9:00 AM</option>
+                                <option value="10:00">10:00 AM</option>
+                                <option value="11:00">11:00 AM</option>
+                                <option value="12:00">12:00 PM</option>
+                                <option value="13:00">1:00 PM</option>
+                                <option value="14:00">2:00 PM</option>
+                                <option value="15:00">3:00 PM</option>
+                                <option value="16:00">4:00 PM</option>
+                                <option value="17:00">5:00 PM</option>
+                                <option value="18:00">6:00 PM</option>
+                                <option value="19:00">7:00 PM</option>
+                                <option value="20:00">8:00 PM</option>
+                                <option value="21:00">9:00 PM</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Duration *</label>
+                            <select class="form-select" name="duration" id="adminDuration" required>
+                                <option value="">Select Duration</option>
+                                <option value="1">1 Hour</option>
+                                <option value="2">2 Hours</option>
+                                <option value="3">3 Hours</option>
+                                <option value="4">4 Hours</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Expected Guests *</label>
+                            <input type="number" class="form-control" name="expected_guests" id="adminExpectedGuests" min="1" max="50" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Event Type *</label>
+                            <select class="form-select" name="event_type" id="adminEventType" required>
+                                <option value="">Select Event Type</option>
+                                <option value="birthday">Birthday Party</option>
+                                <option value="anniversary">Anniversary</option>
+                                <option value="meeting">Community Meeting</option>
+                                <option value="celebration">Celebration</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Event Description *</label>
+                        <textarea class="form-control" name="event_description" id="adminEventDescription" rows="3" placeholder="Brief description of the event..." required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Booking Status *</label>
+                        <select class="form-select" name="booking_status" id="adminBookingStatus" required>
+                            <option value="pending">Pending Approval</option>
+                            <option value="approved">Approved</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="adminAgreeRules" required>
+                            <label class="form-check-label" for="adminAgreeRules">
+                                I confirm that the renter agrees to follow all clubhouse rules and guidelines
+                            </label>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success" id="submitAdminBookingBtn">Create Booking</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- View Booking Modal -->
+<div class="modal fade" id="viewBookingModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Booking Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="viewBookingContent">
+                <!-- Content will be loaded dynamically -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <a href="#" id="downloadAgreementBtn" class="btn btn-info" style="display: none;">
+                    <i class="bi bi-download"></i> Download Rental Agreement
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Booking Modal -->
+<div class="modal fade" id="editBookingModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Booking</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editBookingForm">
+                    <input type="hidden" id="editBookingId" name="booking_id">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Event Date *</label>
+                            <input type="date" class="form-control" name="event_date" id="editEventDate" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Start Time *</label>
+                            <select class="form-select" name="start_time" id="editStartTime" required>
+                                <option value="">Select Time</option>
+                                <option value="08:00">8:00 AM</option>
+                                <option value="09:00">9:00 AM</option>
+                                <option value="10:00">10:00 AM</option>
+                                <option value="11:00">11:00 AM</option>
+                                <option value="12:00">12:00 PM</option>
+                                <option value="13:00">1:00 PM</option>
+                                <option value="14:00">2:00 PM</option>
+                                <option value="15:00">3:00 PM</option>
+                                <option value="16:00">4:00 PM</option>
+                                <option value="17:00">5:00 PM</option>
+                                <option value="18:00">6:00 PM</option>
+                                <option value="19:00">7:00 PM</option>
+                                <option value="20:00">8:00 PM</option>
+                                <option value="21:00">9:00 PM</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Duration *</label>
+                            <select class="form-select" name="duration" id="editDuration" required>
+                                <option value="">Select Duration</option>
+                                <option value="1">1 Hour</option>
+                                <option value="2">2 Hours</option>
+                                <option value="3">3 Hours</option>
+                                <option value="4">4 Hours</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Expected Guests *</label>
+                            <input type="number" class="form-control" name="expected_guests" id="editExpectedGuests" min="1" max="50" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Event Type *</label>
+                        <select class="form-select" name="event_type" id="editEventType" required>
+                            <option value="">Select Event Type</option>
+                            <option value="birthday">Birthday Party</option>
+                            <option value="anniversary">Anniversary</option>
+                            <option value="meeting">Community Meeting</option>
+                            <option value="celebration">Celebration</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Event Description *</label>
+                        <textarea class="form-control" name="event_description" id="editEventDescription" rows="3" placeholder="Brief description of your event..." required></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success" id="updateBookingBtn">Update Booking</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Confirm Action Modal -->
+<div class="modal fade" id="confirmActionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="confirmActionTitle">Confirm Action</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="confirmActionMessage">
+                <!-- Message will be loaded dynamically -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmActionBtn">Confirm</button>
             </div>
         </div>
     </div>
@@ -239,5 +612,315 @@
     transform: translateY(-2px);
     box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
 }
+
 </style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const submitBtn = document.getElementById('submitBookingBtn');
+    const bookingForm = document.getElementById('bookingForm');
+    const modal = document.getElementById('bookClubhouseModal');
+    
+    // Original booking functionality
+    submitBtn.addEventListener('click', function() {
+        if (bookingForm.checkValidity()) {
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Booking...';
+            submitBtn.disabled = true;
+            
+            const formData = new FormData(bookingForm);
+            
+            fetch('/book_clubhouse', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showAlert('success', data.message);
+                    const modalInstance = bootstrap.Modal.getInstance(modal);
+                    modalInstance.hide();
+                    bookingForm.reset();
+                    location.reload(); // Reload to show new booking
+                } else {
+                    showAlert('danger', data.message);
+                }
+                resetButton(submitBtn, 'Book Clubhouse');
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showAlert('danger', 'An error occurred while booking. Please try again.');
+                resetButton(submitBtn, 'Book Clubhouse');
+            });
+        } else {
+            bookingForm.reportValidity();
+        }
+    });
+    
+    // Admin booking functionality
+    document.getElementById('submitAdminBookingBtn').addEventListener('click', function() {
+        const adminForm = document.getElementById('adminBookingForm');
+        if (adminForm.checkValidity()) {
+            this.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Creating...';
+            this.disabled = true;
+            
+            const formData = new FormData(adminForm);
+            
+            fetch('/admin_book_clubhouse', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showAlert('success', data.message);
+                    const modalInstance = bootstrap.Modal.getInstance(document.getElementById('adminBookClubhouseModal'));
+                    modalInstance.hide();
+                    adminForm.reset();
+                    location.reload();
+                } else {
+                    showAlert('danger', data.message);
+                }
+                resetButton(this, 'Create Booking');
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showAlert('danger', 'An error occurred while creating booking. Please try again.');
+                resetButton(this, 'Create Booking');
+            });
+        } else {
+            adminForm.reportValidity();
+        }
+    });
+    
+    // Load residents for admin booking
+    function loadResidents() {
+        console.log('Loading residents...');
+        fetch('/get_residents')
+            .then(response => response.json())
+            .then(data => {
+                console.log('Residents data:', data);
+                if (data.success) {
+                    const select = document.getElementById('adminRenterId');
+                    select.innerHTML = '<option value="">Select Renter</option>';
+                    data.residents.forEach(resident => {
+                        const option = document.createElement('option');
+                        option.value = resident.id;
+                        option.textContent = `${resident.first_name} ${resident.last_name} (Unit ${resident.unit_number || 'N/A'})`;
+                        select.appendChild(option);
+                    });
+                    console.log('Loaded residents:', data.residents.length);
+                }
+            })
+            .catch(error => {
+                console.error('Error loading residents:', error);
+            });
+    }
+    
+    // Load residents when admin modal is shown
+    document.getElementById('adminBookClubhouseModal').addEventListener('show.bs.modal', function() {
+        loadResidents();
+    });
+    
+    // Clear dropdown when modal is hidden
+    document.getElementById('adminBookClubhouseModal').addEventListener('hidden.bs.modal', function() {
+        const select = document.getElementById('adminRenterId');
+        if (select) {
+            select.value = '';
+        }
+        console.log('Modal hidden, dropdown reset');
+    });
+
+    
+    // Update booking functionality
+    document.getElementById('updateBookingBtn').addEventListener('click', function() {
+        const editForm = document.getElementById('editBookingForm');
+        if (editForm.checkValidity()) {
+            const formData = new FormData(editForm);
+            const bookingId = document.getElementById('editBookingId').value;
+            
+            this.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Updating...';
+            this.disabled = true;
+            
+            fetch(`/update_booking/${bookingId}`, {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showAlert('success', data.message);
+                    const modalInstance = bootstrap.Modal.getInstance(document.getElementById('editBookingModal'));
+                    modalInstance.hide();
+                    location.reload();
+                } else {
+                    showAlert('danger', data.message);
+                }
+                resetButton(this, 'Update Booking');
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showAlert('danger', 'An error occurred while updating. Please try again.');
+                resetButton(this, 'Update Booking');
+            });
+        } else {
+            editForm.reportValidity();
+        }
+    });
+    
+    // Global functions for booking actions
+    window.viewBooking = function(bookingId) {
+        fetch(`/get_booking/${bookingId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const booking = data.booking;
+                    const content = `
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h6>Event Details</h6>
+                                <p><strong>Date:</strong> ${new Date(booking.event_date).toLocaleDateString()}</p>
+                                <p><strong>Time:</strong> ${booking.start_time}</p>
+                                <p><strong>Duration:</strong> ${booking.duration} hour${booking.duration > 1 ? 's' : ''}</p>
+                                <p><strong>Event Type:</strong> ${booking.event_type.charAt(0).toUpperCase() + booking.event_type.slice(1)}</p>
+                                <p><strong>Expected Guests:</strong> ${booking.expected_guests}</p>
+                                <p><strong>Booked By:</strong> ${booking.booker_name || 'Unknown'}</p>
+                            </div>
+                            <div class="col-md-6">
+                                <h6>Description</h6>
+                                <p>${booking.event_description}</p>
+                                <h6>Status</h6>
+                                <span class="badge bg-${getStatusColor(booking.status)}">${booking.status.charAt(0).toUpperCase() + booking.status.slice(1)}</span>
+                            </div>
+                        </div>
+                    `;
+                    document.getElementById('viewBookingContent').innerHTML = content;
+                    
+                    // Show download button and set URL
+                    const downloadBtn = document.getElementById('downloadAgreementBtn');
+                    downloadBtn.href = `/download_rental_agreement/${bookingId}`;
+                    downloadBtn.style.display = 'inline-block';
+                    
+                    new bootstrap.Modal(document.getElementById('viewBookingModal')).show();
+                } else {
+                    showAlert('danger', 'Error loading booking details.');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showAlert('danger', 'Error loading booking details.');
+            });
+    };
+    
+    window.editBooking = function(bookingId) {
+        fetch(`/get_booking/${bookingId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const booking = data.booking;
+                    document.getElementById('editBookingId').value = booking.id;
+                    document.getElementById('editEventDate').value = booking.event_date;
+                    document.getElementById('editStartTime').value = booking.start_time;
+                    document.getElementById('editDuration').value = booking.duration;
+                    document.getElementById('editExpectedGuests').value = booking.expected_guests;
+                    document.getElementById('editEventType').value = booking.event_type;
+                    document.getElementById('editEventDescription').value = booking.event_description;
+                    new bootstrap.Modal(document.getElementById('editBookingModal')).show();
+                } else {
+                    showAlert('danger', 'Error loading booking details.');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showAlert('danger', 'Error loading booking details.');
+            });
+    };
+    
+    window.cancelBooking = function(bookingId) {
+        showConfirmModal(
+            'Cancel Booking',
+            'Are you sure you want to cancel this booking? This action cannot be undone.',
+            () => performBookingAction(bookingId, 'cancel', 'cancelled')
+        );
+    };
+    
+    window.approveBooking = function(bookingId) {
+        showConfirmModal(
+            'Approve Booking',
+            'Are you sure you want to approve this booking?',
+            () => performBookingAction(bookingId, 'approve', 'approved')
+        );
+    };
+    
+    window.rejectBooking = function(bookingId) {
+        showConfirmModal(
+            'Reject Booking',
+            'Are you sure you want to reject this booking?',
+            () => performBookingAction(bookingId, 'reject', 'rejected')
+        );
+    };
+    
+    function showConfirmModal(title, message, callback) {
+        document.getElementById('confirmActionTitle').textContent = title;
+        document.getElementById('confirmActionMessage').textContent = message;
+        document.getElementById('confirmActionBtn').onclick = callback;
+        new bootstrap.Modal(document.getElementById('confirmActionModal')).show();
+    }
+    
+    function performBookingAction(bookingId, action, status) {
+        fetch(`/booking_action/${bookingId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ action: action })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('success', data.message);
+                location.reload();
+            } else {
+                showAlert('danger', data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showAlert('danger', 'An error occurred. Please try again.');
+        });
+    }
+    
+    function getStatusColor(status) {
+        switch(status) {
+            case 'pending': return 'warning';
+            case 'approved': return 'success';
+            case 'rejected': return 'danger';
+            case 'cancelled': return 'secondary';
+            default: return 'secondary';
+        }
+    }
+    
+    function resetButton(button, text) {
+        button.innerHTML = text;
+        button.disabled = false;
+    }
+    
+    function showAlert(type, message) {
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+        alertDiv.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        const content = document.querySelector('.container-fluid');
+        content.insertBefore(alertDiv, content.firstChild);
+        
+        setTimeout(() => {
+            if (alertDiv.parentNode) {
+                alertDiv.remove();
+            }
+        }, 5000);
+    }
+});
+</script>
 {% endblock %}

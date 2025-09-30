@@ -1,4 +1,4 @@
-from flask import Flask, render_template, redirect, url_for, flash, request, session, send_file, abort
+from flask import Flask, render_template, redirect, url_for, flash, request, session, send_file, abort, send_from_directory
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, login_user, login_required, logout_user, current_user, UserMixin
 from datetime import datetime
@@ -6,6 +6,7 @@ import os
 import tempfile
 import uuid
 from werkzeug.utils import secure_filename
+from pdf_generator import generate_clubhouse_rental_agreement, generate_simple_rental_form
 
 # Try to import pandas for Excel support, but don't fail if it's not available
 try:
@@ -146,6 +147,49 @@ class User(UserMixin, db.Model):
         from werkzeug.security import check_password_hash
         return check_password_hash(self.password_hash, password)
 
+# MaintenanceLog model for maintenance tracking
+class MaintenanceLog(db.Model):
+    __tablename__ = 'maintenance_log'
+    id = db.Column(db.Integer, primary_key=True)
+    area = db.Column(db.String(100), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    reported_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    priority = db.Column(db.String(20), default='medium')
+    status = db.Column(db.String(20), default='open')
+    reported_at = db.Column(db.DateTime, default=datetime.now)
+    completed_at = db.Column(db.DateTime)
+    cost = db.Column(db.Float)
+    year = db.Column(db.Integer, default=None)  # Year field for historical maintenance items
+    
+    # Relationships
+    reporter = db.relationship('User', backref='maintenance_reports')
+
+# MaintenanceImage model for maintenance images  
+class MaintenanceImage(db.Model):
+    __tablename__ = 'maintenance_image'
+    id = db.Column(db.Integer, primary_key=True)
+    maintenance_log_id = db.Column(db.Integer, db.ForeignKey('maintenance_log.id'), nullable=False)
+    filename = db.Column(db.String(255), nullable=False)
+    original_filename = db.Column(db.String(255), nullable=False)
+    upload_date = db.Column(db.DateTime, default=datetime.now)
+    file_size = db.Column(db.Integer)
+    
+    # Relationship
+    maintenance_log = db.relationship('MaintenanceLog', backref=db.backref('images', lazy=True, cascade='all, delete-orphan'))
+
+# PropertyChangeImage model for property change images
+class PropertyChangeImage(db.Model):
+    __tablename__ = 'property_change_image'
+    id = db.Column(db.Integer, primary_key=True)
+    property_change_id = db.Column(db.Integer, db.ForeignKey('common_property_changes.id'), nullable=False)
+    filename = db.Column(db.String(255), nullable=False)
+    original_filename = db.Column(db.String(255), nullable=False)
+    upload_date = db.Column(db.DateTime, default=datetime.now)
+    file_size = db.Column(db.Integer)
+    
+    # Relationship
+    property_change = db.relationship('CommonPropertyChanges', backref='images')
+
 # Contact model with company_name
 class Contact(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -203,6 +247,102 @@ class Maintenance(db.Model):
     
     requester = db.relationship('User', backref='maintenance_requests')
 
+class ClubhouseBooking(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    event_date = db.Column(db.Date, nullable=False)
+    start_time = db.Column(db.String(10), nullable=False)  # Store as string like "14:00"
+    duration = db.Column(db.Integer, nullable=False)  # Duration in hours
+    expected_guests = db.Column(db.Integer, nullable=False)
+    event_type = db.Column(db.String(50), nullable=False)
+    event_description = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), default='pending')  # pending, approved, rejected, cancelled
+    booked_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+    
+    booker = db.relationship('User', backref='clubhouse_bookings')
+
+# Event model for community events
+class Event(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text)
+    date = db.Column(db.Date, nullable=False)
+    time = db.Column(db.Time)
+    location = db.Column(db.String(100))
+    created_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+
+class ClubhouseTerm(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    term_number = db.Column(db.Integer, nullable=False, unique=True)
+    content = db.Column(db.Text, nullable=False)
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+    
+    def __repr__(self):
+        return f'<ClubhouseTerm {self.term_number}: {self.content[:50]}...>'
+
+class PaintColours(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    primary_colour_1 = db.Column(db.String(100))
+    primary_colour_2 = db.Column(db.String(100))
+    primary_colour_3 = db.Column(db.String(100))
+    primary_colour_4 = db.Column(db.String(100))
+    paint_notes = db.Column(db.Text)
+    last_updated = db.Column(db.Date)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+    
+    def __repr__(self):
+        return f'<PaintColours {self.id}>'
+
+class CommonPropertyChanges(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    project_code = db.Column(db.String(50), nullable=False)
+    unit_number = db.Column(db.String(10), nullable=False)
+    cp_code = db.Column(db.String(20), nullable=False)  # Common Property code
+    improvement_description = db.Column(db.Text, nullable=False)
+    year = db.Column(db.Integer, nullable=False)
+    cost = db.Column(db.Float)  # Optional cost tracking
+    contractor = db.Column(db.String(100))  # Optional contractor info
+    status = db.Column(db.String(20), default='completed')  # completed, in_progress, planned
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+    created_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    
+    creator = db.relationship('User', backref='common_property_changes')
+    
+    def __repr__(self):
+        return f'<CommonPropertyChanges {self.project_code}: {self.unit_number}>'
+
+class RVRental(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    unit_number = db.Column(db.String(10))  # Required for residents
+    resident_name = db.Column(db.String(100))  # Resident name for unit rentals
+    name = db.Column(db.String(100))  # Required for non-residents
+    address = db.Column(db.String(200))  # Required for non-residents
+    email = db.Column(db.String(100))  # Required for non-residents
+    phone = db.Column(db.String(20))  # Required for non-residents
+    vehicle_type = db.Column(db.String(10), nullable=False)  # 'RV' or 'V'
+    rental_date = db.Column(db.Date, nullable=False)
+    rental_rate = db.Column(db.Float, nullable=False)
+    length = db.Column(db.String(20))  # Vehicle length
+    license_number = db.Column(db.String(20))  # License plate number
+    stall_number = db.Column(db.String(4))  # 4-digit stall number
+    notes = db.Column(db.Text)
+    status = db.Column(db.String(20), default='active')  # active, completed, cancelled
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+    created_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    
+    creator = db.relationship('User', backref='rv_rentals')
+    
+    def __repr__(self):
+        return f'<RVRental {self.id}: {self.unit_number or self.name}>'
+
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(User, int(user_id))
@@ -210,7 +350,12 @@ def load_user(user_id):
 # Routes
 @app.route('/')
 def index():
-    return render_template('index.html')
+    if not current_user.is_authenticated:
+        # Redirect unauthenticated users directly to the beautiful login screen
+        return redirect(url_for('login'))
+    else:
+        # Show welcome page for authenticated users
+        return render_template('index.html')
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
@@ -804,18 +949,14 @@ def confirm_residents_import():
         return redirect(url_for('contacts'))
 
 
-@app.route('/maintenance')
-@login_required
-def maintenance():
-    maintenance_list = Maintenance.query.order_by(Maintenance.created_at.desc()).all()
-    return render_template('maintenance.html', maintenance_list=maintenance_list)
+# Removed conflicting maintenance route - now handled by maintenance.py blueprint
 
 @app.route('/add_maintenance', methods=['POST'])
 @login_required
 def add_maintenance():
     if current_user.role not in ['council', 'admin']:
         flash('Access denied. Council or admin access required.', 'danger')
-        return redirect(url_for('maintenance'))
+        return redirect(url_for('maintenance.index'))
     
     try:
         title = request.form.get('title')
@@ -839,19 +980,19 @@ def add_maintenance():
         db.session.commit()
         
         flash('Maintenance request added successfully!', 'success')
-        return redirect(url_for('maintenance'))
+        return redirect(url_for('maintenance.index'))
         
     except Exception as e:
         db.session.rollback()
         flash(f'Error adding maintenance request: {str(e)}', 'danger')
-        return redirect(url_for('maintenance'))
+        return redirect(url_for('maintenance.index'))
 
 @app.route('/edit_maintenance/<int:maintenance_id>', methods=['GET', 'POST'])
 @login_required
 def edit_maintenance(maintenance_id):
     if current_user.role not in ['council', 'admin']:
         flash('Access denied. Council or admin access required.', 'danger')
-        return redirect(url_for('maintenance'))
+        return redirect(url_for('maintenance.index'))
     
     maintenance = Maintenance.query.get_or_404(maintenance_id)
     
@@ -873,7 +1014,7 @@ def edit_maintenance(maintenance_id):
         
         db.session.commit()
         flash('Maintenance request updated successfully!', 'success')
-        return redirect(url_for('maintenance'))
+        return redirect(url_for('maintenance.index'))
     
     return render_template('edit_maintenance.html', maintenance=maintenance)
 
@@ -882,7 +1023,7 @@ def edit_maintenance(maintenance_id):
 def delete_maintenance(maintenance_id):
     if current_user.role not in ['council', 'admin']:
         flash('Access denied. Council or admin access required.', 'danger')
-        return redirect(url_for('maintenance'))
+        return redirect(url_for('maintenance.index'))
     
     maintenance = Maintenance.query.get_or_404(maintenance_id)
     maintenance_title = maintenance.title
@@ -891,14 +1032,14 @@ def delete_maintenance(maintenance_id):
     db.session.commit()
     
     flash(f'Maintenance request "{maintenance_title}" deleted successfully!', 'success')
-    return redirect(url_for('maintenance'))
+    return redirect(url_for('maintenance.index'))
 
 @app.route('/update_maintenance_status/<int:maintenance_id>', methods=['POST'])
 @login_required
 def update_maintenance_status(maintenance_id):
     if current_user.role not in ['council', 'admin']:
         flash('Access denied. Council or admin access required.', 'danger')
-        return redirect(url_for('maintenance'))
+        return redirect(url_for('maintenance.index'))
     
     maintenance = Maintenance.query.get_or_404(maintenance_id)
     new_status = request.form.get('status')
@@ -911,10 +1052,790 @@ def update_maintenance_status(maintenance_id):
     
     db.session.commit()
     flash(f'Maintenance request status updated to {new_status}!', 'success')
-    return redirect(url_for('maintenance'))
+    return redirect(url_for('maintenance.index'))
+
+# Site Drawings Routes
+@app.route('/site_drawings')
+@login_required
+def site_drawings():
+    # Get paint colours data for the template
+    paint_colours = PaintColours.query.first()
+    return render_template('site_drawings.html', paint_colours=paint_colours)
+
+@app.route('/download_drawing/<drawing_type>')
+@login_required
+def download_drawing(drawing_type):
+    # Define the drawing files mapping
+    drawing_files = {
+        'water_shutoff': 'water_shutoff_valves.pdf',
+        'bc_hydro': 'bc_hydro_site_plan.pdf',
+        'bc_gas': 'bc_gas_site_plan.pdf'
+    }
+    
+    if drawing_type not in drawing_files:
+        flash('Invalid drawing type.', 'danger')
+        return redirect(url_for('site_drawings'))
+    
+    filename = drawing_files[drawing_type]
+    file_path = os.path.join('Uploads', filename)
+    
+    # Check if file exists
+    if not os.path.exists(file_path):
+        flash(f'Drawing file not found: {filename}', 'danger')
+        return redirect(url_for('site_drawings'))
+    
+    # Return file for download
+    return send_file(file_path, as_attachment=True, download_name=filename)
+
+@app.route('/preview_drawing/<drawing_type>')
+@login_required
+def preview_drawing(drawing_type):
+    # Define the drawing files mapping
+    drawing_files = {
+        'water_shutoff': 'water_shutoff_valves.pdf',
+        'bc_hydro': 'bc_hydro_site_plan.pdf',
+        'bc_gas': 'bc_gas_site_plan.pdf'
+    }
+    
+    if drawing_type not in drawing_files:
+        flash('Invalid drawing type.', 'danger')
+        return redirect(url_for('site_drawings'))
+    
+    filename = drawing_files[drawing_type]
+    file_path = os.path.join('Uploads', filename)
+    
+    # Check if file exists
+    if not os.path.exists(file_path):
+        flash(f'Drawing file not found: {filename}', 'danger')
+        return redirect(url_for('site_drawings'))
+    
+    # Return file for inline viewing (not as attachment)
+    return send_file(file_path, as_attachment=False, download_name=filename, mimetype='application/pdf')
+
+@app.route('/upload_drawing', methods=['POST'])
+@login_required
+def upload_drawing():
+    # Check if user has permission to upload
+    if current_user.role not in ['council', 'admin']:
+        return {'success': False, 'message': 'Access denied. Council or admin access required.'}, 403
+    
+    try:
+        # Get form data
+        drawing_type = request.form.get('drawing_type')
+        file_description = request.form.get('file_description', '')
+        
+        # Check if file was uploaded
+        if 'drawing_file' not in request.files:
+            return {'success': False, 'message': 'No file uploaded'}
+        
+        file = request.files['drawing_file']
+        
+        # Check if file was selected
+        if file.filename == '':
+            return {'success': False, 'message': 'No file selected'}
+        
+        # Validate file type
+        if not file.filename.lower().endswith('.pdf'):
+            return {'success': False, 'message': 'Only PDF files are allowed'}
+        
+        # Validate file size (10MB limit)
+        file.seek(0, 2)  # Seek to end
+        file_size = file.tell()
+        file.seek(0)  # Reset to beginning
+        
+        if file_size > 10 * 1024 * 1024:  # 10MB
+            return {'success': False, 'message': 'File size exceeds 10MB limit'}
+        
+        # Define target filename based on drawing type
+        drawing_files = {
+            'water_shutoff': 'water_shutoff_valves.pdf',
+            'bc_hydro': 'bc_hydro_site_plan.pdf',
+            'bc_gas': 'bc_gas_site_plan.pdf'
+        }
+        
+        if drawing_type not in drawing_files:
+            return {'success': False, 'message': 'Invalid drawing type'}
+        
+        filename = drawing_files[drawing_type]
+        file_path = os.path.join('Uploads', filename)
+        
+        # Create Uploads directory if it doesn't exist
+        os.makedirs('Uploads', exist_ok=True)
+        
+        # Save the file (this will overwrite existing file)
+        file.save(file_path)
+        
+        # Log the upload
+        print(f"Drawing uploaded: {filename} by {current_user.username} ({current_user.role})")
+        if file_description:
+            print(f"Description: {file_description}")
+        
+        return {
+            'success': True, 
+            'message': f'Drawing uploaded successfully as {filename}',
+            'filename': filename,
+            'description': file_description
+        }
+        
+    except Exception as e:
+        print(f"Error uploading drawing: {str(e)}")
+        return {'success': False, 'message': f'Error uploading file: {str(e)}'}
+
+# Paint Colours API Routes
+@app.route('/api/paint_colours', methods=['GET', 'POST'])
+@login_required
+def api_paint_colours():
+    if request.method == 'GET':
+        # Get paint colours (only one record expected)
+        paint_colours = PaintColours.query.first()
+        if paint_colours:
+            return {
+                'success': True,
+                'colours': {
+                    'primary_colour_1': paint_colours.primary_colour_1,
+                    'primary_colour_2': paint_colours.primary_colour_2,
+                    'primary_colour_3': paint_colours.primary_colour_3,
+                    'primary_colour_4': paint_colours.primary_colour_4,
+                    'paint_notes': paint_colours.paint_notes,
+                    'last_updated': paint_colours.last_updated.isoformat() if paint_colours.last_updated else None
+                }
+            }
+        else:
+            return {'success': False, 'message': 'No paint colour information found'}
+    
+    elif request.method == 'POST':
+        # Check if user has permission to edit
+        if current_user.role not in ['council', 'admin']:
+            return {'success': False, 'message': 'Access denied. Council or admin access required.'}, 403
+        
+        try:
+            data = request.get_json()
+            
+            # Get or create paint colours record
+            paint_colours = PaintColours.query.first()
+            if not paint_colours:
+                paint_colours = PaintColours()
+                db.session.add(paint_colours)
+            
+            # Update fields
+            paint_colours.primary_colour_1 = data.get('primary_colour_1', '')
+            paint_colours.primary_colour_2 = data.get('primary_colour_2', '')
+            paint_colours.primary_colour_3 = data.get('primary_colour_3', '')
+            paint_colours.primary_colour_4 = data.get('primary_colour_4', '')
+            paint_colours.paint_notes = data.get('paint_notes', '')
+            
+            # Handle last_updated date
+            last_updated = data.get('last_updated')
+            if last_updated:
+                paint_colours.last_updated = datetime.strptime(last_updated, '%Y-%m-%d').date()
+            else:
+                paint_colours.last_updated = datetime.now().date()
+            
+            paint_colours.updated_at = datetime.now()
+            
+            db.session.commit()
+            return {'success': True, 'message': 'Paint colour details saved successfully'}
+            
+        except Exception as e:
+            db.session.rollback()
+            return {'success': False, 'message': str(e)}
+
+# Common Property Changes Routes
+@app.route('/common_property_changes')
+@login_required
+def common_property_changes():
+    # Get all changes
+    changes = CommonPropertyChanges.query.order_by(CommonPropertyChanges.year.asc(), CommonPropertyChanges.created_at.asc()).all()
+    
+    # Get unique years and units for filters
+    years = sorted([change.year for change in changes], reverse=True)
+    units = sorted(list(set([change.unit_number for change in changes])))
+    
+    return render_template('common_property_changes.html', changes=changes, years=years, units=units)
+
+# RV Rentals Routes
+@app.route('/rv_rentals')
+@login_required
+def rv_rentals():
+    # Get all rentals sorted by vehicle type (RV first, then V) and stall number (lowest first)
+    # NULL stall numbers will appear last in ASC order
+    rentals = RVRental.query.order_by(
+        RVRental.vehicle_type.asc(),  # RV comes before V alphabetically
+        RVRental.stall_number.asc().nullslast(),  # Lowest stall numbers first, NULLs last
+        RVRental.rental_date.desc()   # Then by rental date for records with same stall
+    ).all()
+    
+    # Get all users for resident name lookup
+    users = User.query.filter(User.unit_number.isnot(None)).all()
+    
+    # Get unique units for the dropdown from both rentals and users
+    rental_units = set([rental.unit_number for rental in rentals if rental.unit_number])
+    user_units = set([user.unit_number for user in users])
+    all_units = sorted(list(rental_units.union(user_units)))
+    
+    return render_template('rv_rentals.html', rentals=rentals, units=all_units, users=users)
+
+@app.route('/rv_rentals/print')
+@login_required
+def rv_rentals_print():
+    # Get all rentals with the same sorting as the main page
+    rentals = RVRental.query.order_by(
+        RVRental.vehicle_type.asc(),  # RV comes before V alphabetically
+        RVRental.stall_number.asc().nullslast(),  # Lowest stall numbers first, NULLs last
+        RVRental.rental_date.desc()   # Then by rental date for records with same stall
+    ).all()
+    
+    # Get current date for the report
+    from datetime import datetime
+    current_date = datetime.now().strftime('%B %d, %Y')
+    
+    return render_template('rv_rentals_print.html', rentals=rentals, current_date=current_date)
+
+# API endpoint to get resident information by unit number
+@app.route('/api/resident/<unit_number>')
+def get_resident_info(unit_number):
+    try:
+        resident = User.query.filter_by(unit_number=unit_number).first()
+        if resident:
+            return {
+                'success': True,
+                'resident': {
+                    'first_name': resident.first_name,
+                    'last_name': resident.last_name,
+                    'email': resident.email,
+                    'phone': resident.phone,
+                    'unit_number': resident.unit_number
+                }
+            }
+        else:
+            return {
+                'success': False,
+                'message': 'No resident found for unit ' + unit_number
+            }
+    except Exception as e:
+        return {
+            'success': False,
+            'message': str(e)
+        }
+
+# RV Rentals API Routes
+@app.route('/api/rv_rentals', methods=['GET', 'POST'])
+@login_required
+def api_rv_rentals():
+    if request.method == 'GET':
+        # Get all rentals sorted by vehicle type (RV first, then V) and stall number (lowest first)
+        # NULL stall numbers will appear last in ASC order
+        rentals = RVRental.query.order_by(
+            RVRental.vehicle_type.asc(),  # RV comes before V alphabetically
+            RVRental.stall_number.asc().nullslast(),  # Lowest stall numbers first, NULLs last
+            RVRental.rental_date.desc()   # Then by rental date for records with same stall
+        ).all()
+        return {
+            'success': True,
+            'rentals': [{
+                'id': rental.id,
+                'unit_number': rental.unit_number,
+                'resident_name': rental.resident_name,
+                'name': rental.name,
+                'address': rental.address,
+                'email': rental.email,
+                'phone': rental.phone,
+                'vehicle_type': rental.vehicle_type,
+                'rental_date': rental.rental_date.isoformat() if rental.rental_date else None,
+                'rental_rate': rental.rental_rate,
+                'length': rental.length,
+                'license_number': rental.license_number,
+                'stall_number': rental.stall_number,
+                'notes': rental.notes,
+                'status': rental.status,
+                'created_at': rental.created_at.isoformat(),
+                'updated_at': rental.updated_at.isoformat(),
+                'created_by': rental.created_by
+            } for rental in rentals]
+        }
+    
+    elif request.method == 'POST':
+        try:
+            data = request.get_json()
+            
+            # Validate required fields
+            if not data.get('vehicle_type'):
+                return {'success': False, 'message': 'Vehicle type is required'}
+            if not data.get('rental_date'):
+                return {'success': False, 'message': 'Rental date is required'}
+            if not data.get('rental_rate'):
+                return {'success': False, 'message': 'Rental rate is required'}
+            
+            # Validate status type and required fields
+            status_type = data.get('status_type', '').strip()
+            if not status_type:
+                return {'success': False, 'message': 'Status type is required'}
+            
+            if status_type == 'R':
+                # Resident - require unit number and resident name
+                unit_number = data.get('unit_number', '').strip()
+                resident_name = data.get('resident_name', '').strip()
+                if not unit_number:
+                    return {'success': False, 'message': 'Unit number is required for resident rentals'}
+                if not resident_name:
+                    return {'success': False, 'message': 'Resident name is required for resident rentals'}
+                
+                # Create resident rental
+                rental = RVRental(
+                    unit_number=unit_number,
+                    resident_name=resident_name,
+                    name=None,
+                    address=None,
+                    email=None,
+                    phone=None,
+                    vehicle_type=data['vehicle_type'],
+                    rental_date=datetime.strptime(data['rental_date'], '%Y-%m-%d').date(),
+                    rental_rate=float(data['rental_rate']),
+                    length=data.get('length', '').strip(),
+                    license_number=data.get('license_number', '').strip(),
+                    stall_number=data.get('stall_number', '').strip(),
+                    notes=data.get('notes', '').strip(),
+                    status=data.get('status', 'active'),
+                    created_by=current_user.id
+                )
+            else:
+                # Non-resident - require name, address, email, phone
+                name = data.get('name', '').strip()
+                address = data.get('address', '').strip()
+                email = data.get('email', '').strip()
+                phone = data.get('phone', '').strip()
+                
+                if not name or not address or not email or not phone:
+                    return {'success': False, 'message': 'Name, address, email, and phone are required for non-resident rentals'}
+                
+                # Create non-resident rental
+                rental = RVRental(
+                    unit_number=None,
+                    resident_name=None,
+                    name=name,
+                    address=address,
+                    email=email,
+                    phone=phone,
+                    vehicle_type=data['vehicle_type'],
+                    rental_date=datetime.strptime(data['rental_date'], '%Y-%m-%d').date(),
+                    rental_rate=float(data['rental_rate']),
+                    length=data.get('length', '').strip(),
+                    license_number=data.get('license_number', '').strip(),
+                    stall_number=data.get('stall_number', '').strip(),
+                    notes=data.get('notes', '').strip(),
+                    status=data.get('status', 'active'),
+                    created_by=current_user.id
+                )
+            
+            db.session.add(rental)
+            db.session.commit()
+            
+            return {'success': True, 'message': 'RV rental added successfully', 'rental_id': rental.id}
+            
+        except Exception as e:
+            db.session.rollback()
+            return {'success': False, 'message': str(e)}
+
+@app.route('/api/rv_rentals/<int:rental_id>', methods=['GET', 'PUT', 'DELETE'])
+@login_required
+def api_rv_rental(rental_id):
+    rental = RVRental.query.get_or_404(rental_id)
+    
+    if request.method == 'GET':
+        return {
+            'success': True,
+            'rental': {
+                'id': rental.id,
+                'unit_number': rental.unit_number,
+                'resident_name': rental.resident_name,
+                'name': rental.name,
+                'address': rental.address,
+                'email': rental.email,
+                'phone': rental.phone,
+                'vehicle_type': rental.vehicle_type,
+                'rental_date': rental.rental_date.isoformat() if rental.rental_date else None,
+                'rental_rate': rental.rental_rate,
+                'length': rental.length,
+                'license_number': rental.license_number,
+                'stall_number': rental.stall_number,
+                'notes': rental.notes,
+                'status': rental.status,
+                'created_at': rental.created_at.isoformat(),
+                'updated_at': rental.updated_at.isoformat(),
+                'created_by': rental.created_by
+            }
+        }
+    
+    elif request.method == 'PUT':
+        try:
+            data = request.get_json()
+            
+            # Validate required fields
+            if not data.get('vehicle_type'):
+                return {'success': False, 'message': 'Vehicle type is required'}
+            if not data.get('rental_date'):
+                return {'success': False, 'message': 'Rental date is required'}
+            if not data.get('rental_rate'):
+                return {'success': False, 'message': 'Rental rate is required'}
+            
+            # Validate status type and required fields
+            status_type = data.get('status_type', '').strip()
+            if not status_type:
+                return {'success': False, 'message': 'Status type is required'}
+            
+            if status_type == 'R':
+                # Resident - require unit number
+                unit_number = data.get('unit_number', '').strip()
+                if not unit_number:
+                    return {'success': False, 'message': 'Unit number is required for resident rentals'}
+                
+                # Update resident rental
+                rental.unit_number = unit_number
+                rental.resident_name = data.get('resident_name', '').strip()
+                rental.name = None
+                rental.address = None
+                rental.email = None
+                rental.phone = None
+            else:
+                # Non-resident - require name, address, email, phone
+                name = data.get('name', '').strip()
+                address = data.get('address', '').strip()
+                email = data.get('email', '').strip()
+                phone = data.get('phone', '').strip()
+                
+                if not name or not address or not email or not phone:
+                    return {'success': False, 'message': 'Name, address, email, and phone are required for non-resident rentals'}
+                
+                # Update non-resident rental
+                rental.unit_number = None
+                rental.resident_name = None
+                rental.name = name
+                rental.address = address
+                rental.email = email
+                rental.phone = phone
+            
+            # Update common fields
+            rental.vehicle_type = data['vehicle_type']
+            rental.rental_date = datetime.strptime(data['rental_date'], '%Y-%m-%d').date()
+            rental.rental_rate = float(data['rental_rate'])
+            rental.length = data.get('length', '').strip()
+            rental.license_number = data.get('license_number', '').strip()
+            rental.stall_number = data.get('stall_number', '').strip()
+            rental.notes = data.get('notes', '').strip()
+            rental.status = data.get('status', 'active')
+            rental.updated_at = datetime.now()
+            
+            db.session.commit()
+            
+            return {'success': True, 'message': 'RV rental updated successfully'}
+            
+        except Exception as e:
+            db.session.rollback()
+            return {'success': False, 'message': str(e)}
+    
+    elif request.method == 'DELETE':
+        try:
+            rental_info = f"{rental.unit_number or rental.name or 'Unknown'}"
+            db.session.delete(rental)
+            db.session.commit()
+            
+            return {'success': True, 'message': f'RV rental "{rental_info}" deleted successfully'}
+            
+        except Exception as e:
+            db.session.rollback()
+            return {'success': False, 'message': str(e)}
+
+# PDF Rental Merger Route
+@app.route('/api/rv_rentals/merge_pdf', methods=['POST'])
+@login_required
+def merge_pdf_rental():
+    """Merge PDF rental data with database rental data"""
+    try:
+        from pdf_rental_merger import extract_rental_data_from_pdf, merge_with_database_data, generate_rv_rental_form
+        
+        if 'pdf_file' not in request.files:
+            return {'success': False, 'message': 'No PDF file provided'}
+        
+        pdf_file = request.files['pdf_file']
+        rental_id = request.form.get('rental_id')
+        
+        if pdf_file.filename == '':
+            return {'success': False, 'message': 'No file selected'}
+        
+        if not pdf_file.filename.lower().endswith('.pdf'):
+            return {'success': False, 'message': 'File must be a PDF'}
+        
+        # Save uploaded file temporarily
+        import tempfile
+        with tempfile.NamedTemporaryFile(delete=False, suffix='.pdf') as tmp_file:
+            pdf_file.save(tmp_file.name)
+            temp_pdf_path = tmp_file.name
+        
+        try:
+            # Extract data from PDF
+            extracted_data = extract_rental_data_from_pdf(temp_pdf_path)
+            if not extracted_data:
+                return {'success': False, 'message': 'Failed to extract data from PDF'}
+            
+            # Get database data if rental_id provided
+            db_data = None
+            if rental_id:
+                rental = RVRental.query.get(rental_id)
+                if rental:
+                    db_data = {
+                        'id': rental.id,
+                        'unit_number': rental.unit_number,
+                        'resident_name': rental.resident_name,
+                        'name': rental.name,
+                        'address': rental.address,
+                        'email': rental.email,
+                        'phone': rental.phone,
+                        'vehicle_type': rental.vehicle_type,
+                        'rental_date': rental.rental_date.isoformat() if rental.rental_date else None,
+                        'rental_rate': rental.rental_rate,
+                        'length': rental.length,
+                        'license_number': rental.license_number,
+                        'stall_number': rental.stall_number,
+                        'notes': rental.notes,
+                        'status': rental.status
+                    }
+            
+            # Merge data
+            merged_data = merge_with_database_data(extracted_data, db_data)
+            
+            # Generate new PDF
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            output_filename = f"merged_rv_rental_{timestamp}.pdf"
+            
+            generated_file = generate_rv_rental_form(merged_data, output_filename)
+            
+            if generated_file:
+                return {
+                    'success': True, 
+                    'message': 'PDF merged successfully',
+                    'filename': generated_file,
+                    'extracted_data': extracted_data,
+                    'merged_data': merged_data
+                }
+            else:
+                return {'success': False, 'message': 'Failed to generate merged PDF'}
+                
+        finally:
+            # Clean up temporary file
+            try:
+                os.unlink(temp_pdf_path)
+            except:
+                pass
+        
+    except Exception as e:
+        return {'success': False, 'message': f'Error processing PDF: {str(e)}'}
+
+# Common Property Changes API Routes
+@app.route('/api/common_property_changes', methods=['GET', 'POST'])
+@login_required
+def api_common_property_changes():
+    if request.method == 'GET':
+        # Get all changes
+        changes = CommonPropertyChanges.query.order_by(CommonPropertyChanges.year.asc(), CommonPropertyChanges.created_at.asc()).all()
+        return {
+            'success': True,
+            'changes': [{
+                'id': change.id,
+                'project_code': change.project_code,
+                'unit_number': change.unit_number,
+                'cp_code': change.cp_code,
+                'improvement_description': change.improvement_description,
+                'year': change.year,
+                'cost': change.cost,
+                'contractor': change.contractor,
+                'status': change.status,
+                'notes': change.notes,
+                'created_at': change.created_at.isoformat(),
+                'updated_at': change.updated_at.isoformat(),
+                'created_by': change.created_by,
+                'images': [{
+                    'id': img.id,
+                    'filename': img.filename,
+                    'original_filename': img.original_filename,
+                    'upload_date': img.upload_date.isoformat(),
+                    'file_size': img.file_size
+                } for img in change.images]
+            } for change in changes]
+        }
+    
+    elif request.method == 'POST':
+        # Check if user has permission to add
+        if current_user.role not in ['council', 'admin']:
+            return {'success': False, 'message': 'Access denied. Council or admin access required.'}, 403
+        
+        try:
+            # Handle both form data (with files) and JSON data
+            if request.content_type and 'application/json' in request.content_type:
+                data = request.get_json()
+            else:
+                data = request.form.to_dict()
+            
+            # Validate required fields
+            required_fields = ['project_code', 'unit_number', 'cp_code', 'improvement_description', 'year']
+            for field in required_fields:
+                if not data.get(field):
+                    return {'success': False, 'message': f'{field.replace("_", " ").title()} is required'}
+            
+            # Check if project code already exists
+            existing = CommonPropertyChanges.query.filter_by(project_code=data['project_code']).first()
+            if existing:
+                return {'success': False, 'message': 'Project code already exists'}
+            
+            # Create new change
+            change = CommonPropertyChanges(
+                project_code=data['project_code'],
+                unit_number=data['unit_number'],
+                cp_code=data['cp_code'],
+                improvement_description=data['improvement_description'],
+                year=int(data['year']),
+                cost=float(data['cost']) if data.get('cost') else None,
+                contractor=data.get('contractor', ''),
+                status=data.get('status', 'completed'),
+                notes=data.get('notes', ''),
+                created_by=current_user.id
+            )
+            
+            db.session.add(change)
+            db.session.commit()
+            
+            # Handle image uploads if present
+            uploaded_files = []
+            if 'images' in request.files:
+                images = request.files.getlist('images')
+                for image in images:
+                    if image and image.filename and allowed_file(image.filename):
+                        # Generate unique filename
+                        original_filename = secure_filename(image.filename)
+                        file_extension = original_filename.rsplit('.', 1)[1].lower()
+                        unique_filename = f"{uuid.uuid4()}.{file_extension}"
+                        
+                        # Save file
+                        image_path = os.path.join(UPLOAD_FOLDER, unique_filename)
+                        image.save(image_path)
+                        
+                        # Get file size
+                        file_size = os.path.getsize(image_path)
+                        
+                        # Create image record
+                        property_image = PropertyChangeImage(
+                            property_change_id=change.id,
+                            filename=unique_filename,
+                            original_filename=original_filename,
+                            file_size=file_size
+                        )
+                        
+                        db.session.add(property_image)
+                        uploaded_files.append(original_filename)
+                
+                db.session.commit()
+            
+            message = 'Property change added successfully'
+            if uploaded_files:
+                message += f' with {len(uploaded_files)} image(s)'
+            
+            return {'success': True, 'message': message, 'change_id': change.id}
+            
+        except Exception as e:
+            db.session.rollback()
+            return {'success': False, 'message': str(e)}
+
+@app.route('/api/common_property_changes/<int:change_id>', methods=['GET', 'PUT', 'DELETE'])
+@login_required
+def api_common_property_change(change_id):
+    change = CommonPropertyChanges.query.get_or_404(change_id)
+    
+    if request.method == 'GET':
+        return {
+            'success': True,
+            'change': {
+                'id': change.id,
+                'project_code': change.project_code,
+                'unit_number': change.unit_number,
+                'cp_code': change.cp_code,
+                'improvement_description': change.improvement_description,
+                'year': change.year,
+                'cost': change.cost,
+                'contractor': change.contractor,
+                'status': change.status,
+                'notes': change.notes,
+                'created_at': change.created_at.isoformat(),
+                'updated_at': change.updated_at.isoformat(),
+                'created_by': change.created_by,
+                'images': [{
+                    'id': img.id,
+                    'filename': img.filename,
+                    'original_filename': img.original_filename,
+                    'upload_date': img.upload_date.isoformat(),
+                    'file_size': img.file_size
+                } for img in change.images]
+            }
+        }
+    
+    elif request.method == 'PUT':
+        # Check if user has permission to edit
+        if current_user.role not in ['council', 'admin']:
+            return {'success': False, 'message': 'Access denied. Council or admin access required.'}, 403
+        
+        try:
+            data = request.get_json()
+            
+            # Validate required fields
+            required_fields = ['project_code', 'unit_number', 'cp_code', 'improvement_description', 'year']
+            for field in required_fields:
+                if not data.get(field):
+                    return {'success': False, 'message': f'{field.replace("_", " ").title()} is required'}
+            
+            # Check if project code already exists (excluding current record)
+            existing = CommonPropertyChanges.query.filter(
+                CommonPropertyChanges.project_code == data['project_code'],
+                CommonPropertyChanges.id != change_id
+            ).first()
+            if existing:
+                return {'success': False, 'message': 'Project code already exists'}
+            
+            # Update fields
+            change.project_code = data['project_code']
+            change.unit_number = data['unit_number']
+            change.cp_code = data['cp_code']
+            change.improvement_description = data['improvement_description']
+            change.year = int(data['year'])
+            change.cost = float(data['cost']) if data.get('cost') else None
+            change.contractor = data.get('contractor', '')
+            change.status = data.get('status', 'completed')
+            change.notes = data.get('notes', '')
+            change.updated_at = datetime.now()
+            
+            db.session.commit()
+            
+            return {'success': True, 'message': 'Property change updated successfully'}
+            
+        except Exception as e:
+            db.session.rollback()
+            return {'success': False, 'message': str(e)}
+    
+    elif request.method == 'DELETE':
+        # Check if user has permission to delete
+        if current_user.role not in ['council', 'admin']:
+            return {'success': False, 'message': 'Access denied. Council or admin access required.'}, 403
+        
+        try:
+            project_code = change.project_code
+            db.session.delete(change)
+            db.session.commit()
+            
+            return {'success': True, 'message': f'Property change "{project_code}" deleted successfully'}
+            
+        except Exception as e:
+            db.session.rollback()
+            return {'success': False, 'message': str(e)}
 
 # Contact Options Maintenance Routes
-@app.route('/maintenance/contact_options')
+@app.route('/admin/contact_options')
 @login_required
 def contact_options_maintenance():
     if current_user.role not in ['council', 'admin']:
@@ -925,7 +1846,7 @@ def contact_options_maintenance():
     trades = ContactTrade.query.order_by(ContactTrade.name).all()
     return render_template('maintenance.html', categories=categories, trades=trades)
 
-@app.route('/maintenance/add_category', methods=['POST'])
+@app.route('/admin/contact_options/add_category', methods=['POST'])
 @login_required
 def add_category():
     if current_user.role not in ['council', 'admin']:
@@ -960,7 +1881,7 @@ def add_category():
         db.session.rollback()
         return {'success': False, 'message': str(e)}
 
-@app.route('/maintenance/add_trade', methods=['POST'])
+@app.route('/admin/contact_options/add_trade', methods=['POST'])
 @login_required
 def add_trade():
     if current_user.role not in ['council', 'admin']:
@@ -995,7 +1916,7 @@ def add_trade():
         db.session.rollback()
         return {'success': False, 'message': str(e)}
 
-@app.route('/maintenance/edit_category/<int:category_id>', methods=['POST'])
+@app.route('/admin/contact_options/edit_category/<int:category_id>', methods=['POST'])
 @login_required
 def edit_category(category_id):
     if current_user.role not in ['council', 'admin']:
@@ -1030,7 +1951,7 @@ def edit_category(category_id):
         db.session.rollback()
         return {'success': False, 'message': str(e)}
 
-@app.route('/maintenance/edit_trade/<int:trade_id>', methods=['POST'])
+@app.route('/admin/contact_options/edit_trade/<int:trade_id>', methods=['POST'])
 @login_required
 def edit_trade(trade_id):
     if current_user.role not in ['council', 'admin']:
@@ -1065,7 +1986,7 @@ def edit_trade(trade_id):
         db.session.rollback()
         return {'success': False, 'message': str(e)}
 
-@app.route('/maintenance/toggle_category/<int:category_id>', methods=['POST'])
+@app.route('/admin/contact_options/toggle_category/<int:category_id>', methods=['POST'])
 @login_required
 def toggle_category(category_id):
     if current_user.role not in ['council', 'admin']:
@@ -1084,7 +2005,7 @@ def toggle_category(category_id):
         db.session.rollback()
         return {'success': False, 'message': str(e)}
 
-@app.route('/maintenance/toggle_trade/<int:trade_id>', methods=['POST'])
+@app.route('/admin/contact_options/toggle_trade/<int:trade_id>', methods=['POST'])
 @login_required
 def toggle_trade(trade_id):
     if current_user.role not in ['council', 'admin']:
@@ -1103,7 +2024,7 @@ def toggle_trade(trade_id):
         db.session.rollback()
         return {'success': False, 'message': str(e)}
 
-@app.route('/maintenance/delete_category/<int:category_id>', methods=['POST'])
+@app.route('/admin/contact_options/delete_category/<int:category_id>', methods=['POST'])
 @login_required
 def delete_category(category_id):
     if current_user.role not in ['council', 'admin']:
@@ -1126,7 +2047,7 @@ def delete_category(category_id):
         db.session.rollback()
         return {'success': False, 'message': str(e)}
 
-@app.route('/maintenance/delete_trade/<int:trade_id>', methods=['POST'])
+@app.route('/admin/contact_options/delete_trade/<int:trade_id>', methods=['POST'])
 @login_required
 def delete_trade(trade_id):
     if current_user.role not in ['council', 'admin']:
@@ -1438,7 +2359,614 @@ def delete_document(document_id):
 @app.route('/clubhouse')
 @login_required
 def clubhouse():
-    return render_template('clubhouse.html')
+    # Get upcoming bookings for display
+    upcoming_bookings = ClubhouseBooking.query.filter(
+        ClubhouseBooking.event_date >= datetime.now().date(),
+        ClubhouseBooking.status.in_(['pending', 'approved'])
+    ).order_by(ClubhouseBooking.event_date, ClubhouseBooking.start_time).all()
+    
+    # Get residents for admin booking (if user is admin/council)
+    residents = []
+    if current_user.role in ['admin', 'council']:
+        residents = Contact.query.filter_by(contact_type='resident').order_by(
+            Contact.unit_number.asc().nullslast(),
+            Contact.name.asc()
+        ).all()
+    
+    return render_template('clubhouse.html', upcoming_bookings=upcoming_bookings, residents=residents)
+
+@app.route('/book_clubhouse', methods=['POST'])
+@login_required
+def book_clubhouse():
+    try:
+        # Get form data
+        event_date_str = request.form.get('event_date')
+        start_time = request.form.get('start_time')
+        duration = int(request.form.get('duration'))
+        expected_guests = int(request.form.get('expected_guests'))
+        event_type = request.form.get('event_type')
+        event_description = request.form.get('event_description')
+        
+        # Validate required fields
+        if not all([event_date_str, start_time, duration, expected_guests, event_type, event_description]):
+            return {'success': False, 'message': 'All fields are required.'}
+        
+        # Parse event date
+        try:
+            event_date = datetime.strptime(event_date_str, '%Y-%m-%d').date()
+        except ValueError:
+            return {'success': False, 'message': 'Invalid date format.'}
+        
+        # Check if date is in the past
+        if event_date < datetime.now().date():
+            return {'success': False, 'message': 'Cannot book clubhouse for past dates.'}
+        
+        # Check for conflicting bookings
+        end_time = datetime.strptime(start_time, '%H:%M').time()
+        end_hour = end_time.hour + duration
+        end_time_str = f"{end_hour:02d}:00"
+        
+        conflicting_booking = ClubhouseBooking.query.filter(
+            ClubhouseBooking.event_date == event_date,
+            ClubhouseBooking.status.in_(['pending', 'approved']),
+            db.or_(
+                # New booking starts during existing booking
+                db.and_(
+                    ClubhouseBooking.start_time <= start_time,
+                    db.func.time(ClubhouseBooking.start_time, f"+{ClubhouseBooking.duration} hours") > start_time
+                ),
+                # New booking ends during existing booking
+                db.and_(
+                    ClubhouseBooking.start_time < end_time_str,
+                    db.func.time(ClubhouseBooking.start_time, f"+{ClubhouseBooking.duration} hours") >= end_time_str
+                ),
+                # New booking contains existing booking
+                db.and_(
+                    ClubhouseBooking.start_time >= start_time,
+                    db.func.time(ClubhouseBooking.start_time, f"+{ClubhouseBooking.duration} hours") <= end_time_str
+                )
+            )
+        ).first()
+        
+        if conflicting_booking:
+            return {'success': False, 'message': 'Time slot is already booked. Please choose a different time.'}
+        
+        # Create new booking
+        booking = ClubhouseBooking(
+            event_date=event_date,
+            start_time=start_time,
+            duration=duration,
+            expected_guests=expected_guests,
+            event_type=event_type,
+            event_description=event_description,
+            booked_by=current_user.id
+        )
+        
+        db.session.add(booking)
+        db.session.commit()
+        
+        return {'success': True, 'message': 'Clubhouse booking submitted successfully! You will receive confirmation once approved.'}
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"Error booking clubhouse: {str(e)}")
+        return {'success': False, 'message': f'Error processing booking: {str(e)}'}
+
+@app.route('/get_booking/<int:booking_id>')
+@login_required
+def get_booking(booking_id):
+    """Get booking details for viewing/editing"""
+    try:
+        booking = ClubhouseBooking.query.get_or_404(booking_id)
+        
+        # Check if user can view this booking
+        if booking.booked_by != current_user.id and current_user.role not in ['admin', 'council'] and booking.booked_by >= 0:
+            return {'success': False, 'message': 'Access denied.'}
+        
+        # Get booker name
+        booker_name = 'Unknown'
+        if booking.booked_by < 0:
+            # Contact table resident
+            contact_id = -booking.booked_by
+            contact = Contact.query.get(contact_id)
+            if contact:
+                booker_name = contact.name
+        else:
+            # User table resident
+            if booking.booker:
+                booker_name = f"{booking.booker.first_name} {booking.booker.last_name}"
+        
+        return {
+            'success': True,
+            'booking': {
+                'id': booking.id,
+                'event_date': booking.event_date.strftime('%Y-%m-%d'),
+                'start_time': booking.start_time,
+                'duration': booking.duration,
+                'expected_guests': booking.expected_guests,
+                'event_type': booking.event_type,
+                'event_description': booking.event_description,
+                'status': booking.status,
+                'booked_by': booking.booked_by,
+                'booker_name': booker_name
+            }
+        }
+    except Exception as e:
+        return {'success': False, 'message': f'Error loading booking: {str(e)}'}
+
+@app.route('/update_booking/<int:booking_id>', methods=['POST'])
+@login_required
+def update_booking(booking_id):
+    """Update an existing booking"""
+    try:
+        booking = ClubhouseBooking.query.get_or_404(booking_id)
+        
+        # Check if user can edit this booking
+        if booking.booked_by != current_user.id and current_user.role not in ['admin', 'council']:
+            return {'success': False, 'message': 'Access denied.'}
+        
+        # Check if booking can be edited
+        if booking.status not in ['pending', 'approved']:
+            return {'success': False, 'message': 'This booking cannot be edited.'}
+        
+        # Get form data
+        event_date_str = request.form.get('event_date')
+        start_time = request.form.get('start_time')
+        duration = int(request.form.get('duration'))
+        expected_guests = int(request.form.get('expected_guests'))
+        event_type = request.form.get('event_type')
+        event_description = request.form.get('event_description')
+        
+        # Validate required fields
+        if not all([event_date_str, start_time, duration, expected_guests, event_type, event_description]):
+            return {'success': False, 'message': 'All fields are required.'}
+        
+        # Parse event date
+        try:
+            event_date = datetime.strptime(event_date_str, '%Y-%m-%d').date()
+        except ValueError:
+            return {'success': False, 'message': 'Invalid date format.'}
+        
+        # Check if date is in the past
+        if event_date < datetime.now().date():
+            return {'success': False, 'message': 'Cannot book clubhouse for past dates.'}
+        
+        # Check for conflicting bookings (excluding current booking)
+        end_time = datetime.strptime(start_time, '%H:%M').time()
+        end_hour = end_time.hour + duration
+        end_time_str = f"{end_hour:02d}:00"
+        
+        conflicting_booking = ClubhouseBooking.query.filter(
+            ClubhouseBooking.id != booking_id,
+            ClubhouseBooking.event_date == event_date,
+            ClubhouseBooking.status.in_(['pending', 'approved']),
+            db.or_(
+                # New booking starts during existing booking
+                db.and_(
+                    ClubhouseBooking.start_time <= start_time,
+                    db.func.time(ClubhouseBooking.start_time, f"+{ClubhouseBooking.duration} hours") > start_time
+                ),
+                # New booking ends during existing booking
+                db.and_(
+                    ClubhouseBooking.start_time < end_time_str,
+                    db.func.time(ClubhouseBooking.start_time, f"+{ClubhouseBooking.duration} hours") >= end_time_str
+                ),
+                # New booking contains existing booking
+                db.and_(
+                    ClubhouseBooking.start_time >= start_time,
+                    db.func.time(ClubhouseBooking.start_time, f"+{ClubhouseBooking.duration} hours") <= end_time_str
+                )
+            )
+        ).first()
+        
+        if conflicting_booking:
+            return {'success': False, 'message': 'Time slot is already booked. Please choose a different time.'}
+        
+        # Update booking
+        booking.event_date = event_date
+        booking.start_time = start_time
+        booking.duration = duration
+        booking.expected_guests = expected_guests
+        booking.event_type = event_type
+        booking.event_description = event_description
+        booking.updated_at = datetime.now()
+        
+        # If booking was approved and being edited, reset to pending for re-approval
+        if booking.status == 'approved':
+            booking.status = 'pending'
+        
+        db.session.commit()
+        
+        return {'success': True, 'message': 'Booking updated successfully! It will need to be re-approved if it was previously approved.'}
+        
+    except Exception as e:
+        db.session.rollback()
+        return {'success': False, 'message': f'Error updating booking: {str(e)}'}
+
+@app.route('/booking_action/<int:booking_id>', methods=['POST'])
+@login_required
+def booking_action(booking_id):
+    """Handle booking actions (cancel, approve, reject)"""
+    try:
+        booking = ClubhouseBooking.query.get_or_404(booking_id)
+        data = request.get_json()
+        action = data.get('action')
+        
+        if action == 'cancel':
+            # Check if user can cancel this booking
+            # Allow if: user made the booking (and it's a user booking) OR user is admin/council
+            can_cancel = False
+            if current_user.role in ['admin', 'council']:
+                can_cancel = True
+            elif booking.booked_by == current_user.id and booking.booked_by > 0:
+                can_cancel = True
+            
+            if not can_cancel:
+                return {'success': False, 'message': 'Access denied.'}
+            
+            if booking.status not in ['pending', 'approved']:
+                return {'success': False, 'message': 'This booking cannot be cancelled.'}
+            
+            booking.status = 'cancelled'
+            booking.updated_at = datetime.now()
+            db.session.commit()
+            
+            return {'success': True, 'message': 'Booking cancelled successfully!'}
+        
+        elif action in ['approve', 'reject']:
+            # Check if user can approve/reject (admin/council only)
+            if current_user.role not in ['admin', 'council']:
+                return {'success': False, 'message': 'Access denied. Admin or council access required.'}
+            
+            if booking.status != 'pending':
+                return {'success': False, 'message': 'Only pending bookings can be approved or rejected.'}
+            
+            booking.status = 'approved' if action == 'approve' else 'rejected'
+            booking.updated_at = datetime.now()
+            db.session.commit()
+            
+            status_text = 'approved' if action == 'approve' else 'rejected'
+            return {'success': True, 'message': f'Booking {status_text} successfully!'}
+        
+        else:
+            return {'success': False, 'message': 'Invalid action.'}
+        
+    except Exception as e:
+        db.session.rollback()
+        return {'success': False, 'message': f'Error processing action: {str(e)}'}
+
+@app.route('/get_residents')
+@login_required
+def get_residents():
+    """Get list of residents for admin booking from Contact table"""
+    if current_user.role not in ['admin', 'council']:
+        return {'success': False, 'message': 'Access denied.'}
+    
+    try:
+        residents = Contact.query.filter_by(contact_type='resident').order_by(
+            Contact.unit_number.asc().nullslast(),
+            Contact.name.asc()
+        ).all()
+        residents_data = []
+        for resident in residents:
+            # Split name into first and last name
+            name_parts = resident.name.split(' ', 1)
+            first_name = name_parts[0] if name_parts else ''
+            last_name = name_parts[1] if len(name_parts) > 1 else ''
+            
+            residents_data.append({
+                'id': resident.id,
+                'name': resident.name,
+                'first_name': first_name,
+                'last_name': last_name,
+                'unit_number': resident.unit_number or 'N/A',
+                'email': resident.email or '',
+                'phone': resident.phone or ''
+            })
+        
+        return {'success': True, 'residents': residents_data}
+    except Exception as e:
+        return {'success': False, 'message': f'Error loading residents: {str(e)}'}
+
+@app.route('/admin_book_clubhouse', methods=['POST'])
+@login_required
+def admin_book_clubhouse():
+    """Admin creates a booking for a resident"""
+    if current_user.role not in ['admin', 'council']:
+        return {'success': False, 'message': 'Access denied. Admin or council access required.'}
+    
+    try:
+        # Get form data
+        renter_id = int(request.form.get('renter_id'))
+        event_date_str = request.form.get('event_date')
+        start_time = request.form.get('start_time')
+        duration = int(request.form.get('duration'))
+        expected_guests = int(request.form.get('expected_guests'))
+        event_type = request.form.get('event_type')
+        event_description = request.form.get('event_description')
+        booking_status = request.form.get('booking_status', 'pending')
+        
+        # Validate required fields
+        if not all([renter_id, event_date_str, start_time, duration, expected_guests, event_type, event_description]):
+            return {'success': False, 'message': 'All fields are required.'}
+        
+        # Check if renter exists in Contact table
+        renter = Contact.query.get(renter_id)
+        if not renter or renter.contact_type != 'resident':
+            return {'success': False, 'message': 'Selected renter not found.'}
+        
+        # Parse event date
+        try:
+            event_date = datetime.strptime(event_date_str, '%Y-%m-%d').date()
+        except ValueError:
+            return {'success': False, 'message': 'Invalid date format.'}
+        
+        # Check if date is in the past
+        if event_date < datetime.now().date():
+            return {'success': False, 'message': 'Cannot book clubhouse for past dates.'}
+        
+        # Check for conflicting bookings
+        end_time = datetime.strptime(start_time, '%H:%M').time()
+        end_hour = end_time.hour + duration
+        end_time_str = f"{end_hour:02d}:00"
+        
+        conflicting_booking = ClubhouseBooking.query.filter(
+            ClubhouseBooking.event_date == event_date,
+            ClubhouseBooking.status.in_(['pending', 'approved']),
+            db.or_(
+                # New booking starts during existing booking
+                db.and_(
+                    ClubhouseBooking.start_time <= start_time,
+                    db.func.time(ClubhouseBooking.start_time, f"+{ClubhouseBooking.duration} hours") > start_time
+                ),
+                # New booking ends during existing booking
+                db.and_(
+                    ClubhouseBooking.start_time < end_time_str,
+                    db.func.time(ClubhouseBooking.start_time, f"+{ClubhouseBooking.duration} hours") >= end_time_str
+                ),
+                # New booking contains existing booking
+                db.and_(
+                    ClubhouseBooking.start_time >= start_time,
+                    db.func.time(ClubhouseBooking.start_time, f"+{ClubhouseBooking.duration} hours") <= end_time_str
+                )
+            )
+        ).first()
+        
+        if conflicting_booking:
+            return {'success': False, 'message': 'Time slot is already booked. Please choose a different time.'}
+        
+        # For admin bookings with Contact table residents, we need to handle this differently
+        # Since ClubhouseBooking expects a User ID, we'll store the Contact ID in a special way
+        # We'll use a negative ID to indicate it's a Contact table resident
+        contact_booking_id = -renter_id  # Negative ID to indicate Contact table
+        
+        # Create new booking
+        booking = ClubhouseBooking(
+            event_date=event_date,
+            start_time=start_time,
+            duration=duration,
+            expected_guests=expected_guests,
+            event_type=event_type,
+            event_description=event_description,
+            status=booking_status,
+            booked_by=contact_booking_id  # Store negative Contact ID
+        )
+        
+        db.session.add(booking)
+        db.session.commit()
+        
+        status_text = 'created and approved' if booking_status == 'approved' else 'created and pending approval'
+        return {'success': True, 'message': f'Booking {status_text} for {renter.name} (Unit {renter.unit_number or "N/A"})!'}
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"Error in admin booking: {str(e)}")
+        return {'success': False, 'message': f'Error creating booking: {str(e)}'}
+
+@app.route('/download_rental_agreement/<int:booking_id>')
+@login_required
+def download_rental_agreement(booking_id):
+    """Generate and download rental agreement PDF for a booking"""
+    try:
+        booking = ClubhouseBooking.query.get_or_404(booking_id)
+        
+        # Check if user can download this agreement
+        if booking.booked_by != current_user.id and current_user.role not in ['admin', 'council'] and booking.booked_by >= 0:
+            flash('Access denied.', 'danger')
+            return redirect(url_for('clubhouse'))
+        
+        # Get renter information
+        renter_info = None
+        if booking.booked_by < 0:
+            # Contact table resident
+            contact_id = -booking.booked_by
+            contact = Contact.query.get(contact_id)
+            if contact:
+                renter_info = {
+                    'name': contact.name,
+                    'unit_number': contact.unit_number or 'N/A',
+                    'phone': contact.phone or '',
+                    'email': contact.email or ''
+                }
+        
+        # Get terms from database
+        terms = None
+        try:
+            db_terms = ClubhouseTerm.query.filter_by(is_active=True).order_by(ClubhouseTerm.term_number.asc()).all()
+            if db_terms:
+                terms = [f"{term.term_number}. {term.content}" for term in db_terms]
+        except Exception as e:
+            print(f"Error fetching terms from database: {str(e)}")
+            # terms will remain None and PDF will use fallback terms
+        
+        # Generate PDF
+        try:
+            # Try the advanced PDF generation first
+            filename = generate_clubhouse_rental_agreement(booking, current_user, renter_info, terms)
+        except Exception as e:
+            print(f"Advanced PDF generation failed: {str(e)}")
+            # Fallback to simple PDF generation
+            filename = generate_simple_rental_form(booking, current_user, renter_info, terms)
+        
+        if not filename or not os.path.exists(filename):
+            flash('Error generating rental agreement.', 'danger')
+            return redirect(url_for('clubhouse'))
+        
+        # Create a proper filename for download
+        date_str = booking.event_date.strftime('%Y%m%d')
+        download_filename = f"Clubhouse_Rental_Agreement_{booking.id}_{date_str}.pdf"
+        
+        # Send the file
+        return send_file(
+            filename,
+            as_attachment=True,
+            download_name=download_filename,
+            mimetype='application/pdf'
+        )
+        
+    except Exception as e:
+        print(f"Error in download_rental_agreement: {str(e)}")
+        flash('Error generating rental agreement.', 'danger')
+        return redirect(url_for('clubhouse'))
+
+@app.route('/clubhouse_terms')
+@login_required
+def clubhouse_terms():
+    """Manage clubhouse terms and conditions"""
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied. Admin or council access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    terms = ClubhouseTerm.query.filter_by(is_active=True).order_by(ClubhouseTerm.term_number.asc()).all()
+    return render_template('clubhouse_terms.html', terms=terms)
+
+@app.route('/edit_clubhouse_term/<int:term_id>', methods=['GET', 'POST'])
+@login_required
+def edit_clubhouse_term(term_id):
+    """Edit a clubhouse term"""
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied. Admin or council access required.', 'danger')
+        return redirect(url_for('clubhouse_terms'))
+    
+    term = ClubhouseTerm.query.get_or_404(term_id)
+    
+    if request.method == 'POST':
+        try:
+            term.content = request.form.get('content', '').strip()
+            if not term.content:
+                flash('Term content cannot be empty.', 'danger')
+                return render_template('edit_clubhouse_term.html', term=term)
+            
+            db.session.commit()
+            flash('Term updated successfully!', 'success')
+            return redirect(url_for('clubhouse_terms'))
+        except Exception as e:
+            db.session.rollback()
+            flash('Error updating term.', 'danger')
+            return render_template('edit_clubhouse_term.html', term=term)
+    
+    return render_template('edit_clubhouse_term.html', term=term)
+
+@app.route('/add_clubhouse_term', methods=['GET', 'POST'])
+@login_required
+def add_clubhouse_term():
+    """Add a new clubhouse term"""
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied. Admin or council access required.', 'danger')
+        return redirect(url_for('clubhouse_terms'))
+    
+    if request.method == 'POST':
+        try:
+            # Get the next term number
+            last_term = ClubhouseTerm.query.filter_by(is_active=True).order_by(ClubhouseTerm.term_number.desc()).first()
+            next_number = (last_term.term_number + 1) if last_term else 1
+            
+            term = ClubhouseTerm(
+                term_number=next_number,
+                content=request.form.get('content', '').strip()
+            )
+            
+            if not term.content:
+                flash('Term content cannot be empty.', 'danger')
+                return render_template('add_clubhouse_term.html')
+            
+            db.session.add(term)
+            db.session.commit()
+            flash('Term added successfully!', 'success')
+            return redirect(url_for('clubhouse_terms'))
+        except Exception as e:
+            db.session.rollback()
+            flash('Error adding term.', 'danger')
+            return render_template('add_clubhouse_term.html')
+    
+    return render_template('add_clubhouse_term.html')
+
+@app.route('/delete_clubhouse_term/<int:term_id>', methods=['POST'])
+@login_required
+def delete_clubhouse_term(term_id):
+    """Delete (deactivate) a clubhouse term"""
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied. Admin or council access required.', 'danger')
+        return redirect(url_for('clubhouse_terms'))
+    
+    try:
+        term = ClubhouseTerm.query.get_or_404(term_id)
+        term.is_active = False
+        db.session.commit()
+        flash('Term deactivated successfully!', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash('Error deactivating term.', 'danger')
+    
+    return redirect(url_for('clubhouse_terms'))
+
+@app.route('/clubhouse_calendar')
+@login_required
+def clubhouse_calendar():
+    """Display clubhouse bookings in calendar format"""
+    # Get all approved and pending bookings
+    bookings = ClubhouseBooking.query.filter(
+        ClubhouseBooking.status.in_(['approved', 'pending'])
+    ).order_by(ClubhouseBooking.event_date.asc(), ClubhouseBooking.start_time.asc()).all()
+    
+    # Get residents for display
+    residents = Contact.query.filter_by(contact_type='resident').order_by(
+        Contact.unit_number.asc().nullslast(),
+        Contact.name.asc()
+    ).all()
+    
+    # Organize bookings by date
+    calendar_data = {}
+    for booking in bookings:
+        date_key = booking.event_date.strftime('%Y-%m-%d')
+        if date_key not in calendar_data:
+            calendar_data[date_key] = []
+        
+        # Get renter name
+        renter_name = "Unknown"
+        if booking.booked_by < 0:
+            # Contact table resident
+            contact_id = -booking.booked_by
+            for resident in residents:
+                if resident.id == contact_id:
+                    renter_name = resident.name
+                    break
+        else:
+            # User table resident
+            if booking.booker:
+                renter_name = f"{booking.booker.first_name} {booking.booker.last_name}"
+        
+        calendar_data[date_key].append({
+            'id': booking.id,
+            'start_time': booking.start_time,
+            'duration': booking.duration,
+            'event_type': booking.event_type,
+            'renter_name': renter_name,
+            'status': booking.status,
+            'guests': booking.expected_guests
+        })
+    
+    return render_template('clubhouse_calendar.html', calendar_data=calendar_data)
 
 @app.route('/admin')
 @login_required
@@ -1706,6 +3234,37 @@ def analyze_resident_duplicates(residents_data):
                 })
     
     return duplicate_analysis
+
+# Store models in app config for blueprints to access (avoids circular import issues)
+app.config['MaintenanceLog'] = MaintenanceLog
+app.config['MaintenanceImage'] = MaintenanceImage  
+app.config['PropertyChangeImage'] = PropertyChangeImage
+app.config['ClubhouseBooking'] = ClubhouseBooking
+app.config['Event'] = Event
+app.config['db'] = db
+app.config['allowed_file'] = allowed_file
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+
+# Register blueprints
+try:
+    from maintenance import maintenance_bp
+    app.register_blueprint(maintenance_bp)
+    print("DEBUG: Maintenance blueprint registered")
+except ImportError as e:
+    print(f"DEBUG: Failed to import maintenance blueprint: {e}")
+
+try:
+    from clubhouse import clubhouse_bp
+    app.register_blueprint(clubhouse_bp)
+    print("DEBUG: Clubhouse blueprint registered")
+except ImportError as e:
+    print(f"DEBUG: Failed to import clubhouse blueprint: {e}")
+
+@app.route('/uploads/<filename>')
+@login_required
+def serve_file(filename):
+    """Serve uploaded files"""
+    return send_from_directory(UPLOAD_FOLDER, filename)
 
 if __name__ == '__main__':
     print(f"DEBUG: App starting...")

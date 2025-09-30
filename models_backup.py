@@ -1,8 +1,21 @@
-from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
 from datetime import datetime
 
-db = SQLAlchemy()
+# Get db instance from app
+def get_db():
+    from app import db
+    return db
+
+# Use a property to get db dynamically
+class _DB:
+    @property
+    def db(self):
+        return get_db()
+    
+    def __getattr__(self, name):
+        return getattr(get_db(), name)
+
+db = _DB()
 
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -154,6 +167,18 @@ class MaintenanceLog(db.Model):
     reported_at = db.Column(db.DateTime, default=datetime.now)
     completed_at = db.Column(db.DateTime)
     cost = db.Column(db.Float)
+    
+    # Relationships
+    reporter = db.relationship('User', backref='maintenance_reports')
+    images = db.relationship('MaintenanceImage', backref='maintenance_log', lazy=True, cascade='all, delete-orphan')
+
+class MaintenanceImage(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    maintenance_log_id = db.Column(db.Integer, db.ForeignKey('maintenance_log.id'), nullable=False)
+    filename = db.Column(db.String(255), nullable=False)
+    original_filename = db.Column(db.String(255), nullable=False)
+    upload_date = db.Column(db.DateTime, default=datetime.now)
+    file_size = db.Column(db.Integer)  # Size in bytes
 
 class GarbageTote(db.Model):
     id = db.Column(db.Integer, primary_key=True)

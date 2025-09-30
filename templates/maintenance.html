@@ -231,7 +231,7 @@ function toggleStatus(type, id, currentStatus) {
     const action = newStatus ? 'activate' : 'deactivate';
     
     if (confirm(`Are you sure you want to ${action} this item?`)) {
-        fetch(`/maintenance/toggle_${type}/${id}`, {
+        fetch(`/admin/contact_options/toggle_${type}/${id}`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -271,8 +271,8 @@ document.getElementById('addEditForm').addEventListener('submit', function(e) {
     const data = Object.fromEntries(formData);
     
     const url = currentItemId ? 
-        `/maintenance/edit_${currentItemType}/${currentItemId}` : 
-        `/maintenance/add_${currentItemType}`;
+        `/admin/contact_options/edit_${currentItemType}/${currentItemId}` : 
+        `/admin/contact_options/add_${currentItemType}`;
     
     fetch(url, {
         method: 'POST',
@@ -297,7 +297,7 @@ document.getElementById('addEditForm').addEventListener('submit', function(e) {
 
 // Confirm delete
 document.getElementById('confirmDelete').addEventListener('click', function() {
-    fetch(`/maintenance/delete_${currentItemType}/${currentItemId}`, {
+    fetch(`/admin/contact_options/delete_${currentItemType}/${currentItemId}`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',

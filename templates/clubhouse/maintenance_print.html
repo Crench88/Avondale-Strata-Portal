@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Clubhouse Maintenance Report</title>
+    <style>
+        /* Force all color printing */
+        html, body, * {
+            -webkit-print-color-adjust: exact !important;
+            color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        
+        @media print {
+            @page { 
+                size: A4; 
+                margin: 10mm; 
+            }
+            
+            /* Hide screen elements */
+            .no-print { display: none !important; }
+            
+            /* Force all colors */
+            * {
+                -webkit-print-color-adjust: exact !important;
+                color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 11pt;
+            line-height: 1.3;
+            margin: 0;
+            padding: 0;
+        }
+        
+        .header {
+            text-align: center;
+            padding: 10px 0;
+            border-bottom: 2px solid #333;
+            margin-bottom: 15px;
+        }
+        
+        .header h1 {
+            margin: 0;
+            color: #2c3e50;
+            font-size: 18pt;
+        }
+        
+        .date-info {
+            margin: 5px 0;
+            color: #666;
+            font-size: 10pt;
+        }
+        
+        .summary-line {
+            text-align: center;
+            margin: 10px 0;
+            font-weight: bold;
+            font-size: 12pt;
+        }
+        
+        .simple-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 9pt;
+        }
+        
+        .simple-table th {
+            background-color: #4CAF50 !important;
+            color: white !important;
+            padding: 8px 4px;
+            text-align: left;
+            border: 1px solid #333;
+            font-weight: bold;
+        }
+        
+        .simple-table td {
+            padding: 6px 4px;
+            border: 1px solid #333;
+            vertical-align: top;
+        }
+        
+        .high-priority {
+            background-color: #ffebee !important;
+        }
+        
+        .urgent-priority {
+            background-color: #ffcdd2 !important;
+        }
+        
+        .priority-high {
+            background-color: #f44336 !important;
+            color: white !important;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 8pt;
+            font-weight: bold;
+        }
+        
+        .priority-medium {
+            background-color: #ff9800 !important;
+            color: white !important;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 8pt;
+            font-weight: bold;
+        }
+        
+        .priority-low {
+            background-color: #2196f3 !important;
+            color: white !important;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 8pt;
+            font-weight: bold;
+        }
+        
+        .priority-urgent {
+            background-color: #e91e63 !important;
+            color: white !important;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 8pt;
+            font-weight: bold;
+        }
+        
+        .status-completed {
+            background-color: #4caf50 !important;
+            color: white !important;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 8pt;
+            font-weight: bold;
+        }
+        
+        .status-in-progress {
+            background-color: #ff9800 !important;
+            color: white !important;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 8pt;
+            font-weight: bold;
+        }
+        
+        .status-open {
+            background-color: #f44336 !important;
+            color: white !important;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 8pt;
+            font-weight: bold;
+        }
+        
+        .desc-cell {
+            max-width: 200px;
+            word-wrap: break-word;
+            font-size: 8pt;
+        }
+        
+        .footer {
+            margin-top: 15px;
+            text-align: center;
+            font-size: 8pt;
+            color: #666;
+            border-top: 1px solid #333;
+            padding-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Screen controls -->
+    <div class="no-print" style="text-align: center; margin: 20px 0;">
+        <button onclick="window.print()" style="background: #007bff; color: white; padding: 10px 20px; border: none; border-radius: 5px; font-size: 14px; cursor: pointer;">
+            🖨️ Print This Report
+        </button>
+        <a href="{{ url_for('clubhouse.maintenance') }}" style="margin-left: 15px; padding: 10px 20px; background: #6c757d; color: white; text-decoration: none; border-radius: 5px;">
+            ← Back to Maintenance
+        </a>
+    </div>
+
+    <!-- Report content -->
+    <div class="header">
+        <h1>🏠 CLUBHOUSE MAINTENANCE REPORT</h1>
+        <div class="date-info">Avondale Strata Management System</div>
+        <div class="date-info">Generated: {{ current_date }}</div>
+    </div>
+    
+    <div class="summary-line">
+        Total Maintenance Requests: {{ logs|length }}
+    </div>
+    
+    {% if logs %}
+    <table class="simple-table">
+        <thead>
+            <tr>
+                <th style="width: 6%;">#</th>
+                <th style="width: 32%;">Issue Description</th>
+                <th style="width: 10%;">Priority</th>
+                <th style="width: 12%;">Status</th>
+                <th style="width: 18%;">Reporter</th>
+                <th style="width: 10%;">Date</th>
+                <th style="width: 6%;">Pics</th>
+                <th style="width: 6%;">Cost</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in logs %}
+            <tr class="{% if log.priority == 'urgent' %}urgent-priority{% elif log.priority == 'high' %}high-priority{% endif %}">
+                <td style="text-align: center; font-weight: bold;">{{ log.id }}</td>
+                <td class="desc-cell">{{ log.description }}</td>
+                <td style="text-align: center;">
+                    <span class="priority-{{ log.priority }}">{{ log.priority|upper }}</span>
+                </td>
+                <td style="text-align: center;">
+                    <span class="status-{{ log.status.replace('_', '-') }}">{{ log.status.replace('_', ' ')|upper }}</span>
+                </td>
+                <td>
+                    {% if log.reporter %}
+                        {{ log.reporter.first_name }} {{ log.reporter.last_name }}
+                    {% else %}
+                        Unknown
+                    {% endif %}
+                </td>
+                <td style="text-align: center;">{{ log.reported_at.strftime('%m/%d/%Y') if log.reported_at else 'N/A' }}</td>
+                <td style="text-align: center;">
+                    {% if log.images %}📷{{ log.images|length }}{% else %}-{% endif %}
+                </td>
+                <td style="text-align: center;">
+                    {% if log.cost %}${{ "%.0f"|format(log.cost) }}{% else %}-{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div style="text-align: center; padding: 40px; color: #666;">
+        <h3>No Maintenance Requests Found</h3>
+        <p>No clubhouse maintenance issues have been reported.</p>
+    </div>
+    {% endif %}
+    
+    <div class="footer">
+        <div>Avondale Strata Management System | Report by {{ session.get('username', 'System') }}</div>
+        <div>{{ logs|selectattr('status', 'equalto', 'open')|list|length }} Open | 
+             {{ logs|selectattr('status', 'equalto', 'in_progress')|list|length }} In Progress | 
+             {{ logs|selectattr('status', 'equalto', 'completed')|list|length }} Completed</div>
+    </div>
+</body>
+</html>

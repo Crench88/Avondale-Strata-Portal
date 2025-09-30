@@ -280,6 +280,52 @@
         </div>
     </div>
 
+    <!-- Clubhouse Management Section -->
+    <div class="row">
+        <div class="col-12 mb-4" id="clubhouse-section">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0 d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-building text-info"></i> Clubhouse Management
+                    </h5>
+                    <div>
+                        <a href="{{ url_for('clubhouse_terms') }}" class="btn btn-info btn-sm">
+                            <i class="bi bi-file-text"></i> Manage Terms
+                        </a>
+                        <a href="{{ url_for('clubhouse') }}" class="btn btn-outline-info btn-sm">
+                            <i class="bi bi-eye"></i> View Bookings
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <h6 class="text-info">
+                                <i class="bi bi-file-contract"></i> Terms & Conditions
+                            </h6>
+                            <p class="text-muted mb-3">Manage the terms and conditions that appear on clubhouse rental agreements</p>
+                            <div class="alert alert-info mb-3">
+                                <i class="bi bi-info-circle"></i>
+                                <strong>Current Status:</strong> Terms are automatically included in all rental agreement PDFs. 
+                                Changes take effect immediately for new bookings.
+                            </div>
+                        </div>
+                        <div class="col-md-4 text-center">
+                            <div class="d-inline-flex align-items-center justify-content-center bg-info bg-opacity-10 rounded-circle mb-3" style="width: 80px; height: 80px;">
+                                <i class="bi bi-file-contract text-info" style="font-size: 2rem;"></i>
+                            </div>
+                            <div>
+                                <a href="{{ url_for('clubhouse_terms') }}" class="btn btn-info">
+                                    <i class="bi bi-gear"></i> Manage Terms
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- System Settings Section -->
     <div class="row">
         <div class="col-12 mb-4" id="settings-section">

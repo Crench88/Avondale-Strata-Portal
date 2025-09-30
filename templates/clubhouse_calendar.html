@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+
+{% block title %}Clubhouse Calendar{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2><i class="fas fa-calendar-alt"></i> Clubhouse Calendar</h2>
+                <div>
+                    <a href="{{ url_for('clubhouse') }}" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left"></i> Back to Bookings
+                    </a>
+                    {% if current_user.role in ['admin', 'council'] %}
+                    <a href="{{ url_for('clubhouse_terms') }}" class="btn btn-info">
+                        <i class="fas fa-cog"></i> Manage Terms
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+            
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+            
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="fas fa-calendar-check"></i> Upcoming Clubhouse Bookings
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if calendar_data %}
+                        <div class="row">
+                            {% for date_key, bookings in calendar_data.items() %}
+                                {% set date_obj = date_key.split('-') %}
+                                {% set year = date_obj[0] %}
+                                {% set month = date_obj[1] %}
+                                {% set day = date_obj[2] %}
+                                
+                                <div class="col-lg-4 col-md-6 mb-4">
+                                    <div class="card border-primary h-100">
+                                        <div class="card-header bg-primary text-white">
+                                            <h6 class="mb-0">
+                                                <i class="fas fa-calendar-day"></i>
+                                                {{ month }}/{{ day }}/{{ year }}
+                                                <span class="badge bg-light text-dark ms-2">{{ bookings|length }} booking{{ 's' if bookings|length != 1 else '' }}</span>
+                                            </h6>
+                                        </div>
+                                        <div class="card-body p-2">
+                                            {% for booking in bookings %}
+                                                <div class="booking-item mb-2 p-2 border rounded 
+                                                    {% if booking.status == 'approved' %}border-success bg-light-success
+                                                    {% elif booking.status == 'pending' %}border-warning bg-light-warning
+                                                    {% else %}border-secondary bg-light-secondary{% endif %}">
+                                                    
+                                                    <div class="d-flex justify-content-between align-items-start">
+                                                        <div class="flex-grow-1">
+                                                            <div class="fw-bold text-primary">
+                                                                <i class="fas fa-clock"></i> {{ booking.start_time }}
+                                                                <span class="text-muted">({{ booking.duration }}h)</span>
+                                                            </div>
+                                                            <div class="text-dark">
+                                                                <i class="fas fa-user"></i> {{ booking.renter_name }}
+                                                            </div>
+                                                            <div class="text-muted small">
+                                                                <i class="fas fa-tag"></i> {{ booking.event_type.title() }}
+                                                                <span class="ms-2">
+                                                                    <i class="fas fa-users"></i> {{ booking.guests }} guest{{ 's' if booking.guests != 1 else '' }}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                        <div class="text-end">
+                                                            <span class="badge 
+                                                                {% if booking.status == 'approved' %}bg-success
+                                                                {% elif booking.status == 'pending' %}bg-warning text-dark
+                                                                {% else %}bg-secondary{% endif %}">
+                                                                {{ booking.status.title() }}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="fas fa-calendar-times fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">No Bookings Found</h5>
+                            <p class="text-muted">There are currently no approved or pending clubhouse bookings.</p>
+                            <a href="{{ url_for('clubhouse') }}" class="btn btn-primary">
+                                <i class="fas fa-plus"></i> Make a Booking
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Legend -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="fas fa-info-circle"></i> Legend</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="d-flex align-items-center mb-2">
+                                <div class="me-2 p-2 border border-success bg-light-success rounded" style="width: 20px; height: 20px;"></div>
+                                <span><strong>Approved</strong> - Confirmed bookings</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="d-flex align-items-center mb-2">
+                                <div class="me-2 p-2 border border-warning bg-light-warning rounded" style="width: 20px; height: 20px;"></div>
+                                <span><strong>Pending</strong> - Awaiting approval</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="d-flex align-items-center mb-2">
+                                <div class="me-2 p-2 border border-secondary bg-light-secondary rounded" style="width: 20px; height: 20px;"></div>
+                                <span><strong>Other</strong> - Cancelled or rejected</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.booking-item {
+    transition: all 0.2s ease;
+}
+
+.booking-item:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.bg-light-success {
+    background-color: rgba(40, 167, 69, 0.1) !important;
+}
+
+.bg-light-warning {
+    background-color: rgba(255, 193, 7, 0.1) !important;
+}
+
+.bg-light-secondary {
+    background-color: rgba(108, 117, 125, 0.1) !important;
+}
+
+.card.border-primary {
+    box-shadow: 0 2px 4px rgba(0,123,255,0.1);
+}
+
+.card.border-primary:hover {
+    box-shadow: 0 4px 8px rgba(0,123,255,0.2);
+}
+</style>
+{% endblock %}

@@ -1,0 +1,645 @@
+{% extends "base.html" %}
+
+{% block title %}Common Property Changes - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h2 mb-1">
+                        <i class="bi bi-building-gear text-primary"></i> Common Property Changes
+                    </h1>
+                    <p class="text-muted mb-0">Track and manage common property improvements and projects</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('maintenance.index') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left"></i> Back to Maintenance
+                    </a>
+                    {% if current_user.role in ['council', 'admin'] %}
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addChangeModal">
+                        <i class="bi bi-plus"></i> Add Change
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Filters and Search -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label for="yearFilter" class="form-label">Filter by Year</label>
+                            <select class="form-select" id="yearFilter" onchange="filterChanges()">
+                                <option value="">All Years</option>
+                                {% for year in years %}
+                                <option value="{{ year }}">{{ year }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="unitFilter" class="form-label">Filter by Unit</label>
+                            <select class="form-select" id="unitFilter" onchange="filterChanges()">
+                                <option value="">All Units</option>
+                                {% for unit in units %}
+                                <option value="{{ unit }}">{{ unit }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="statusFilter" class="form-label">Filter by Status</label>
+                            <select class="form-select" id="statusFilter" onchange="filterChanges()">
+                                <option value="">All Status</option>
+                                <option value="completed">Completed</option>
+                                <option value="in_progress">In Progress</option>
+                                <option value="planned">Planned</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="searchInput" class="form-label">Search</label>
+                            <input type="text" class="form-control" id="searchInput" placeholder="Search projects..." onkeyup="filterChanges()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Changes Table -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-list-check"></i> Property Changes
+                    </h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0" id="changesTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Project Code</th>
+                                    <th>Unit</th>
+                                    <th>CP Code</th>
+                                    <th>Description</th>
+                                    <th>Year</th>
+                                    <th>Status</th>
+                                    <th>Cost</th>
+                                    <th>Created</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for change in changes %}
+                                <tr data-year="{{ change.year }}" data-unit="{{ change.unit_number }}" data-status="{{ change.status }}">
+                                    <td>
+                                        <strong>{{ change.project_code }}</strong>
+                                        {% if change.images %}
+                                        <i class="bi bi-images text-primary ms-1" title="{{ change.images|length }} image(s)"></i>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-info">{{ change.unit_number }}</span>
+                                    </td>
+                                    <td>
+                                        <code>{{ change.cp_code }}</code>
+                                    </td>
+                                    <td>
+                                        <div class="text-truncate" style="max-width: 200px;" title="{{ change.improvement_description }}">
+                                            {{ change.improvement_description }}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-secondary">{{ change.year }}</span>
+                                    </td>
+                                    <td>
+                                        {% if change.status == 'completed' %}
+                                            <span class="badge bg-success">Completed</span>
+                                        {% elif change.status == 'in_progress' %}
+                                            <span class="badge bg-warning">In Progress</span>
+                                        {% else %}
+                                            <span class="badge bg-info">Planned</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if change.cost %}
+                                            ${{ "%.2f"|format(change.cost) }}
+                                        {% else %}
+                                            <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <small class="text-muted">{{ change.created_at.strftime('%Y-%m-%d') }}</small>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <button class="btn btn-outline-primary" onclick="viewChange({{ change.id }})" title="View Details">
+                                                <i class="bi bi-eye"></i>
+                                            </button>
+                                            {% if current_user.role in ['council', 'admin'] %}
+                                            <button class="btn btn-outline-warning" onclick="editChange({{ change.id }})" title="Edit">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <button class="btn btn-outline-danger" onclick="deleteChange({{ change.id }}, '{{ change.project_code }}')" title="Delete">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Empty State -->
+    {% if not changes %}
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="text-center py-5">
+                <i class="bi bi-building-gear text-muted" style="font-size: 3rem;"></i>
+                <h4 class="text-muted mt-3">No Property Changes Found</h4>
+                <p class="text-muted">Start by adding your first common property change.</p>
+                {% if current_user.role in ['council', 'admin'] %}
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addChangeModal">
+                    <i class="bi bi-plus"></i> Add First Change
+                </button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Add/Edit Change Modal -->
+<div class="modal fade" id="addChangeModal" tabindex="-1" aria-labelledby="addChangeModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addChangeModalLabel">Add Property Change</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="changeForm">
+                <div class="modal-body">
+                    <input type="hidden" id="changeId" name="change_id">
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="projectCode" class="form-label">Project Code <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="projectCode" name="project_code" required>
+                                <div class="form-text">Unique identifier for this project</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="unitNumber" class="form-label">Unit Number <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="unitNumber" name="unit_number" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="cpCode" class="form-label">CP Code <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="cpCode" name="cp_code" required>
+                                <div class="form-text">Common Property code</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="year" class="form-label">Year <span class="text-danger">*</span></label>
+                                <input type="number" class="form-control" id="year" name="year" min="2000" max="2030" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="improvementDescription" class="form-label">Improvement Description <span class="text-danger">*</span></label>
+                        <textarea class="form-control" id="improvementDescription" name="improvement_description" rows="3" required></textarea>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="status" class="form-label">Status</label>
+                                <select class="form-select" id="status" name="status">
+                                    <option value="completed">Completed</option>
+                                    <option value="in_progress">In Progress</option>
+                                    <option value="planned">Planned</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="cost" class="form-label">Cost ($)</label>
+                                <input type="number" class="form-control" id="cost" name="cost" step="0.01" min="0">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="contractor" class="form-label">Contractor</label>
+                                <input type="text" class="form-control" id="contractor" name="contractor">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="notes" class="form-label">Notes</label>
+                        <textarea class="form-control" id="notes" name="notes" rows="2"></textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="images" class="form-label">
+                            <i class="bi bi-camera"></i> Images
+                        </label>
+                        <input type="file" class="form-control" id="images" name="images" multiple accept="image/*">
+                        <div class="form-text">
+                            <i class="bi bi-info-circle"></i> You can upload multiple images (JPG, PNG, GIF, max 16MB each)
+                        </div>
+                        <div id="imagePreview" class="mt-2"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="saveButton">Save Change</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- View Change Modal -->
+<div class="modal fade" id="viewChangeModal" tabindex="-1" aria-labelledby="viewChangeModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="viewChangeModalLabel">Property Change Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="viewChangeContent">
+                <!-- Content will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                {% if current_user.role in ['council', 'admin'] %}
+                <button type="button" class="btn btn-primary" id="editFromView">Edit</button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteModalLabel">Confirm Delete</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete this property change?</p>
+                <p><strong id="deleteItemName"></strong></p>
+                <p class="text-muted">This action cannot be undone.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmDelete">Delete</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Image View Modal -->
+<div class="modal fade" id="imageModal" tabindex="-1" aria-labelledby="imageModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="imageModalLabel">Image View</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center">
+                <img id="fullSizeImage" src="" alt="" class="img-fluid" style="max-height: 70vh;">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <a id="downloadImage" href="" download="" class="btn btn-primary">
+                    <i class="bi bi-download"></i> Download
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentChangeId = null;
+
+// Filter changes based on form inputs
+function filterChanges() {
+    const yearFilter = document.getElementById('yearFilter').value;
+    const unitFilter = document.getElementById('unitFilter').value;
+    const statusFilter = document.getElementById('statusFilter').value;
+    const searchInput = document.getElementById('searchInput').value.toLowerCase();
+    
+    const rows = document.querySelectorAll('#changesTable tbody tr');
+    
+    rows.forEach(row => {
+        const year = row.dataset.year;
+        const unit = row.dataset.unit;
+        const status = row.dataset.status;
+        const description = row.querySelector('td:nth-child(4)').textContent.toLowerCase();
+        const projectCode = row.querySelector('td:nth-child(1)').textContent.toLowerCase();
+        
+        let show = true;
+        
+        if (yearFilter && year !== yearFilter) show = false;
+        if (unitFilter && unit !== unitFilter) show = false;
+        if (statusFilter && status !== statusFilter) show = false;
+        if (searchInput && !description.includes(searchInput) && !projectCode.includes(searchInput)) show = false;
+        
+        row.style.display = show ? '' : 'none';
+    });
+}
+
+// Add new change
+function addChange() {
+    currentChangeId = null;
+    document.getElementById('addChangeModalLabel').textContent = 'Add Property Change';
+    document.getElementById('changeForm').reset();
+    document.getElementById('saveButton').textContent = 'Save Change';
+    
+    const modal = new bootstrap.Modal(document.getElementById('addChangeModal'));
+    modal.show();
+}
+
+// Edit change
+function editChange(changeId) {
+    currentChangeId = changeId;
+    
+    fetch(`/api/common_property_changes/${changeId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const change = data.change;
+                document.getElementById('addChangeModalLabel').textContent = 'Edit Property Change';
+                document.getElementById('changeId').value = change.id;
+                document.getElementById('projectCode').value = change.project_code;
+                document.getElementById('unitNumber').value = change.unit_number;
+                document.getElementById('cpCode').value = change.cp_code;
+                document.getElementById('improvementDescription').value = change.improvement_description;
+                document.getElementById('year').value = change.year;
+                document.getElementById('status').value = change.status;
+                document.getElementById('cost').value = change.cost || '';
+                document.getElementById('contractor').value = change.contractor || '';
+                document.getElementById('notes').value = change.notes || '';
+                document.getElementById('saveButton').textContent = 'Update Change';
+                
+                const modal = new bootstrap.Modal(document.getElementById('addChangeModal'));
+                modal.show();
+            } else {
+                alert('Error loading change details: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while loading change details.');
+        });
+}
+
+// View change details
+function viewChange(changeId) {
+    fetch(`/api/common_property_changes/${changeId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const change = data.change;
+                const content = `
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Project Information</h6>
+                            <p><strong>Project Code:</strong> ${change.project_code}</p>
+                            <p><strong>Unit Number:</strong> <span class="badge bg-info">${change.unit_number}</span></p>
+                            <p><strong>CP Code:</strong> <code>${change.cp_code}</code></p>
+                            <p><strong>Year:</strong> <span class="badge bg-secondary">${change.year}</span></p>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Status & Details</h6>
+                            <p><strong>Status:</strong> <span class="badge bg-${change.status === 'completed' ? 'success' : change.status === 'in_progress' ? 'warning' : 'info'}">${change.status.replace('_', ' ').toUpperCase()}</span></p>
+                            <p><strong>Cost:</strong> ${change.cost ? '$' + parseFloat(change.cost).toFixed(2) : 'Not specified'}</p>
+                            <p><strong>Contractor:</strong> ${change.contractor || 'Not specified'}</p>
+                            <p><strong>Created:</strong> ${new Date(change.created_at).toLocaleDateString()}</p>
+                        </div>
+                    </div>
+                    <div class="row mt-3">
+                        <div class="col-12">
+                            <h6>Description</h6>
+                            <p>${change.improvement_description}</p>
+                        </div>
+                    </div>
+                    ${change.notes ? `
+                    <div class="row mt-3">
+                        <div class="col-12">
+                            <h6>Notes</h6>
+                            <p class="text-muted">${change.notes}</p>
+                        </div>
+                    </div>
+                    ` : ''}
+                    ${change.images && change.images.length > 0 ? `
+                    <div class="row mt-3">
+                        <div class="col-12">
+                            <h6><i class="bi bi-images"></i> Images (${change.images.length})</h6>
+                            <div class="row g-2">
+                                ${change.images.map(img => `
+                                    <div class="col-md-3">
+                                        <div class="card">
+                                            <img src="/uploads/${img.filename}" class="card-img-top" alt="${img.original_filename}" 
+                                                 style="height: 150px; object-fit: cover; cursor: pointer;" 
+                                                 onclick="showImageModal('/uploads/${img.filename}', '${img.original_filename}')">
+                                            <div class="card-body p-2">
+                                                <small class="text-muted d-block text-truncate">${img.original_filename}</small>
+                                                <small class="text-muted">${formatFileSize(img.file_size)}</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                    ` : ''}
+                `;
+                
+                document.getElementById('viewChangeContent').innerHTML = content;
+                currentChangeId = changeId;
+                
+                const modal = new bootstrap.Modal(document.getElementById('viewChangeModal'));
+                modal.show();
+            } else {
+                alert('Error loading change details: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while loading change details.');
+        });
+}
+
+// Delete change
+function deleteChange(changeId, projectCode) {
+    currentChangeId = changeId;
+    document.getElementById('deleteItemName').textContent = projectCode;
+    
+    const modal = new bootstrap.Modal(document.getElementById('deleteModal'));
+    modal.show();
+}
+
+// Form submission
+document.getElementById('changeForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    
+    const url = currentChangeId ? 
+        `/api/common_property_changes/${currentChangeId}` : 
+        '/api/common_property_changes';
+    const method = currentChangeId ? 'PUT' : 'POST';
+    
+    fetch(url, {
+        method: method,
+        body: formData  // Send FormData directly to support file uploads
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Error saving change: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while saving the change.');
+    });
+});
+
+// Confirm delete
+document.getElementById('confirmDelete').addEventListener('click', function() {
+    if (currentChangeId) {
+        fetch(`/api/common_property_changes/${currentChangeId}`, {
+            method: 'DELETE',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('Error deleting change: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while deleting the change.');
+        });
+    }
+});
+
+// Edit from view modal
+document.getElementById('editFromView').addEventListener('click', function() {
+    if (currentChangeId) {
+        // Close view modal
+        const viewModal = bootstrap.Modal.getInstance(document.getElementById('viewChangeModal'));
+        viewModal.hide();
+        
+        // Open edit modal
+        setTimeout(() => {
+            editChange(currentChangeId);
+        }, 300);
+    }
+});
+
+// Show image in modal
+function showImageModal(imageSrc, imageTitle) {
+    document.getElementById('fullSizeImage').src = imageSrc;
+    document.getElementById('fullSizeImage').alt = imageTitle;
+    document.getElementById('imageModalLabel').textContent = imageTitle;
+    document.getElementById('downloadImage').href = imageSrc;
+    document.getElementById('downloadImage').download = imageTitle;
+    
+    const modal = new bootstrap.Modal(document.getElementById('imageModal'));
+    modal.show();
+}
+
+// Format file size
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+// Image preview for uploads
+document.getElementById('images').addEventListener('change', function(e) {
+    const files = e.target.files;
+    const preview = document.getElementById('imagePreview');
+    preview.innerHTML = '';
+    
+    if (files.length > 0) {
+        const previewContainer = document.createElement('div');
+        previewContainer.className = 'row g-2 mt-2';
+        
+        Array.from(files).forEach((file, index) => {
+            if (file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const col = document.createElement('div');
+                    col.className = 'col-md-3';
+                    col.innerHTML = `
+                        <div class="card">
+                            <img src="${e.target.result}" class="card-img-top" alt="${file.name}" 
+                                 style="height: 100px; object-fit: cover;">
+                            <div class="card-body p-2">
+                                <small class="text-muted d-block text-truncate">${file.name}</small>
+                                <small class="text-muted">${formatFileSize(file.size)}</small>
+                            </div>
+                        </div>
+                    `;
+                    previewContainer.appendChild(col);
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+        
+        preview.appendChild(previewContainer);
+    }
+});
+</script>
+{% endblock %}
+

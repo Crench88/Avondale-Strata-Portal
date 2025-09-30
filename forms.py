@@ -125,7 +125,8 @@ class MaintenanceLogForm(FlaskForm):
         ('high', 'High'),
         ('urgent', 'Urgent')
     ], validators=[DataRequired()])
-    submit = SubmitField('Submit Report')
+    year = IntegerField('Year (Optional - for historical items)', validators=[Optional(), NumberRange(min=1990, max=2030)])
+    submit = SubmitField('Add Record')
 
 class GarbageToteForm(FlaskForm):
     unit_number = StringField('Unit Number', validators=[DataRequired(), Length(max=10)])

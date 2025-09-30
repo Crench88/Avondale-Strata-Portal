@@ -1,15 +1,50 @@
 from flask import Blueprint, render_template, redirect, url_for, flash, request
 from flask_login import login_required, current_user
-from models import ClubhouseBooking, Event, db
-from forms import ClubhouseBookingForm, EventForm
 from datetime import datetime, timedelta
 import calendar
+import os
+import uuid
+from werkzeug.utils import secure_filename
+
+# Use Flask current_app context to get models and avoid SQLAlchemy issues
+def get_models():
+    """Get models from current Flask app context to avoid SQLAlchemy context issues"""
+    from flask import current_app
+    
+    # Get the models from the current app's globals to ensure we're using the same instances
+    MaintenanceLog = current_app.config.get('MaintenanceLog')
+    MaintenanceImage = current_app.config.get('MaintenanceImage')
+    ClubhouseBooking = current_app.config.get('ClubhouseBooking')
+    Event = current_app.config.get('Event')
+    db = current_app.config.get('db')
+    allowed_file = current_app.config.get('allowed_file')
+    UPLOAD_FOLDER = current_app.config.get('UPLOAD_FOLDER')
+    
+    # If not in config, try to import them (fallback)
+    if not all([MaintenanceLog, MaintenanceImage, ClubhouseBooking, Event, db]):
+        try:
+            import sys
+            app_module = sys.modules.get('app')
+            if app_module:
+                MaintenanceLog = getattr(app_module, 'MaintenanceLog', None)
+                MaintenanceImage = getattr(app_module, 'MaintenanceImage', None)
+                ClubhouseBooking = getattr(app_module, 'ClubhouseBooking', None)
+                Event = getattr(app_module, 'Event', None)
+                db = getattr(app_module, 'db', None)
+                allowed_file = getattr(app_module, 'allowed_file', None)
+                UPLOAD_FOLDER = getattr(app_module, 'UPLOAD_FOLDER', None)
+        except Exception:
+            pass
+    
+    return ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER
 
 clubhouse_bp = Blueprint('clubhouse', __name__)
 
 @clubhouse_bp.route('/clubhouse')
 @login_required
 def index():
+    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    
     # Get upcoming events
     upcoming_events = Event.query.filter(Event.date >= datetime.now().date()).order_by(Event.date).limit(5).all()
     
@@ -23,6 +58,8 @@ def index():
 @clubhouse_bp.route('/clubhouse/calendar')
 @login_required
 def calendar_view():
+    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    
     year = request.args.get('year', datetime.now().year, type=int)
     month = request.args.get('month', datetime.now().month, type=int)
     
@@ -54,6 +91,9 @@ def calendar_view():
 @clubhouse_bp.route('/clubhouse/book', methods=['GET', 'POST'])
 @login_required
 def book():
+    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    from forms import ClubhouseBookingForm
+    
     form = ClubhouseBookingForm()
     if form.validate_on_submit():
         # Check for conflicts
@@ -99,6 +139,8 @@ def book():
 @clubhouse_bp.route('/clubhouse/booking/<int:booking_id>')
 @login_required
 def booking_detail(booking_id):
+    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    
     booking = ClubhouseBooking.query.get_or_404(booking_id)
     
     # Ensure user can only view their own bookings
@@ -111,12 +153,17 @@ def booking_detail(booking_id):
 @clubhouse_bp.route('/clubhouse/events')
 @login_required
 def events():
+    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    
     events = Event.query.order_by(Event.date).all()
     return render_template('clubhouse/events.html', events=events)
 
 @clubhouse_bp.route('/clubhouse/event/add', methods=['GET', 'POST'])
 @login_required
 def add_event():
+    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    from forms import EventForm
+    
     form = EventForm()
     if form.validate_on_submit():
         event = Event(
@@ -139,12 +186,16 @@ def add_event():
 @clubhouse_bp.route('/clubhouse/event/<int:event_id>')
 @login_required
 def event_detail(event_id):
+    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    
     event = Event.query.get_or_404(event_id)
     return render_template('clubhouse/event_detail.html', event=event)
 
 @clubhouse_bp.route('/clubhouse/bookings')
 @login_required
 def all_bookings():
+    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    
     if current_user.role in ['council', 'admin']:
         # Council and admin can see all bookings
         bookings = ClubhouseBooking.query.order_by(ClubhouseBooking.start_datetime.desc()).all()
@@ -153,3 +204,201 @@ def all_bookings():
         bookings = ClubhouseBooking.query.filter_by(user_id=current_user.id).order_by(ClubhouseBooking.start_datetime.desc()).all()
     
     return render_template('clubhouse/all_bookings.html', bookings=bookings)
+
+@clubhouse_bp.route('/clubhouse/maintenance')
+@login_required
+def maintenance():
+    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    
+    area = request.args.get('area', '')
+    if area:
+        logs = MaintenanceLog.query.filter_by(area=area).order_by(MaintenanceLog.reported_at.desc()).all()
+    else:
+        logs = MaintenanceLog.query.filter_by(area='clubhouse').order_by(MaintenanceLog.reported_at.desc()).all()
+    
+    areas = db.session.query(MaintenanceLog.area).distinct().all()
+    areas = [area[0] for area in areas if area[0]]
+    
+    return render_template('clubhouse/maintenance.html', logs=logs, areas=areas, selected_area=area)
+
+@clubhouse_bp.route('/clubhouse/maintenance/report', methods=['GET', 'POST'])
+@login_required
+def maintenance_report():
+    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    from forms import MaintenanceLogForm
+    
+    form = MaintenanceLogForm()
+    # Pre-populate the area field for clubhouse
+    form.area.data = 'clubhouse'
+    
+    if request.method == 'POST':
+        print(f"DEBUG: Form submitted. Validation errors: {form.errors}")
+        print(f"DEBUG: Form data: area={form.area.data}, description={form.description.data}, priority={form.priority.data}")
+    
+    if form.validate_on_submit():
+        maintenance_log = MaintenanceLog(
+            area='clubhouse',
+            description=form.description.data,
+            reported_by=current_user.id,
+            priority=form.priority.data
+        )
+        
+        db.session.add(maintenance_log)
+        db.session.flush()  # Get the ID without committing
+        
+        # Handle image uploads
+        uploaded_files = request.files.getlist('images')
+        for file in uploaded_files:
+            if file and file.filename != '' and allowed_file(file.filename):
+                # Generate unique filename
+                file_extension = file.filename.rsplit('.', 1)[1].lower()
+                unique_filename = f"{uuid.uuid4().hex}.{file_extension}"
+                file_path = os.path.join(UPLOAD_FOLDER, unique_filename)
+                
+                # Save file
+                file.save(file_path)
+                
+                # Create database record
+                image = MaintenanceImage(
+                    maintenance_log_id=maintenance_log.id,
+                    filename=unique_filename,
+                    original_filename=file.filename,
+                    file_size=os.path.getsize(file_path)
+                )
+                db.session.add(image)
+        
+        db.session.commit()
+        
+        flash('Clubhouse maintenance issue reported successfully!', 'success')
+        return redirect(url_for('clubhouse.maintenance'))
+    
+    return render_template('clubhouse/maintenance_report.html', form=form)
+
+@clubhouse_bp.route('/clubhouse/maintenance/<int:log_id>')
+@login_required
+def maintenance_detail(log_id):
+    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    
+    log = MaintenanceLog.query.get_or_404(log_id)
+    return render_template('clubhouse/maintenance_detail.html', log=log)
+
+@clubhouse_bp.route('/clubhouse/maintenance/update/<int:log_id>', methods=['POST'])
+@login_required
+def maintenance_update_status(log_id):
+    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council access required.', 'danger')
+        return redirect(url_for('clubhouse.maintenance'))
+    
+    log = MaintenanceLog.query.get_or_404(log_id)
+    status = request.form.get('status')
+    
+    if status in ['open', 'in_progress', 'completed']:
+        log.status = status
+        if status == 'completed':
+            log.completed_at = datetime.now()
+        db.session.commit()
+        flash(f'Maintenance status updated to {status}.', 'success')
+    
+    return redirect(url_for('clubhouse.maintenance_detail', log_id=log_id))
+
+@clubhouse_bp.route('/clubhouse/maintenance/print')
+@login_required
+def maintenance_print():
+    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    
+    # Get all clubhouse maintenance logs with the same filtering as the main page
+    area = request.args.get('area', '')
+    if area:
+        logs = MaintenanceLog.query.filter_by(area=area).order_by(MaintenanceLog.reported_at.desc()).all()
+    else:
+        logs = MaintenanceLog.query.filter_by(area='clubhouse').order_by(MaintenanceLog.reported_at.desc()).all()
+    
+    # Get current date for the report
+    from datetime import datetime
+    current_date = datetime.now().strftime('%B %d, %Y')
+    
+    return render_template('clubhouse/maintenance_print.html', logs=logs, current_date=current_date, selected_area=area)
+
+@clubhouse_bp.route('/clubhouse/maintenance/edit/<int:log_id>', methods=['POST'])
+@login_required
+def maintenance_edit(log_id):
+    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    
+    # Only admin and council can edit
+    if current_user.role not in ['admin', 'council']:
+        flash('You do not have permission to edit maintenance requests.', 'error')
+        return redirect(url_for('clubhouse.maintenance_detail', log_id=log_id))
+    
+    log = MaintenanceLog.query.get_or_404(log_id)
+    
+    # Update the maintenance log
+    log.priority = request.form.get('priority')
+    log.status = request.form.get('status')
+    log.description = request.form.get('description')
+    
+    # Update cost if provided
+    cost = request.form.get('cost')
+    if cost:
+        try:
+            log.cost = float(cost)
+        except ValueError:
+            log.cost = None
+    else:
+        log.cost = None
+    
+    # Handle new image uploads
+    uploaded_files = request.files.getlist('images')
+    for file in uploaded_files:
+        if file and file.filename != '' and allowed_file(file.filename):
+            # Generate unique filename
+            file_extension = file.filename.rsplit('.', 1)[1].lower()
+            unique_filename = f"{uuid.uuid4().hex}.{file_extension}"
+            file_path = os.path.join(UPLOAD_FOLDER, unique_filename)
+            
+            # Save file
+            file.save(file_path)
+            
+            # Create database record
+            image = MaintenanceImage(
+                maintenance_log_id=log.id,
+                filename=unique_filename,
+                original_filename=file.filename,
+                file_size=os.path.getsize(file_path)
+            )
+            db.session.add(image)
+    
+    db.session.commit()
+    
+    flash('Maintenance request updated successfully!', 'success')
+    return redirect(url_for('clubhouse.maintenance_detail', log_id=log_id))
+
+@clubhouse_bp.route('/clubhouse/maintenance/delete/<int:log_id>', methods=['POST'])
+@login_required
+def maintenance_delete(log_id):
+    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    
+    # Only admin and council can delete
+    if current_user.role not in ['admin', 'council']:
+        flash('You do not have permission to delete maintenance requests.', 'error')
+        return redirect(url_for('clubhouse.maintenance_detail', log_id=log_id))
+    
+    log = MaintenanceLog.query.get_or_404(log_id)
+    
+    # Delete associated images from filesystem and database
+    for image in log.images:
+        file_path = os.path.join(UPLOAD_FOLDER, image.filename)
+        if os.path.exists(file_path):
+            try:
+                os.remove(file_path)
+            except OSError:
+                pass  # File might already be deleted
+        db.session.delete(image)
+    
+    # Delete the maintenance log
+    db.session.delete(log)
+    db.session.commit()
+    
+    flash('Maintenance request deleted successfully!', 'success')
+    return redirect(url_for('clubhouse.maintenance'))
