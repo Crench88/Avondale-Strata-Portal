@@ -101,6 +101,45 @@
                 </div>
             </div>
         </div>
+        
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-warning bg-opacity-10 rounded-circle mb-3" style="width: 60px; height: 60px;">
+                        <i class="bi bi-tools text-warning" style="font-size: 1.5rem;"></i>
+                    </div>
+                    <h4 class="card-title mb-1">Maintenance Areas</h4>
+                    <p class="card-text text-muted">Manage area options</p>
+                    <a href="{{ url_for('maintenance_areas') }}" class="btn btn-outline-warning btn-sm">Manage Areas</a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-danger bg-opacity-10 rounded-circle mb-3" style="width: 60px; height: 60px;">
+                        <i class="bi bi-flag text-danger" style="font-size: 1.5rem;"></i>
+                    </div>
+                    <h4 class="card-title mb-1">Maintenance Priorities</h4>
+                    <p class="card-text text-muted">Manage priority options</p>
+                    <a href="{{ url_for('maintenance_priorities') }}" class="btn btn-outline-danger btn-sm">Manage Priorities</a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-primary bg-opacity-10 rounded-circle mb-3" style="width: 60px; height: 60px;">
+                        <i class="bi bi-building text-primary" style="font-size: 1.5rem;"></i>
+                    </div>
+                    <h4 class="card-title mb-1">Community Info</h4>
+                    <p class="card-text text-muted">Manage community details</p>
+                    <a href="{{ url_for('community_info') }}" class="btn btn-outline-primary btn-sm">Manage Info</a>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Main Content -->

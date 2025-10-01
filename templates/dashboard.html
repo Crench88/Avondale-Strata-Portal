@@ -66,7 +66,11 @@
                     </div>
                     <h4 class="card-title mb-1">Maintenance</h4>
                     <p class="card-text text-muted">Report issues and track maintenance requests</p>
-                    <a href="{{ url_for('maintenance.index') }}" class="btn btn-outline-warning btn-sm">Report Issue</a>
+                    <div class="d-flex gap-1 flex-wrap">
+                        <a href="{{ url_for('maintenance.request_maintenance') }}" class="btn btn-outline-success btn-sm">Historical Maintenance</a>
+                        <a href="{{ url_for('maintenance.by_area') }}" class="btn btn-outline-info btn-sm">By Area</a>
+                        <a href="{{ url_for('maintenance.index') }}" class="btn btn-outline-warning btn-sm">View All</a>
+                    </div>
                 </div>
             </div>
         </div>
@@ -97,46 +101,10 @@
                     </h5>
                 </div>
                 <div class="card-body">
-                    <div class="timeline">
-                        <div class="timeline-item">
-                            <div class="timeline-marker bg-primary"></div>
-                            <div class="timeline-content">
-                                <h6 class="mb-1">New Contact Added</h6>
-                                <p class="text-muted mb-2">Property Manager John Smith was added to the community contacts</p>
-                                <small class="text-muted">2 hours ago</small>
-                            </div>
-                        </div>
-                        
-                        <div class="timeline-item">
-                            <div class="timeline-marker bg-success"></div>
-                            <div class="timeline-content">
-                                <h6 class="mb-1">Maintenance Completed</h6>
-                                <p class="text-muted mb-2">Pool pump repair has been completed successfully</p>
-                                <small class="text-muted">1 day ago</small>
-                            </div>
-                        </div>
-                        
-                        <div class="timeline-item">
-                            <div class="timeline-marker bg-info"></div>
-                            <div class="timeline-content">
-                                <h6 class="mb-1">Bylaw Update</h6>
-                                <p class="text-muted mb-2">Pet policy has been updated - review new guidelines</p>
-                                <small class="text-muted">3 days ago</small>
-                            </div>
-                        </div>
-                        
-                        <div class="timeline-item">
-                            <div class="timeline-marker bg-warning"></div>
-                            <div class="timeline-content">
-                                <h6 class="mb-1">Clubhouse Booking</h6>
-                                <p class="text-muted mb-2">Community BBQ event scheduled for this weekend</p>
-                                <small class="text-muted">1 week ago</small>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="text-center mt-3">
-                        <a href="#" class="btn btn-outline-primary">View All Activity</a>
+                    <div class="text-center py-4">
+                        <i class="bi bi-activity text-muted" style="font-size: 3rem;"></i>
+                        <h5 class="text-muted mt-3">No Recent Activity</h5>
+                        <p class="text-muted">Community activity will appear here as it happens</p>
                     </div>
                 </div>
             </div>
@@ -182,27 +150,33 @@
                     <div class="row text-center">
                         <div class="col-6 mb-3">
                             <div class="border-end">
-                                <h4 class="text-primary mb-1">24</h4>
+                                <h4 class="text-primary mb-1">{{ community_info.total_units or 'N/A' }}</h4>
                                 <small class="text-muted">Units</small>
                             </div>
                         </div>
                         <div class="col-6 mb-3">
-                            <h4 class="text-success mb-1">18</h4>
+                            <h4 class="text-success mb-1">{{ community_info.total_residents or 'N/A' }}</h4>
                             <small class="text-muted">Residents</small>
                         </div>
                     </div>
                     <hr>
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="text-muted">Pool Status</span>
-                        <span class="badge bg-success">Open</span>
+                        <span class="badge bg-{{ 'success' if community_info.pool_status == 'Open' else 'warning' if community_info.pool_status == 'Maintenance' else 'danger' }}">
+                            {{ community_info.pool_status or 'Not set' }}
+                        </span>
                     </div>
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="text-muted">Clubhouse</span>
-                        <span class="badge bg-info">Available</span>
+                        <span class="badge bg-{{ 'success' if community_info.clubhouse_status == 'Available' else 'warning' if community_info.clubhouse_status == 'Maintenance' else 'info' }}">
+                            {{ community_info.clubhouse_status or 'Not set' }}
+                        </span>
                     </div>
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="text-muted">Maintenance</span>
-                        <span class="badge bg-warning">2 Pending</span>
+                        <span class="badge bg-{{ 'success' if (community_info.maintenance_pending or 0) == 0 else 'warning' if (community_info.maintenance_pending or 0) <= 2 else 'danger' }}">
+                            {{ community_info.maintenance_pending or 0 }} Pending
+                        </span>
                     </div>
                 </div>
             </div>

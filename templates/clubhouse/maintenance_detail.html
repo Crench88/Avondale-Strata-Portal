@@ -260,7 +260,6 @@
                         <div class="col-md-6 mb-3">
                             <label for="editPriority" class="form-label">Priority</label>
                             <select class="form-select" id="editPriority" name="priority" required>
-                                <option value="low" {% if log.priority == 'low' %}selected{% endif %}>Low</option>
                                 <option value="medium" {% if log.priority == 'medium' %}selected{% endif %}>Medium</option>
                                 <option value="high" {% if log.priority == 'high' %}selected{% endif %}>High</option>
                                 <option value="urgent" {% if log.priority == 'urgent' %}selected{% endif %}>Urgent</option>

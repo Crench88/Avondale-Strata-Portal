@@ -12,7 +12,6 @@ from pdf_generator import generate_clubhouse_rental_agreement, generate_simple_r
 try:
     import pandas as pd
     PANDAS_AVAILABLE = True
-    print("DEBUG: pandas imported successfully")
 except ImportError:
     PANDAS_AVAILABLE = False
     pd = None
@@ -26,6 +25,26 @@ def convert_to_boolean(value):
     if isinstance(value, str):
         return value.lower() in ['true', 'on', '1', 'yes']
     return bool(value)
+
+# Helper function to add community activities
+def add_community_activity(activity_type, title, description=None, user_id=None, related_id=None, related_type=None):
+    """Add a new community activity to the database"""
+    try:
+        activity = CommunityActivity(
+            activity_type=activity_type,
+            title=title,
+            description=description,
+            user_id=user_id,
+            related_id=related_id,
+            related_type=related_type
+        )
+        db.session.add(activity)
+        db.session.commit()
+        return True
+    except Exception as e:
+        db.session.rollback()
+        print(f"Error adding community activity: {e}")
+        return False
 
 # Phone number formatting function
 def format_phone_number(phone):
@@ -148,6 +167,29 @@ class User(UserMixin, db.Model):
         return check_password_hash(self.password_hash, password)
 
 # MaintenanceLog model for maintenance tracking
+# Lookup tables for maintenance areas and priorities
+class MaintenanceArea(db.Model):
+    __tablename__ = 'maintenance_area'
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(50), unique=True, nullable=False)
+    name = db.Column(db.String(100), nullable=False)
+    display_order = db.Column(db.Integer, default=0)
+    is_active = db.Column(db.Boolean, default=True)
+    
+    def __repr__(self):
+        return f'<MaintenanceArea {self.code}: {self.name}>'
+
+class MaintenancePriority(db.Model):
+    __tablename__ = 'maintenance_priority'
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(20), unique=True, nullable=False)
+    name = db.Column(db.String(50), nullable=False)
+    display_order = db.Column(db.Integer, default=0)
+    is_active = db.Column(db.Boolean, default=True)
+    
+    def __repr__(self):
+        return f'<MaintenancePriority {self.code}: {self.name}>'
+
 class MaintenanceLog(db.Model):
     __tablename__ = 'maintenance_log'
     id = db.Column(db.Integer, primary_key=True)
@@ -298,6 +340,65 @@ class PaintColours(db.Model):
     def __repr__(self):
         return f'<PaintColours {self.id}>'
 
+class PaintColor(db.Model):
+    __tablename__ = 'paint_color'
+    id = db.Column(db.Integer, primary_key=True)
+    area = db.Column(db.String(100), nullable=False)
+    color_name = db.Column(db.String(100), nullable=False)
+    paint_formula = db.Column(db.Text)
+    brand = db.Column(db.String(100))
+    finish = db.Column(db.String(50))  # e.g., flat, satin, semi-gloss, gloss
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+    
+    def __repr__(self):
+        return f'<PaintColor {self.area} - {self.color_name}>'
+
+class CommunityInfo(db.Model):
+    __tablename__ = 'community_info'
+    id = db.Column(db.Integer, primary_key=True)
+    community_name = db.Column(db.String(200), nullable=False, default="Avondale Strata")
+    total_units = db.Column(db.Integer, default=24)
+    total_residents = db.Column(db.Integer, default=18)
+    pool_status = db.Column(db.String(50), default="Open")  # Open, Closed, Maintenance
+    clubhouse_status = db.Column(db.String(50), default="Available")  # Available, Booked, Maintenance
+    maintenance_pending = db.Column(db.Integer, default=0)
+    property_manager_name = db.Column(db.String(200))
+    property_manager_email = db.Column(db.String(200))
+    property_manager_phone = db.Column(db.String(50))
+    strata_corporation_number = db.Column(db.String(100))
+    address = db.Column(db.Text)
+    city = db.Column(db.String(100))
+    province = db.Column(db.String(50))
+    postal_code = db.Column(db.String(20))
+    emergency_contact = db.Column(db.String(200))
+    emergency_phone = db.Column(db.String(50))
+    website = db.Column(db.String(200))
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+    
+    def __repr__(self):
+        return f'<CommunityInfo {self.community_name}>'
+
+class CommunityActivity(db.Model):
+    __tablename__ = 'community_activity'
+    id = db.Column(db.Integer, primary_key=True)
+    activity_type = db.Column(db.String(50), nullable=False)  # 'contact_added', 'maintenance_completed', 'bylaw_update', 'clubhouse_booking', etc.
+    title = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'))
+    related_id = db.Column(db.Integer)  # ID of related record (contact, maintenance, etc.)
+    related_type = db.Column(db.String(50))  # Type of related record
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    
+    # Relationship to user
+    user = db.relationship('User', backref='activities')
+    
+    def __repr__(self):
+        return f'<CommunityActivity {self.activity_type}: {self.title}>'
+
 class CommonPropertyChanges(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     project_code = db.Column(db.String(50), nullable=False)
@@ -417,7 +518,15 @@ def login():
 @app.route('/dashboard')
 @login_required
 def dashboard():
-    return render_template('dashboard.html')
+    # Get community information
+    community_info = CommunityInfo.query.first()
+    if not community_info:
+        # Create default community info if none exists
+        community_info = CommunityInfo()
+        db.session.add(community_info)
+        db.session.commit()
+    
+    return render_template('dashboard.html', community_info=community_info)
 
 @app.route('/contacts')
 @login_required
@@ -566,8 +675,6 @@ def import_contacts():
         return redirect(url_for('contacts'))
     
     try:
-        print(f"DEBUG: Import request received. Files: {request.files}")
-        print(f"DEBUG: PANDAS_AVAILABLE: {PANDAS_AVAILABLE}")
         
         if 'file' not in request.files:
             flash('No file selected', 'danger')
@@ -594,7 +701,6 @@ def import_contacts():
             return redirect(url_for('contacts'))
             
     except Exception as e:
-        print(f"DEBUG: Error in import_contacts: {str(e)}")
         flash(f'Error processing file: {str(e)}', 'danger')
         return redirect(url_for('contacts'))
 
@@ -786,8 +892,6 @@ def import_residents():
     import json
     
     try:
-        print(f"DEBUG: Import residents request received. Files: {request.files}")
-        print(f"DEBUG: PANDAS_AVAILABLE: {PANDAS_AVAILABLE}")
         
         if not PANDAS_AVAILABLE:
             flash('Excel import requires pandas and openpyxl. Please install them first.', 'danger')
@@ -803,15 +907,10 @@ def import_residents():
             return redirect(url_for('contacts'))
         
         if file and allowed_contacts_file(file.filename):
-            print(f"DEBUG: File accepted: {file.filename}")
             temp_dir = tempfile.mkdtemp()
             temp_path = os.path.join(temp_dir, file.filename)
             file.save(temp_path)
-            print(f"DEBUG: File saved to: {temp_path}")
-            
             preview_data = parse_residents_file(temp_path)
-            print(f"DEBUG: Parsed data length: {len(preview_data)}")
-            print(f"DEBUG: Preview data: {preview_data}")
             
             # Store preview data in a temporary file instead of session (session too large)
             # Create a temporary file to store the preview data
@@ -823,8 +922,6 @@ def import_residents():
             session['import_residents_temp_file'] = temp_preview_file.name
             session['temp_file_path'] = temp_path
             
-            print(f"DEBUG: Temp preview file created: {temp_preview_file.name}")
-            print(f"DEBUG: Preview data length: {len(preview_data)}")
             
             flash(f'File uploaded successfully. Found {len(preview_data)} residents to review.', 'success')
             return redirect(url_for('preview_residents_import'))
@@ -833,7 +930,6 @@ def import_residents():
             return redirect(url_for('contacts'))
             
     except Exception as e:
-        print(f"DEBUG: Error in import_residents: {str(e)}")
         flash(f'Error processing file: {str(e)}', 'danger')
         return redirect(url_for('contacts'))
 
@@ -849,19 +945,14 @@ def preview_residents_import():
     import os
     
     temp_file_path = session.get('import_residents_temp_file')
-    print(f"DEBUG: Preview route - temp file path: {temp_file_path}")
-    
     if not temp_file_path or not os.path.exists(temp_file_path):
-        print("DEBUG: No temp file found or file doesn't exist")
         flash('No import data found. Please upload a file first.', 'warning')
         return redirect(url_for('contacts'))
     
     try:
         with open(temp_file_path, 'r') as f:
             preview_data = json.load(f)
-        print(f"DEBUG: Preview route - loaded data length: {len(preview_data)}")
     except Exception as e:
-        print(f"DEBUG: Error loading temp file: {str(e)}")
         flash('Error loading import data. Please try again.', 'danger')
         return redirect(url_for('contacts'))
     
@@ -932,9 +1023,8 @@ def confirm_residents_import():
         if temp_file_path and os.path.exists(temp_file_path):
             try:
                 os.unlink(temp_file_path)
-                print(f"DEBUG: Cleaned up temp file: {temp_file_path}")
             except Exception as e:
-                print(f"DEBUG: Error cleaning up temp file: {str(e)}")
+                pass
         
         # Clean up session data
         session.pop('import_residents_preview', None)
@@ -2070,6 +2160,71 @@ def delete_trade(trade_id):
         db.session.rollback()
         return {'success': False, 'message': str(e)}
 
+# Community Information Management Routes
+@app.route('/admin/community_info')
+@login_required
+def community_info():
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    # Get or create community info
+    community_info = CommunityInfo.query.first()
+    if not community_info:
+        # Create default community info if none exists
+        community_info = CommunityInfo()
+        db.session.add(community_info)
+        db.session.commit()
+    
+    return render_template('admin/community_info.html', community_info=community_info)
+
+@app.route('/admin/community_info/edit', methods=['GET', 'POST'])
+@login_required
+def edit_community_info():
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    # Get or create community info
+    community_info = CommunityInfo.query.first()
+    if not community_info:
+        community_info = CommunityInfo()
+        db.session.add(community_info)
+        db.session.commit()
+    
+    if request.method == 'POST':
+        try:
+            # Update community info with form data
+            community_info.community_name = request.form.get('community_name', community_info.community_name)
+            community_info.total_units = int(request.form.get('total_units', community_info.total_units))
+            community_info.total_residents = int(request.form.get('total_residents', community_info.total_residents))
+            community_info.pool_status = request.form.get('pool_status', community_info.pool_status)
+            community_info.clubhouse_status = request.form.get('clubhouse_status', community_info.clubhouse_status)
+            community_info.maintenance_pending = int(request.form.get('maintenance_pending', community_info.maintenance_pending))
+            community_info.property_manager_name = request.form.get('property_manager_name', '')
+            community_info.property_manager_email = request.form.get('property_manager_email', '')
+            community_info.property_manager_phone = request.form.get('property_manager_phone', '')
+            community_info.strata_corporation_number = request.form.get('strata_corporation_number', '')
+            community_info.address = request.form.get('address', '')
+            community_info.city = request.form.get('city', '')
+            community_info.province = request.form.get('province', '')
+            community_info.postal_code = request.form.get('postal_code', '')
+            community_info.emergency_contact = request.form.get('emergency_contact', '')
+            community_info.emergency_phone = request.form.get('emergency_phone', '')
+            community_info.website = request.form.get('website', '')
+            community_info.notes = request.form.get('notes', '')
+            community_info.updated_at = datetime.now()
+            
+            db.session.commit()
+            flash('Community information updated successfully!', 'success')
+            return redirect(url_for('community_info'))
+            
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Error updating community information: {str(e)}', 'danger')
+    
+    return render_template('admin/edit_community_info.html', community_info=community_info)
+
 @app.route('/bylaws')
 @login_required
 def bylaws():
@@ -3009,7 +3164,6 @@ def parse_contacts_file(file_path):
             for encoding in encodings:
                 try:
                     df = pd.read_csv(file_path, encoding=encoding)
-                    print(f"DEBUG: Successfully read CSV with encoding: {encoding}")
                     break
                 except UnicodeDecodeError:
                     continue
@@ -3110,7 +3264,6 @@ def parse_residents_file(file_path):
         raise Exception("pandas is not available. Please install pandas and openpyxl for Excel support.")
     
     try:
-        print(f"DEBUG: Parsing file: {file_path}")
         
         if file_path.endswith('.csv'):
             # Try different encodings for CSV files
@@ -3119,9 +3272,6 @@ def parse_residents_file(file_path):
             for encoding in encodings:
                 try:
                     df = pd.read_csv(file_path, encoding=encoding, keep_default_na=False)
-                    print(f"DEBUG: Successfully read CSV with encoding: {encoding}")
-                    print(f"DEBUG: CSV columns: {list(df.columns)}")
-                    print(f"DEBUG: CSV shape: {df.shape}")
                     break
                 except UnicodeDecodeError:
                     continue
@@ -3130,8 +3280,6 @@ def parse_residents_file(file_path):
                 raise Exception("Could not read CSV file with any supported encoding")
         else:
             df = pd.read_excel(file_path, keep_default_na=False)
-            print(f"DEBUG: Excel columns: {list(df.columns)}")
-            print(f"DEBUG: Excel shape: {df.shape}")
         
         # Column mapping for residents - more flexible mapping
         column_mapping = {
@@ -3155,16 +3303,12 @@ def parse_residents_file(file_path):
         # Convert column names to lowercase and map them
         original_columns = list(df.columns)
         df.columns = [column_mapping.get(col.strip(), col.lower().strip()) for col in df.columns]
-        print(f"DEBUG: Mapped columns: {list(df.columns)}")
         
         residents_data = []
         for index, row in df.iterrows():
-            print(f"DEBUG: Processing row {index}: {dict(row)}")
-            
             # Only require name - unit_number is optional but recommended
             name = str(row.get('name', '')).strip()
             if not name or name == 'nan':  # Skip rows without names
-                print(f"DEBUG: Skipping row {index} - no name")
                 continue
                 
             # Helper function to safely get string values, handling blanks as empty strings
@@ -3187,14 +3331,10 @@ def parse_residents_file(file_path):
                 'emergency_contact_info': safe_str(row.get('emergency_contact_info', ''))
             }
             
-            print(f"DEBUG: Created resident: {resident}")
             residents_data.append(resident)
-        
-        print(f"DEBUG: Total residents parsed: {len(residents_data)}")
         return residents_data
         
     except Exception as e:
-        print(f"DEBUG: Error in parse_residents_file: {str(e)}")
         raise Exception(f'Error parsing residents file: {str(e)}')
 
 def analyze_resident_duplicates(residents_data):
@@ -3239,6 +3379,9 @@ def analyze_resident_duplicates(residents_data):
 app.config['MaintenanceLog'] = MaintenanceLog
 app.config['MaintenanceImage'] = MaintenanceImage  
 app.config['PropertyChangeImage'] = PropertyChangeImage
+app.config['PaintColor'] = PaintColor
+app.config['CommunityInfo'] = CommunityInfo
+app.config['CommunityActivity'] = CommunityActivity
 app.config['ClubhouseBooking'] = ClubhouseBooking
 app.config['Event'] = Event
 app.config['db'] = db
@@ -3249,16 +3392,14 @@ app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 try:
     from maintenance import maintenance_bp
     app.register_blueprint(maintenance_bp)
-    print("DEBUG: Maintenance blueprint registered")
 except ImportError as e:
-    print(f"DEBUG: Failed to import maintenance blueprint: {e}")
+    pass
 
 try:
     from clubhouse import clubhouse_bp
     app.register_blueprint(clubhouse_bp)
-    print("DEBUG: Clubhouse blueprint registered")
 except ImportError as e:
-    print(f"DEBUG: Failed to import clubhouse blueprint: {e}")
+    pass
 
 @app.route('/uploads/<filename>')
 @login_required
@@ -3266,11 +3407,100 @@ def serve_file(filename):
     """Serve uploaded files"""
     return send_from_directory(UPLOAD_FOLDER, filename)
 
+# Maintenance lookup management routes
+@app.route('/admin/maintenance_areas')
+@login_required
+def maintenance_areas():
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied.', 'danger')
+        return redirect(url_for('index'))
+    
+    areas = MaintenanceArea.query.order_by(MaintenanceArea.display_order).all()
+    return render_template('admin/maintenance_areas.html', areas=areas)
+
+@app.route('/admin/maintenance_priorities')
+@login_required
+def maintenance_priorities():
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied.', 'danger')
+        return redirect(url_for('index'))
+    
+    priorities = MaintenancePriority.query.order_by(MaintenancePriority.display_order).all()
+    return render_template('admin/maintenance_priorities.html', priorities=priorities)
+
+@app.route('/admin/maintenance_areas/add', methods=['POST'])
+@login_required
+def add_maintenance_area():
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied.', 'danger')
+        return redirect(url_for('index'))
+    
+    code = request.form.get('code')
+    name = request.form.get('name')
+    display_order = int(request.form.get('display_order', 0))
+    
+    if MaintenanceArea.query.filter_by(code=code).first():
+        flash('Area code already exists!', 'danger')
+        return redirect(url_for('maintenance_areas'))
+    
+    area = MaintenanceArea(code=code, name=name, display_order=display_order)
+    db.session.add(area)
+    db.session.commit()
+    
+    flash('Maintenance area added successfully!', 'success')
+    return redirect(url_for('maintenance_areas'))
+
+@app.route('/admin/maintenance_priorities/add', methods=['POST'])
+@login_required
+def add_maintenance_priority():
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied.', 'danger')
+        return redirect(url_for('index'))
+    
+    code = request.form.get('code')
+    name = request.form.get('name')
+    display_order = int(request.form.get('display_order', 0))
+    
+    if MaintenancePriority.query.filter_by(code=code).first():
+        flash('Priority code already exists!', 'danger')
+        return redirect(url_for('maintenance_priorities'))
+    
+    priority = MaintenancePriority(code=code, name=name, display_order=display_order)
+    db.session.add(priority)
+    db.session.commit()
+    
+    flash('Maintenance priority added successfully!', 'success')
+    return redirect(url_for('maintenance_priorities'))
+
+@app.route('/admin/maintenance_areas/toggle/<int:area_id>', methods=['POST'])
+@login_required
+def toggle_maintenance_area(area_id):
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied.', 'danger')
+        return redirect(url_for('index'))
+    
+    area = MaintenanceArea.query.get_or_404(area_id)
+    area.is_active = not area.is_active
+    db.session.commit()
+    
+    flash(f'Area "{area.name}" {"activated" if area.is_active else "deactivated"} successfully!', 'success')
+    return redirect(url_for('maintenance_areas'))
+
+@app.route('/admin/maintenance_priorities/toggle/<int:priority_id>', methods=['POST'])
+@login_required
+def toggle_maintenance_priority(priority_id):
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied.', 'danger')
+        return redirect(url_for('index'))
+    
+    priority = MaintenancePriority.query.get_or_404(priority_id)
+    priority.is_active = not priority.is_active
+    db.session.commit()
+    
+    flash(f'Priority "{priority.name}" {"activated" if priority.is_active else "deactivated"} successfully!', 'success')
+    return redirect(url_for('maintenance_priorities'))
+
 if __name__ == '__main__':
-    print(f"DEBUG: App starting...")
-    print(f"DEBUG: PANDAS_AVAILABLE: {PANDAS_AVAILABLE}")
-    if PANDAS_AVAILABLE:
-        print(f"DEBUG: pandas version: {pd.__version__}")
     
     print("Starting Flask app...")
     app.run(debug=True, port=5001)

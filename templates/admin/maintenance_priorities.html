@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block title %}Maintenance Priorities - Admin{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h2 mb-1">
+                        <i class="bi bi-flag text-warning"></i> Maintenance Priorities
+                    </h1>
+                    <p class="text-muted mb-0">Manage maintenance priority options for dropdown lists</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addPriorityModal">
+                        <i class="bi bi-plus-circle"></i> Add Priority
+                    </button>
+                    <a href="{{ url_for('admin') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left"></i> Back to Admin
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Priorities Table -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-list-ul"></i> Priority Options
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if priorities %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Order</th>
+                                    <th>Code</th>
+                                    <th>Name</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for priority in priorities %}
+                                <tr class="{% if not priority.is_active %}table-secondary{% endif %}">
+                                    <td>
+                                        <span class="badge bg-info">{{ priority.display_order }}</span>
+                                    </td>
+                                    <td><code>{{ priority.code }}</code></td>
+                                    <td>
+                                        <span class="badge bg-{% if priority.code == 'urgent' %}danger{% elif priority.code == 'high' %}warning{% elif priority.code == 'medium' %}info{% else %}secondary{% endif %}">
+                                            {{ priority.name }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-{% if priority.is_active %}success{% else %}secondary{% endif %}">
+                                            {{ 'Active' if priority.is_active else 'Inactive' }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <form method="POST" action="{{ url_for('toggle_maintenance_priority', priority_id=priority.id) }}" class="d-inline">
+                                            <button type="submit" class="btn btn-sm btn-{% if priority.is_active %}warning{% else %}success{% endif %}">
+                                                <i class="bi bi-{% if priority.is_active %}pause{% else %}play{% endif %}"></i>
+                                                {{ 'Deactivate' if priority.is_active else 'Activate' }}
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-flag display-1 text-muted"></i>
+                        <h4 class="mt-3">No priorities configured</h4>
+                        <p class="text-muted">Add your first maintenance priority to get started</p>
+                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addPriorityModal">
+                            <i class="bi bi-plus-circle"></i> Add Priority
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Priority Modal -->
+<div class="modal fade" id="addPriorityModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Maintenance Priority</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('add_maintenance_priority') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Code *</label>
+                        <input type="text" class="form-control" name="code" required 
+                               placeholder="e.g., critical" pattern="[a-z_]+" 
+                               title="Use lowercase letters and underscores only">
+                        <div class="form-text">Use lowercase letters and underscores only (e.g., critical)</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Display Name *</label>
+                        <input type="text" class="form-control" name="name" required 
+                               placeholder="e.g., Critical">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Display Order</label>
+                        <input type="number" class="form-control" name="display_order" value="0" min="0">
+                        <div class="form-text">Lower numbers appear first in dropdown lists</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Priority</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+
+

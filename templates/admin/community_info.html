@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+
+{% block title %}Community Information - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h2 mb-1">
+                        <i class="bi bi-building text-primary"></i> Community Information
+                    </h1>
+                    <p class="text-muted mb-0">Manage community details, contact information, and statistics</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('edit_community_info') }}" class="btn btn-primary">
+                        <i class="bi bi-pencil"></i> Edit Information
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Community Overview -->
+    <div class="row mb-4">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-info-circle"></i> Community Overview
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6 class="text-primary">Basic Information</h6>
+                            <table class="table table-borderless">
+                                <tr>
+                                    <td class="fw-bold">Community Name:</td>
+                                    <td>{{ community_info.community_name or 'Not set' }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-bold">Strata Corporation #:</td>
+                                    <td>{{ community_info.strata_corporation_number or 'Not set' }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-bold">Total Units:</td>
+                                    <td>{{ community_info.total_units or 'Not set' }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-bold">Total Residents:</td>
+                                    <td>{{ community_info.total_residents or 'Not set' }}</td>
+                                </tr>
+                            </table>
+                        </div>
+                        <div class="col-md-6">
+                            <h6 class="text-primary">Current Status</h6>
+                            <table class="table table-borderless">
+                                <tr>
+                                    <td class="fw-bold">Pool Status:</td>
+                                    <td>
+                                        <span class="badge bg-{{ 'success' if community_info.pool_status == 'Open' else 'warning' if community_info.pool_status == 'Maintenance' else 'danger' }}">
+                                            {{ community_info.pool_status or 'Not set' }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-bold">Clubhouse Status:</td>
+                                    <td>
+                                        <span class="badge bg-{{ 'success' if community_info.clubhouse_status == 'Available' else 'warning' if community_info.clubhouse_status == 'Maintenance' else 'info' }}">
+                                            {{ community_info.clubhouse_status or 'Not set' }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-bold">Maintenance Pending:</td>
+                                    <td>
+                                        <span class="badge bg-{{ 'success' if community_info.maintenance_pending == 0 else 'warning' if community_info.maintenance_pending <= 2 else 'danger' }}">
+                                            {{ community_info.maintenance_pending or 0 }} items
+                                        </span>
+                                    </td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-geo-alt"></i> Location
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if community_info.address %}
+                        <p class="mb-1"><strong>Address:</strong></p>
+                        <p class="mb-2">{{ community_info.address }}</p>
+                    {% endif %}
+                    {% if community_info.city or community_info.province or community_info.postal_code %}
+                        <p class="mb-1">
+                            {{ community_info.city or '' }}{% if community_info.city and community_info.province %}, {% endif %}{{ community_info.province or '' }} {{ community_info.postal_code or '' }}
+                        </p>
+                    {% endif %}
+                    {% if community_info.website %}
+                        <p class="mb-0">
+                            <a href="{{ community_info.website }}" target="_blank" class="text-decoration-none">
+                                <i class="bi bi-globe"></i> Website
+                            </a>
+                        </p>
+                    {% endif %}
+                    {% if not community_info.address and not community_info.city %}
+                        <p class="text-muted">Location information not set</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contact Information -->
+    <div class="row mb-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-info text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-person-badge"></i> Property Manager
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if community_info.property_manager_name %}
+                        <h6 class="text-info">{{ community_info.property_manager_name }}</h6>
+                        {% if community_info.property_manager_email %}
+                            <p class="mb-1">
+                                <i class="bi bi-envelope"></i> 
+                                <a href="mailto:{{ community_info.property_manager_email }}" class="text-decoration-none">
+                                    {{ community_info.property_manager_email }}
+                                </a>
+                            </p>
+                        {% endif %}
+                        {% if community_info.property_manager_phone %}
+                            <p class="mb-0">
+                                <i class="bi bi-telephone"></i> 
+                                <a href="tel:{{ community_info.property_manager_phone }}" class="text-decoration-none">
+                                    {{ community_info.property_manager_phone }}
+                                </a>
+                            </p>
+                        {% endif %}
+                    {% else %}
+                        <p class="text-muted">Property manager information not set</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-warning text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-exclamation-triangle"></i> Emergency Contact
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if community_info.emergency_contact %}
+                        <h6 class="text-warning">{{ community_info.emergency_contact }}</h6>
+                        {% if community_info.emergency_phone %}
+                            <p class="mb-0">
+                                <i class="bi bi-telephone"></i> 
+                                <a href="tel:{{ community_info.emergency_phone }}" class="text-decoration-none">
+                                    {{ community_info.emergency_phone }}
+                                </a>
+                            </p>
+                        {% endif %}
+                    {% else %}
+                        <p class="text-muted">Emergency contact information not set</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notes Section -->
+    {% if community_info.notes %}
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-secondary text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-sticky"></i> Notes
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <p class="mb-0">{{ community_info.notes|replace('\n', '<br>')|safe }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Last Updated -->
+    <div class="row mt-3">
+        <div class="col-12">
+            <small class="text-muted">
+                <i class="bi bi-clock"></i> 
+                Last updated: {{ community_info.updated_at.strftime('%B %d, %Y at %I:%M %p') if community_info.updated_at else 'Never' }}
+            </small>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+
+
+
+
+
+
+
+
+
+

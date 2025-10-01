@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}Add Paint Color - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h2 mb-1">
+                <i class="bi bi-plus-circle text-primary"></i> Add Paint Color
+            </h1>
+            <p class="text-muted mb-0">Add a new paint color and formula</p>
+        </div>
+        <div>
+            <a href="{{ url_for('maintenance.paint_colors_index') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Back to Paint Colors
+            </a>
+        </div>
+    </div>
+
+    <!-- Form -->
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-palette"></i> Paint Color Information
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        {{ form.hidden_tag() }}
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                {{ form.area.label(class="form-label") }}
+                                {{ form.area(class="form-control") }}
+                                {% if form.area.errors %}
+                                    <div class="text-danger">
+                                        {% for error in form.area.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                {{ form.color_name.label(class="form-label") }}
+                                {{ form.color_name(class="form-control") }}
+                                {% if form.color_name.errors %}
+                                    <div class="text-danger">
+                                        {% for error in form.color_name.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                {{ form.brand.label(class="form-label") }}
+                                {{ form.brand(class="form-control") }}
+                                {% if form.brand.errors %}
+                                    <div class="text-danger">
+                                        {% for error in form.brand.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                {{ form.finish.label(class="form-label") }}
+                                {{ form.finish(class="form-select") }}
+                                {% if form.finish.errors %}
+                                    <div class="text-danger">
+                                        {% for error in form.finish.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            {{ form.paint_formula.label(class="form-label") }}
+                            {{ form.paint_formula(class="form-control") }}
+                            {% if form.paint_formula.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.paint_formula.errors %}
+                                        <small>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                            <div class="form-text">Enter the paint formula, color codes, or mixing instructions</div>
+                        </div>
+
+                        <div class="mb-3">
+                            {{ form.notes.label(class="form-label") }}
+                            {{ form.notes(class="form-control") }}
+                            {% if form.notes.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.notes.errors %}
+                                        <small>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                            <div class="form-text">Additional notes about this paint color</div>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            {{ form.submit(class="btn btn-primary") }}
+                            <a href="{{ url_for('maintenance.paint_colors_index') }}" class="btn btn-outline-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Help Card -->
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-info-circle"></i> Help
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <h6>Area Examples:</h6>
+                    <ul class="list-unstyled">
+                        <li>• Living Room</li>
+                        <li>• Kitchen</li>
+                        <li>• Bedroom</li>
+                        <li>• Bathroom</li>
+                        <li>• Exterior</li>
+                        <li>• Hallway</li>
+                    </ul>
+
+                    <h6 class="mt-3">Finish Types:</h6>
+                    <ul class="list-unstyled">
+                        <li>• <strong>Flat:</strong> No shine, easy to touch up</li>
+                        <li>• <strong>Eggshell:</strong> Low sheen, washable</li>
+                        <li>• <strong>Satin:</strong> Soft sheen, durable</li>
+                        <li>• <strong>Semi-Gloss:</strong> Medium shine, very durable</li>
+                        <li>• <strong>Gloss:</strong> High shine, most durable</li>
+                    </ul>
+
+                    <h6 class="mt-3">Formula Examples:</h6>
+                    <ul class="list-unstyled">
+                        <li>• Color codes (e.g., BM-2143-60)</li>
+                        <li>• Mixing ratios</li>
+                        <li>• Custom color names</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

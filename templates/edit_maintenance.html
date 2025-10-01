@@ -52,7 +52,6 @@
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Priority *</label>
                                 <select class="form-select" name="priority" required>
-                                    <option value="low" {% if maintenance.priority == 'low' %}selected{% endif %}>Low</option>
                                     <option value="medium" {% if maintenance.priority == 'medium' %}selected{% endif %}>Medium</option>
                                     <option value="high" {% if maintenance.priority == 'high' %}selected{% endif %}>High</option>
                                     <option value="urgent" {% if maintenance.priority == 'urgent' %}selected{% endif %}>Urgent</option>
@@ -68,6 +67,9 @@
                                     <option value="hvac" {% if maintenance.category == 'hvac' %}selected{% endif %}>HVAC</option>
                                     <option value="structural" {% if maintenance.category == 'structural' %}selected{% endif %}>Structural</option>
                                     <option value="landscaping" {% if maintenance.category == 'landscaping' %}selected{% endif %}>Landscaping</option>
+                                    <option value="roads" {% if maintenance.category == 'roads' %}selected{% endif %}>Roads</option>
+                                    <option value="main_gate" {% if maintenance.category == 'main_gate' %}selected{% endif %}>Main Gate</option>
+                                    <option value="buildings" {% if maintenance.category == 'buildings' %}selected{% endif %}>Buildings</option>
                                     <option value="other" {% if maintenance.category == 'other' %}selected{% endif %}>Other</option>
                                 </select>
                             </div>

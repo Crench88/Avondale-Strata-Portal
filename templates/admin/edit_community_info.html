@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Community Information - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h2 mb-1">
+                        <i class="bi bi-pencil text-primary"></i> Edit Community Information
+                    </h1>
+                    <p class="text-muted mb-0">Update community details, contact information, and statistics</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('community_info') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left"></i> Back to View
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <form method="POST">
+        <!-- Basic Information -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-info-circle"></i> Basic Information
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="community_name" class="form-label">Community Name *</label>
+                                <input type="text" class="form-control" id="community_name" name="community_name" 
+                                       value="{{ community_info.community_name or '' }}" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="strata_corporation_number" class="form-label">Strata Corporation Number</label>
+                                <input type="text" class="form-control" id="strata_corporation_number" name="strata_corporation_number" 
+                                       value="{{ community_info.strata_corporation_number or '' }}">
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="total_units" class="form-label">Total Units</label>
+                                <input type="number" class="form-control" id="total_units" name="total_units" 
+                                       value="{{ community_info.total_units or '' }}" min="0">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="total_residents" class="form-label">Total Residents</label>
+                                <input type="number" class="form-control" id="total_residents" name="total_residents" 
+                                       value="{{ community_info.total_residents or '' }}" min="0">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Current Status -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-activity"></i> Current Status
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label for="pool_status" class="form-label">Pool Status</label>
+                                <select class="form-select" id="pool_status" name="pool_status">
+                                    <option value="Open" {{ 'selected' if community_info.pool_status == 'Open' else '' }}>Open</option>
+                                    <option value="Closed" {{ 'selected' if community_info.pool_status == 'Closed' else '' }}>Closed</option>
+                                    <option value="Maintenance" {{ 'selected' if community_info.pool_status == 'Maintenance' else '' }}>Maintenance</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="clubhouse_status" class="form-label">Clubhouse Status</label>
+                                <select class="form-select" id="clubhouse_status" name="clubhouse_status">
+                                    <option value="Available" {{ 'selected' if community_info.clubhouse_status == 'Available' else '' }}>Available</option>
+                                    <option value="Booked" {{ 'selected' if community_info.clubhouse_status == 'Booked' else '' }}>Booked</option>
+                                    <option value="Maintenance" {{ 'selected' if community_info.clubhouse_status == 'Maintenance' else '' }}>Maintenance</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="maintenance_pending" class="form-label">Maintenance Pending</label>
+                                <input type="number" class="form-control" id="maintenance_pending" name="maintenance_pending" 
+                                       value="{{ community_info.maintenance_pending or 0 }}" min="0">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Location Information -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-geo-alt"></i> Location Information
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-12 mb-3">
+                                <label for="address" class="form-label">Address</label>
+                                <textarea class="form-control" id="address" name="address" rows="2">{{ community_info.address or '' }}</textarea>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label for="city" class="form-label">City</label>
+                                <input type="text" class="form-control" id="city" name="city" 
+                                       value="{{ community_info.city or '' }}">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="province" class="form-label">Province/State</label>
+                                <input type="text" class="form-control" id="province" name="province" 
+                                       value="{{ community_info.province or '' }}">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="postal_code" class="form-label">Postal Code</label>
+                                <input type="text" class="form-control" id="postal_code" name="postal_code" 
+                                       value="{{ community_info.postal_code or '' }}">
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="website" class="form-label">Website</label>
+                                <input type="url" class="form-control" id="website" name="website" 
+                                       value="{{ community_info.website or '' }}" placeholder="https://example.com">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contact Information -->
+        <div class="row mb-4">
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-warning text-white">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-person-badge"></i> Property Manager
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label for="property_manager_name" class="form-label">Name</label>
+                            <input type="text" class="form-control" id="property_manager_name" name="property_manager_name" 
+                                   value="{{ community_info.property_manager_name or '' }}">
+                        </div>
+                        <div class="mb-3">
+                            <label for="property_manager_email" class="form-label">Email</label>
+                            <input type="email" class="form-control" id="property_manager_email" name="property_manager_email" 
+                                   value="{{ community_info.property_manager_email or '' }}">
+                        </div>
+                        <div class="mb-3">
+                            <label for="property_manager_phone" class="form-label">Phone</label>
+                            <input type="tel" class="form-control" id="property_manager_phone" name="property_manager_phone" 
+                                   value="{{ community_info.property_manager_phone or '' }}">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-danger text-white">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-exclamation-triangle"></i> Emergency Contact
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label for="emergency_contact" class="form-label">Contact Name</label>
+                            <input type="text" class="form-control" id="emergency_contact" name="emergency_contact" 
+                                   value="{{ community_info.emergency_contact or '' }}">
+                        </div>
+                        <div class="mb-3">
+                            <label for="emergency_phone" class="form-label">Phone</label>
+                            <input type="tel" class="form-control" id="emergency_phone" name="emergency_phone" 
+                                   value="{{ community_info.emergency_phone or '' }}">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Notes -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-secondary text-white">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-sticky"></i> Additional Notes
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label for="notes" class="form-label">Notes</label>
+                            <textarea class="form-control" id="notes" name="notes" rows="4" 
+                                      placeholder="Any additional information about the community...">{{ community_info.notes or '' }}</textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Form Actions -->
+        <div class="row">
+            <div class="col-12">
+                <div class="d-flex justify-content-between">
+                    <a href="{{ url_for('community_info') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-x-circle"></i> Cancel
+                    </a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle"></i> Save Changes
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+
+
+
+
+
+
+
+
+
+

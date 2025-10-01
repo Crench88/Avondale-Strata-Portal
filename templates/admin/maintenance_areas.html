@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}Maintenance Areas - Admin{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h2 mb-1">
+                        <i class="bi bi-geo-alt text-primary"></i> Maintenance Areas
+                    </h1>
+                    <p class="text-muted mb-0">Manage maintenance area options for dropdown lists</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addAreaModal">
+                        <i class="bi bi-plus-circle"></i> Add Area
+                    </button>
+                    <a href="{{ url_for('admin') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left"></i> Back to Admin
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Areas Table -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-list-ul"></i> Area Options
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if areas %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Order</th>
+                                    <th>Code</th>
+                                    <th>Name</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for area in areas %}
+                                <tr class="{% if not area.is_active %}table-secondary{% endif %}">
+                                    <td>
+                                        <span class="badge bg-info">{{ area.display_order }}</span>
+                                    </td>
+                                    <td><code>{{ area.code }}</code></td>
+                                    <td>{{ area.name }}</td>
+                                    <td>
+                                        <span class="badge bg-{% if area.is_active %}success{% else %}secondary{% endif %}">
+                                            {{ 'Active' if area.is_active else 'Inactive' }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <form method="POST" action="{{ url_for('toggle_maintenance_area', area_id=area.id) }}" class="d-inline">
+                                            <button type="submit" class="btn btn-sm btn-{% if area.is_active %}warning{% else %}success{% endif %}">
+                                                <i class="bi bi-{% if area.is_active %}pause{% else %}play{% endif %}"></i>
+                                                {{ 'Deactivate' if area.is_active else 'Activate' }}
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-geo-alt display-1 text-muted"></i>
+                        <h4 class="mt-3">No areas configured</h4>
+                        <p class="text-muted">Add your first maintenance area to get started</p>
+                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addAreaModal">
+                            <i class="bi bi-plus-circle"></i> Add Area
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Area Modal -->
+<div class="modal fade" id="addAreaModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Maintenance Area</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('add_maintenance_area') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Code *</label>
+                        <input type="text" class="form-control" name="code" required 
+                               placeholder="e.g., pool_area" pattern="[a-z_]+" 
+                               title="Use lowercase letters and underscores only">
+                        <div class="form-text">Use lowercase letters and underscores only (e.g., pool_area)</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Display Name *</label>
+                        <input type="text" class="form-control" name="name" required 
+                               placeholder="e.g., Pool Area">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Display Order</label>
+                        <input type="number" class="form-control" name="display_order" value="0" min="0">
+                        <div class="form-text">Lower numbers appear first in dropdown lists</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Area</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+
+

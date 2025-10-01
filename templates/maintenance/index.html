@@ -15,8 +15,17 @@
                     <p class="text-muted mb-0">Track and manage maintenance requests</p>
                 </div>
                 <div class="d-flex gap-2">
+                    <a href="{{ url_for('maintenance.paint_colors_index') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-palette"></i> Paint Colors
+                    </a>
+                    <a href="{{ url_for('maintenance.by_area') }}" class="btn btn-outline-info">
+                        <i class="bi bi-geo-alt"></i> By Area
+                    </a>
+                    <a href="{{ url_for('maintenance.request_maintenance') }}" class="btn btn-success">
+                        <i class="bi bi-plus-circle"></i> Historical Maintenance
+                    </a>
                     <a href="{{ url_for('maintenance.report') }}" class="btn btn-warning">
-                        <i class="bi bi-plus-circle"></i> Add Maint Record
+                        <i class="bi bi-clipboard"></i> Add Maint Record
                     </a>
                 </div>
             </div>
@@ -46,9 +55,15 @@
                             <select name="area" class="form-select" onchange="this.form.submit()">
                                 <option value="">All Areas</option>
                                 {% for area in areas %}
-                                <option value="{{ area }}" {% if area == selected_area %}selected{% endif %}>
-                                    {{ area.replace('_', ' ').title() }}
-                                </option>
+                                {% if area is iterable and area is not string %}
+                                    <option value="{{ area[0] }}" {% if area[0] == selected_area %}selected{% endif %}>
+                                        {{ area[1] }}
+                                    </option>
+                                {% else %}
+                                    <option value="{{ area }}" {% if area == selected_area %}selected{% endif %}>
+                                        {{ area.replace('_', ' ').title() }}
+                                    </option>
+                                {% endif %}
                                 {% endfor %}
                             </select>
                         </div>
@@ -88,7 +103,7 @@
                             </thead>
                             <tbody>
                                 {% for log in logs %}
-                                <tr class="{% if log.priority == 'urgent' %}table-danger{% elif log.priority == 'high' %}table-warning{% endif %}">
+                                <tr class="{% if log.priority == 'urgent' %}table-danger{% elif log.priority == 'high' %}table-warning{% elif log.priority == 'low' %}table-secondary{% endif %}">
                                     <td><strong>#{{ log.id }}</strong></td>
                                     <td>
                                         {% if log.year %}
@@ -106,7 +121,7 @@
                                         </div>
                                     </td>
                                     <td>
-                                        <span class="badge bg-{% if log.priority == 'urgent' %}danger{% elif log.priority == 'high' %}warning{% elif log.priority == 'medium' %}info{% else %}secondary{% endif %}">
+                                        <span class="badge bg-{% if log.priority == 'urgent' %}danger{% elif log.priority == 'high' %}warning{% elif log.priority == 'medium' %}info{% elif log.priority == 'low' %}secondary{% else %}secondary{% endif %}">
                                             {{ log.priority.title() }}
                                         </span>
                                     </td>

@@ -2,6 +2,41 @@ from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, SelectField, TextAreaField, DateField, SubmitField, FileField, BooleanField, IntegerField, FloatField, TimeField
 from wtforms.validators import DataRequired, Email, Length, EqualTo, Optional, NumberRange
 from datetime import date
+from flask import current_app
+
+def get_maintenance_area_choices():
+    """Get maintenance area choices from database, sorted by display_order"""
+    try:
+        from app import MaintenanceArea
+        areas = MaintenanceArea.query.filter_by(is_active=True).order_by(MaintenanceArea.display_order).all()
+        return [(area.code, area.name) for area in areas]
+    except:
+        # Fallback to hardcoded choices if database is not available
+        return [
+            ('play_park', 'Play Park'),
+            ('clubhouse', 'Clubhouse'),
+            ('general', 'General'),
+            ('parking', 'Parking'),
+            ('landscaping', 'Landscaping'),
+            ('security', 'Security'),
+            ('roads', 'Roads'),
+            ('main_gate', 'Main Gate'),
+            ('buildings', 'Buildings')
+        ]
+
+def get_maintenance_priority_choices():
+    """Get maintenance priority choices from database, sorted by display_order"""
+    try:
+        from app import MaintenancePriority
+        priorities = MaintenancePriority.query.filter_by(is_active=True).order_by(MaintenancePriority.display_order).all()
+        return [(priority.code, priority.name) for priority in priorities]
+    except:
+        # Fallback to hardcoded choices if database is not available
+        return [
+            ('medium', 'Medium'),
+            ('high', 'High'),
+            ('urgent', 'Urgent')
+        ]
 
 class LoginForm(FlaskForm):
     username = StringField('Username', validators=[DataRequired()])
@@ -110,21 +145,9 @@ class PlayParkRuleForm(FlaskForm):
     submit = SubmitField('Save Rule')
 
 class MaintenanceLogForm(FlaskForm):
-    area = SelectField('Area', choices=[
-        ('play_park', 'Play Park'),
-        ('clubhouse', 'Clubhouse'),
-        ('general', 'General'),
-        ('parking', 'Parking'),
-        ('landscaping', 'Landscaping'),
-        ('security', 'Security')
-    ], validators=[DataRequired()])
+    area = SelectField('Area', choices=get_maintenance_area_choices, validators=[DataRequired()])
     description = TextAreaField('Description', validators=[DataRequired()])
-    priority = SelectField('Priority', choices=[
-        ('low', 'Low'),
-        ('medium', 'Medium'),
-        ('high', 'High'),
-        ('urgent', 'Urgent')
-    ], validators=[DataRequired()])
+    priority = SelectField('Priority', choices=get_maintenance_priority_choices, validators=[DataRequired()])
     year = IntegerField('Year (Optional - for historical items)', validators=[Optional(), NumberRange(min=1990, max=2030)])
     submit = SubmitField('Add Record')
 
@@ -197,3 +220,25 @@ class ParkingForm(FlaskForm):
     vehicle_info = TextAreaField('Vehicle Information', validators=[Optional()])
     notes = TextAreaField('Notes', validators=[Optional()])
     submit = SubmitField('Save Parking')
+
+class PaintColorForm(FlaskForm):
+    area = StringField('Area', validators=[DataRequired(), Length(max=100)], 
+                      render_kw={"placeholder": "e.g., Living Room, Kitchen, Exterior"})
+    color_name = StringField('Color Name', validators=[DataRequired(), Length(max=100)], 
+                            render_kw={"placeholder": "e.g., Cloud White, Swiss Coffee"})
+    paint_formula = TextAreaField('Paint Formula', validators=[Optional()], 
+                                 render_kw={"placeholder": "Enter paint formula or color codes", "rows": 3})
+    brand = StringField('Brand', validators=[Optional(), Length(max=100)], 
+                       render_kw={"placeholder": "e.g., Benjamin Moore, Sherwin Williams"})
+    finish = SelectField('Finish', choices=[
+        ('', 'Select Finish'),
+        ('flat', 'Flat'),
+        ('eggshell', 'Eggshell'),
+        ('satin', 'Satin'),
+        ('semi-gloss', 'Semi-Gloss'),
+        ('gloss', 'Gloss'),
+        ('high-gloss', 'High-Gloss')
+    ], validators=[Optional()])
+    notes = TextAreaField('Notes', validators=[Optional()], 
+                         render_kw={"placeholder": "Additional notes about this paint color", "rows": 3})
+    submit = SubmitField('Save Paint Color')
