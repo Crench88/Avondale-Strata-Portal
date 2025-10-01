@@ -1,12 +1,37 @@
+"""
+Avondale Strata Portal - Main Application File
+
+This is the main application file for the Avondale Strata Portal.
+It contains all the routes (web pages), database models (data structures),
+and core functionality for managing a strata community.
+
+Key Features:
+- User authentication (login/logout)
+- Contact management
+- Maintenance tracking
+- Clubhouse booking
+- Document management
+- Community information
+
+For new developers:
+- Routes are functions that handle web page requests (decorated with @app.route)
+- Models are Python classes that represent database tables
+- Each function has a docstring explaining what it does
+"""
+
+# ============================================================================
+# IMPORTS - External libraries and modules needed for the application
+# ============================================================================
+
 from flask import Flask, render_template, redirect, url_for, flash, request, session, send_file, abort, send_from_directory
-from flask_sqlalchemy import SQLAlchemy
-from flask_login import LoginManager, login_user, login_required, logout_user, current_user, UserMixin
-from datetime import datetime
-import os
-import tempfile
-import uuid
-from werkzeug.utils import secure_filename
-from pdf_generator import generate_clubhouse_rental_agreement, generate_simple_rental_form
+from flask_sqlalchemy import SQLAlchemy  # Database management
+from flask_login import LoginManager, login_user, login_required, logout_user, current_user, UserMixin  # User session management
+from datetime import datetime  # Date and time handling
+import os  # Operating system functions (file paths, etc.)
+import tempfile  # Temporary file creation
+import uuid  # Unique identifier generation
+from werkzeug.utils import secure_filename  # Secure file name handling
+from pdf_generator import generate_clubhouse_rental_agreement, generate_simple_rental_form  # PDF generation functions
 
 # Try to import pandas for Excel support, but don't fail if it's not available
 try:
@@ -17,18 +42,51 @@ except ImportError:
     pd = None
     print("Warning: pandas not available. Excel import will not work.")
 
-# Helper function to convert form data to boolean
+# ============================================================================
+# HELPER FUNCTIONS - Utility functions used throughout the application
+# ============================================================================
+
 def convert_to_boolean(value):
-    """Convert various string/boolean values to proper boolean"""
+    """
+    Convert various string/boolean values to proper boolean.
+    
+    Used when processing HTML form data, which often sends 'on', 'true', etc.
+    instead of actual boolean values.
+    
+    Args:
+        value: The value to convert (can be bool, string, or other type)
+        
+    Returns:
+        bool: True or False based on the input value
+        
+    Example:
+        convert_to_boolean('on') -> True
+        convert_to_boolean('false') -> False
+    """
     if isinstance(value, bool):
         return value
     if isinstance(value, str):
         return value.lower() in ['true', 'on', '1', 'yes']
     return bool(value)
 
-# Helper function to add community activities
 def add_community_activity(activity_type, title, description=None, user_id=None, related_id=None, related_type=None):
-    """Add a new community activity to the database"""
+    """
+    Add a new community activity to the database.
+    
+    This creates a log entry for actions taken in the system (like bookings,
+    maintenance requests, etc.) to keep a history of community activities.
+    
+    Args:
+        activity_type: Type of activity (e.g., 'booking', 'maintenance')
+        title: Short title describing the activity
+        description: Optional longer description
+        user_id: ID of the user who performed the activity
+        related_id: ID of related record (e.g., booking ID, maintenance ID)
+        related_type: Type of related record (e.g., 'booking', 'maintenance')
+        
+    Returns:
+        bool: True if successful, False if there was an error
+    """
     try:
         activity = CommunityActivity(
             activity_type=activity_type,
@@ -46,57 +104,123 @@ def add_community_activity(activity_type, title, description=None, user_id=None,
         print(f"Error adding community activity: {e}")
         return False
 
-# Phone number formatting function
 def format_phone_number(phone):
-    """Format phone number to (XXX) XXX-XXXX format"""
+    """
+    Format phone number to standardized (XXX) XXX-XXXX format.
+    
+    Takes various phone number formats and converts them to a consistent
+    display format for better readability.
+    
+    Args:
+        phone: Phone number as string (can include spaces, dashes, etc.)
+        
+    Returns:
+        str: Formatted phone number or original if can't be formatted
+        
+    Examples:
+        format_phone_number('5551234567') -> '(555) 123-4567'
+        format_phone_number('1-555-123-4567') -> '1 (555) 123-4567'
+        format_phone_number('123-4567') -> '123-4567'
+    """
     if not phone:
         return phone
     
-    # Remove all non-digit characters
+    # Remove all non-digit characters (spaces, dashes, parentheses, etc.)
     digits = ''.join(filter(str.isdigit, str(phone)))
     
-    # Handle different lengths
+    # Handle different phone number lengths
     if len(digits) == 10:
-        # Format as (XXX) XXX-XXXX
+        # Standard 10-digit format: (XXX) XXX-XXXX
         return f"({digits[:3]}) {digits[3:6]}-{digits[6:]}"
     elif len(digits) == 11 and digits[0] == '1':
-        # Format as 1 (XXX) XXX-XXXX
+        # 11-digit with country code: 1 (XXX) XXX-XXXX
         return f"1 ({digits[1:4]}) {digits[4:7]}-{digits[7:]}"
     elif len(digits) == 7:
-        # Format as XXX-XXXX
+        # 7-digit local format: XXX-XXXX
         return f"{digits[:3]}-{digits[3:]}"
     else:
-        # Return original if can't format
+        # Return original if length doesn't match expected formats
         return phone
 
-# Initialize Flask app
-app = Flask(__name__)
-app.config['SECRET_KEY'] = 'dev-secret-key-change-in-production'
-app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{os.path.join(os.getcwd(), "avondale_strata.db")}'
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+# ============================================================================
+# FLASK APP INITIALIZATION AND CONFIGURATION
+# ============================================================================
 
-# File upload configuration
+# Create the Flask application instance
+# Flask is the web framework that handles HTTP requests and responses
+app = Flask(__name__)
+
+# SECRET_KEY: Used for session encryption and security features
+# IMPORTANT: Change this to a random string in production!
+app.config['SECRET_KEY'] = 'dev-secret-key-change-in-production'
+
+# DATABASE CONFIGURATION
+# We're using SQLite, a simple file-based database stored as 'avondale_strata.db'
+# In production, you might use PostgreSQL or MySQL instead
+app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{os.path.join(os.getcwd(), "avondale_strata.db")}'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False  # Disable Flask-SQLAlchemy event system (improves performance)
+
+# ============================================================================
+# FILE UPLOAD CONFIGURATION
+# ============================================================================
+
+# Directory where uploaded files will be stored
 UPLOAD_FOLDER = os.path.join(os.getcwd(), 'Uploads')
+
+# File extensions that users are allowed to upload
+# This prevents users from uploading dangerous file types (.exe, .bat, etc.)
 ALLOWED_EXTENSIONS = {
-    'txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
+    'txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',  # Common documents
     'bmp', 'tiff', 'tif', 'svg', 'webp',  # Additional image formats
     'rtf', 'odt', 'ods', 'odp',  # OpenDocument formats
-    'csv',  # CSV files
+    'csv',  # CSV files for data import
     'zip', 'rar', '7z'  # Archive formats
 }
-app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
-app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
 
-# Create upload folder if it doesn't exist
+# Store configuration in Flask app
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # Maximum file size: 16 megabytes
+
+# Create the upload folder if it doesn't exist yet
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
-# Helper functions for file handling
+# ============================================================================
+# FILE HANDLING HELPER FUNCTIONS
+# ============================================================================
+
 def allowed_file(filename):
-    """Check if file extension is allowed"""
+    """
+    Check if a file's extension is in the list of allowed extensions.
+    
+    This security function prevents users from uploading potentially
+    dangerous files like .exe or .bat files.
+    
+    Args:
+        filename: Name of the file to check
+        
+    Returns:
+        bool: True if file extension is allowed, False otherwise
+        
+    Example:
+        allowed_file('document.pdf') -> True
+        allowed_file('virus.exe') -> False
+    """
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
 def get_file_extension(filename):
-    """Get file extension from filename"""
+    """
+    Extract the file extension from a filename.
+    
+    Args:
+        filename: Name of the file
+        
+    Returns:
+        str: File extension in lowercase (without the dot), or empty string if no extension
+        
+    Example:
+        get_file_extension('document.pdf') -> 'pdf'
+        get_file_extension('noextension') -> ''
+    """
     return filename.rsplit('.', 1)[1].lower() if '.' in filename else ''
 
 def format_file_size(size_bytes):
@@ -110,100 +234,188 @@ def format_file_size(size_bytes):
         i += 1
     return f"{size_bytes:.1f} {size_names[i]}"
 
-# Initialize SQLAlchemy
+# ============================================================================
+# DATABASE INITIALIZATION
+# ============================================================================
+
+# Initialize SQLAlchemy - this connects our app to the database
+# SQLAlchemy is an ORM (Object-Relational Mapping) tool that lets us
+# work with database tables as Python objects instead of writing SQL
 db = SQLAlchemy(app)
 
-# Bylaw model definition (moved from models.py to avoid SQLAlchemy instance conflicts)
-class Bylaw(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    title = db.Column(db.String(200), nullable=False)
-    content = db.Column(db.Text, nullable=False)
-    category = db.Column(db.String(50))
-    effective_date = db.Column(db.Date)
-    file_name = db.Column(db.String(255))  # Original filename
-    file_path = db.Column(db.String(500))  # Path to stored file (legacy, for migration)
-    file_size = db.Column(db.Integer)      # File size in bytes
-    file_type = db.Column(db.String(100))  # MIME type
-    file_data = db.Column(db.LargeBinary)  # File content as BLOB
-    created_at = db.Column(db.DateTime, default=datetime.now)
-    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+# ============================================================================
+# TEMPLATE FILTERS - Custom functions available in HTML templates
+# ============================================================================
 
-# Make phone formatting function available in templates
 @app.template_filter('format_phone')
 def format_phone_filter(phone):
+    """
+    Make phone formatting function available in Jinja2 templates.
+    Usage in templates: {{ phone_number|format_phone }}
+    """
     return format_phone_number(phone)
 
-# Make file size formatting function available in templates
 @app.template_filter('format_file_size')
 def format_file_size_filter(size_bytes):
+    """
+    Make file size formatting function available in Jinja2 templates.
+    Usage in templates: {{ file_size|format_file_size }}
+    """
     return format_file_size(size_bytes)
 
-# Make format_file_size available globally in templates
 @app.context_processor
 def inject_format_file_size():
+    """
+    Make format_file_size available globally in all templates.
+    This allows using {{ format_file_size(size) }} directly.
+    """
     return dict(format_file_size=format_file_size)
 
-# Initialize LoginManager
+# ============================================================================
+# USER AUTHENTICATION SETUP
+# ============================================================================
+
+# Initialize Flask-Login - handles user sessions and login/logout
 login_manager = LoginManager()
 login_manager.init_app(app)
-login_manager.login_view = 'login'
+login_manager.login_view = 'login'  # Redirect to 'login' route if user tries to access protected page
 
-# User model
+# ============================================================================
+# DATABASE MODELS - These define the structure of our database tables
+# ============================================================================
+# Each class represents a table in the database
+# Each class variable (db.Column) represents a column in that table
+
+class Bylaw(db.Model):
+    """
+    Bylaw Model - Stores community bylaws and rules documents.
+    
+    This model stores both the metadata about bylaws (title, category, etc.)
+    and the actual file content as a binary blob in the database.
+    
+    Table name: bylaw
+    """
+    id = db.Column(db.Integer, primary_key=True)  # Unique ID for each bylaw
+    title = db.Column(db.String(200), nullable=False)  # Title of the bylaw (required)
+    content = db.Column(db.Text, nullable=False)  # Text content description (required)
+    category = db.Column(db.String(50))  # Category (e.g., 'Parking', 'Pets', optional)
+    effective_date = db.Column(db.Date)  # When the bylaw takes effect (optional)
+    file_name = db.Column(db.String(255))  # Original filename when uploaded
+    file_path = db.Column(db.String(500))  # Legacy: old file path (being phased out)
+    file_size = db.Column(db.Integer)  # Size of file in bytes
+    file_type = db.Column(db.String(100))  # MIME type (e.g., 'application/pdf')
+    file_data = db.Column(db.LargeBinary)  # Actual file content stored as binary data
+    created_at = db.Column(db.DateTime, default=datetime.now)  # When record was created
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)  # Last modification time
+
 class User(UserMixin, db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    username = db.Column(db.String(80), unique=True, nullable=False)
-    email = db.Column(db.String(120), unique=True, nullable=False)
-    password_hash = db.Column(db.String(120), nullable=False)
-    role = db.Column(db.String(20), default='resident')
-    first_name = db.Column(db.String(50), nullable=False)
-    last_name = db.Column(db.String(50), nullable=False)
-    unit_number = db.Column(db.String(10))
-    phone = db.Column(db.String(20))
-    created_at = db.Column(db.DateTime, default=datetime.now)
-    is_active = db.Column(db.Boolean, default=True)
+    """
+    User Model - Stores user accounts for the portal.
+    
+    This model represents all users who can log into the system.
+    UserMixin provides Flask-Login integration (is_authenticated, etc.).
+    
+    Table name: user
+    
+    Roles:
+    - 'admin': Full access to everything
+    - 'council': Administrative access to most features
+    - 'resident': Standard user access
+    """
+    id = db.Column(db.Integer, primary_key=True)  # Unique ID for each user
+    username = db.Column(db.String(80), unique=True, nullable=False)  # Login username (must be unique)
+    email = db.Column(db.String(120), unique=True, nullable=False)  # Email address (must be unique)
+    password_hash = db.Column(db.String(120), nullable=False)  # Encrypted password (never store plain text!)
+    role = db.Column(db.String(20), default='resident')  # User's permission level
+    first_name = db.Column(db.String(50), nullable=False)  # User's first name
+    last_name = db.Column(db.String(50), nullable=False)  # User's last name
+    unit_number = db.Column(db.String(10))  # Resident's unit number (optional)
+    phone = db.Column(db.String(20))  # Contact phone number (optional)
+    created_at = db.Column(db.DateTime, default=datetime.now)  # When account was created
+    is_active = db.Column(db.Boolean, default=True)  # Whether account is enabled
     
     def check_password(self, password):
+        """
+        Verify if provided password matches the stored hash.
+        
+        Args:
+            password: Plain text password to check
+            
+        Returns:
+            bool: True if password matches, False otherwise
+        """
         from werkzeug.security import check_password_hash
         return check_password_hash(self.password_hash, password)
 
-# MaintenanceLog model for maintenance tracking
-# Lookup tables for maintenance areas and priorities
 class MaintenanceArea(db.Model):
+    """
+    MaintenanceArea Model - Lookup table for maintenance area options.
+    
+    This stores the available areas for maintenance requests (e.g., 'Roads',
+    'Clubhouse', 'Buildings'). Admins can add/edit/deactivate areas.
+    
+    Table name: maintenance_area
+    """
     __tablename__ = 'maintenance_area'
-    id = db.Column(db.Integer, primary_key=True)
-    code = db.Column(db.String(50), unique=True, nullable=False)
-    name = db.Column(db.String(100), nullable=False)
-    display_order = db.Column(db.Integer, default=0)
-    is_active = db.Column(db.Boolean, default=True)
+    id = db.Column(db.Integer, primary_key=True)  # Unique ID
+    code = db.Column(db.String(50), unique=True, nullable=False)  # Internal code (e.g., 'roads')
+    name = db.Column(db.String(100), nullable=False)  # Display name (e.g., 'Roads')
+    display_order = db.Column(db.Integer, default=0)  # Sort order in dropdowns
+    is_active = db.Column(db.Boolean, default=True)  # Whether area is currently available
     
     def __repr__(self):
+        """String representation for debugging."""
         return f'<MaintenanceArea {self.code}: {self.name}>'
 
 class MaintenancePriority(db.Model):
+    """
+    MaintenancePriority Model - Lookup table for maintenance priority levels.
+    
+    This stores the available priority options (e.g., 'Urgent', 'High', 'Medium').
+    Admins can add/edit/deactivate priority levels.
+    
+    Table name: maintenance_priority
+    """
     __tablename__ = 'maintenance_priority'
-    id = db.Column(db.Integer, primary_key=True)
-    code = db.Column(db.String(20), unique=True, nullable=False)
-    name = db.Column(db.String(50), nullable=False)
-    display_order = db.Column(db.Integer, default=0)
-    is_active = db.Column(db.Boolean, default=True)
+    id = db.Column(db.Integer, primary_key=True)  # Unique ID
+    code = db.Column(db.String(20), unique=True, nullable=False)  # Internal code (e.g., 'urgent')
+    name = db.Column(db.String(50), nullable=False)  # Display name (e.g., 'Urgent')
+    display_order = db.Column(db.Integer, default=0)  # Sort order in dropdowns
+    is_active = db.Column(db.Boolean, default=True)  # Whether priority is currently available
     
     def __repr__(self):
+        """String representation for debugging."""
         return f'<MaintenancePriority {self.code}: {self.name}>'
 
 class MaintenanceLog(db.Model):
-    __tablename__ = 'maintenance_log'
-    id = db.Column(db.Integer, primary_key=True)
-    area = db.Column(db.String(100), nullable=False)
-    description = db.Column(db.Text, nullable=False)
-    reported_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
-    priority = db.Column(db.String(20), default='medium')
-    status = db.Column(db.String(20), default='open')
-    reported_at = db.Column(db.DateTime, default=datetime.now)
-    completed_at = db.Column(db.DateTime)
-    cost = db.Column(db.Float)
-    year = db.Column(db.Integer, default=None)  # Year field for historical maintenance items
+    """
+    MaintenanceLog Model - Stores maintenance requests and work orders.
     
-    # Relationships
+    This is the main table for tracking all maintenance issues reported
+    by residents and council members.
+    
+    Table name: maintenance_log
+    
+    Status values:
+    - 'open': Newly reported, not yet addressed
+    - 'in_progress': Work is being done
+    - 'completed': Issue has been resolved
+    """
+    __tablename__ = 'maintenance_log'
+    id = db.Column(db.Integer, primary_key=True)  # Unique ID for each maintenance request
+    area = db.Column(db.String(100), nullable=False)  # Which area (roads, clubhouse, etc.)
+    description = db.Column(db.Text, nullable=False)  # Detailed description of the issue
+    reported_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)  # Who reported it (user ID)
+    priority = db.Column(db.String(20), default='medium')  # Urgency level (medium, high, urgent)
+    status = db.Column(db.String(20), default='open')  # Current status (open, in_progress, completed)
+    reported_at = db.Column(db.DateTime, default=datetime.now)  # When it was reported
+    completed_at = db.Column(db.DateTime)  # When work was completed (optional)
+    cost = db.Column(db.Float)  # Cost of repairs (optional)
+    year = db.Column(db.Integer, default=None)  # Year for historical tracking (optional)
+    
+    # Relationships - links to other tables
+    # This creates a connection between MaintenanceLog and User
+    # Usage: log.reporter will give you the User object who reported this issue
     reporter = db.relationship('User', backref='maintenance_reports')
 
 # MaintenanceImage model for maintenance images  
@@ -446,16 +658,50 @@ class RVRental(db.Model):
 
 @login_manager.user_loader
 def load_user(user_id):
+    """
+    Flask-Login callback to reload user object from user ID stored in session.
+    
+    This function is called automatically by Flask-Login to get the current user.
+    It's used whenever you access 'current_user' in your code.
+    
+    Args:
+        user_id: The user's ID stored in the session
+        
+    Returns:
+        User: The User object, or None if not found
+    """
     return db.session.get(User, int(user_id))
 
-# Routes
+# ============================================================================
+# WEB ROUTES - Functions that handle different web pages
+# ============================================================================
+# Each route is a function decorated with @app.route('/url-path')
+# They handle HTTP requests (GET to view page, POST to submit forms)
+# Routes return either:
+# - render_template(): Display an HTML page
+# - redirect(): Send user to different page
+# - JSON data: For API endpoints
+
+# HOME AND AUTHENTICATION ROUTES
+# These handle the main landing page, login, logout, and registration
+
 @app.route('/')
 def index():
+    """
+    Home page / Landing page route.
+    
+    This is the first page users see when they visit the site.
+    - If user is NOT logged in: redirect to login page
+    - If user IS logged in: show welcome page
+    
+    Returns:
+        redirect to login OR render index.html template
+    """
     if not current_user.is_authenticated:
-        # Redirect unauthenticated users directly to the beautiful login screen
+        # User not logged in - send them to login page
         return redirect(url_for('login'))
     else:
-        # Show welcome page for authenticated users
+        # User is logged in - show welcome page
         return render_template('index.html')
 
 @app.route('/register', methods=['GET', 'POST'])
