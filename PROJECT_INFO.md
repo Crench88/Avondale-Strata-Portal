@@ -21,7 +21,7 @@ A comprehensive web-based management system designed specifically for strata/con
 
 ### 📊 Community Management Modules
 - **Dashboard System**: Role-specific dashboards for different user types
-- **Maintenance Management**: Work order tracking and status management
+- **Maintenance Management**: Work order tracking and status management with image support
 - **Clubhouse Management**: Booking and scheduling system
 - **Play Park Section**: Equipment and maintenance tracking
 - **Garbage & Recycling**: Collection schedules and tote management
@@ -30,6 +30,14 @@ A comprehensive web-based management system designed specifically for strata/con
 - **Insurance Tracking**: Policy management and claims
 - **Parking Registry**: Vehicle and space management
 - **Bylaws Management**: Community rules and regulations
+- **Document Management**: Secure blob storage for all uploaded files
+
+### 💾 Advanced File Storage
+- **Blob Storage System**: All documents and images stored securely in database
+- **Document Upload**: Support for PDF, images, and various document formats
+- **File Integrity**: Automatic file validation and MIME type detection
+- **Backup Safety**: All files included in database backups
+- **Security**: Files not directly accessible via filesystem
 
 ## 🛠️ Technology Stack
 
