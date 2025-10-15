@@ -50,7 +50,7 @@ textarea.editable-field {
             <a href="{{ url_for('maintenance.paint_colors_add') }}" class="btn btn-primary">
                 <i class="bi bi-plus-circle"></i> Add Paint Color
             </a>
-            <a href="{{ url_for('maintenance.index') }}" class="btn btn-outline-secondary">
+            <a href="{{ url_for('maintenance.categories') }}" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left"></i> Back to Maintenance
             </a>
         </div>
@@ -120,9 +120,31 @@ textarea.editable-field {
                         {% for paint in paint_colors %}
                         <tr data-paint-id="{{ paint.id }}">
                             <td>
-                                <input type="text" class="form-control form-control-sm editable-field" 
-                                       data-field="area" data-paint-id="{{ paint.id }}" 
-                                       value="{{ paint.area }}" style="min-width: 120px;">
+                                <select class="form-select form-select-sm editable-field" 
+                                        data-field="area" data-paint-id="{{ paint.id }}" style="min-width: 150px;">
+                                    <option value="">Select Area</option>
+                                    <option value="Main Building Exterior" {% if paint.area == 'Main Building Exterior' %}selected{% endif %}>Main Building Exterior</option>
+                                    <option value="Main Building Interior" {% if paint.area == 'Main Building Interior' %}selected{% endif %}>Main Building Interior</option>
+                                    <option value="Common Hallways" {% if paint.area == 'Common Hallways' %}selected{% endif %}>Common Hallways</option>
+                                    <option value="Stairwells" {% if paint.area == 'Stairwells' %}selected{% endif %}>Stairwells</option>
+                                    <option value="Elevator" {% if paint.area == 'Elevator' %}selected{% endif %}>Elevator</option>
+                                    <option value="Parking Garage" {% if paint.area == 'Parking Garage' %}selected{% endif %}>Parking Garage</option>
+                                    <option value="Storage Rooms" {% if paint.area == 'Storage Rooms' %}selected{% endif %}>Storage Rooms</option>
+                                    <option value="Laundry Room" {% if paint.area == 'Laundry Room' %}selected{% endif %}>Laundry Room</option>
+                                    <option value="Clubhouse" {% if paint.area == 'Clubhouse' %}selected{% endif %}>Clubhouse</option>
+                                    <option value="Pool Area" {% if paint.area == 'Pool Area' %}selected{% endif %}>Pool Area</option>
+                                    <option value="Playground" {% if paint.area == 'Playground' %}selected{% endif %}>Playground</option>
+                                    <option value="Landscaping" {% if paint.area == 'Landscaping' %}selected{% endif %}>Landscaping</option>
+                                    <option value="Exterior Lighting" {% if paint.area == 'Exterior Lighting' %}selected{% endif %}>Exterior Lighting</option>
+                                    <option value="Roof" {% if paint.area == 'Roof' %}selected{% endif %}>Roof</option>
+                                    <option value="Balconies" {% if paint.area == 'Balconies' %}selected{% endif %}>Balconies</option>
+                                    <option value="Unit Exterior" {% if paint.area == 'Unit Exterior' %}selected{% endif %}>Unit Exterior</option>
+                                    <option value="Clubhouse Exterior" {% if paint.area == 'Clubhouse Exterior' %}selected{% endif %}>Clubhouse Exterior</option>
+                                    <option value="Old Fence" {% if paint.area == 'Old Fence' %}selected{% endif %}>Old Fence</option>
+                                    <option value="New Fence" {% if paint.area == 'New Fence' %}selected{% endif %}>New Fence</option>
+                                    <option value="Clubhouse Inside" {% if paint.area == 'Clubhouse Inside' %}selected{% endif %}>Clubhouse Inside</option>
+                                    <option value="Other" {% if paint.area == 'Other' %}selected{% endif %}>Other</option>
+                                </select>
                             </td>
                             <td>
                                 <input type="text" class="form-control form-control-sm editable-field" 
@@ -130,9 +152,17 @@ textarea.editable-field {
                                        value="{{ paint.color_name }}" style="min-width: 150px;">
                             </td>
                             <td>
-                                <input type="text" class="form-control form-control-sm editable-field" 
-                                       data-field="brand" data-paint-id="{{ paint.id }}" 
-                                       value="{{ paint.brand or '' }}" placeholder="Brand" style="min-width: 120px;">
+                                <select class="form-select form-select-sm editable-field" 
+                                        data-field="brand" data-paint-id="{{ paint.id }}" style="min-width: 120px;">
+                                    <option value="">Select Brand</option>
+                                    <option value="Benjamin Moore" {% if paint.brand == 'Benjamin Moore' %}selected{% endif %}>Benjamin Moore</option>
+                                    <option value="Sherwin Williams" {% if paint.brand == 'Sherwin Williams' %}selected{% endif %}>Sherwin Williams</option>
+                                    <option value="Behr" {% if paint.brand == 'Behr' %}selected{% endif %}>Behr</option>
+                                    <option value="Valspar" {% if paint.brand == 'Valspar' %}selected{% endif %}>Valspar</option>
+                                    <option value="PPG" {% if paint.brand == 'PPG' %}selected{% endif %}>PPG</option>
+                                    <option value="Dulux" {% if paint.brand == 'Dulux' %}selected{% endif %}>Dulux</option>
+                                    <option value="Other" {% if paint.brand == 'Other' %}selected{% endif %}>Other</option>
+                                </select>
                             </td>
                             <td>
                                 <select class="form-select form-select-sm editable-field" 
@@ -165,6 +195,14 @@ textarea.editable-field {
                                     <button type="button" class="btn btn-sm btn-outline-secondary cancel-btn" 
                                             data-paint-id="{{ paint.id }}" title="Cancel" style="display: none;">
                                         <i class="bi bi-x"></i>
+                                    </button>
+                                    <a href="{{ url_for('maintenance.paint_colors_edit', paint_id=paint.id) }}" 
+                                       class="btn btn-sm btn-outline-primary" title="Edit">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-info" 
+                                            onclick="printPaintColor({{ paint.id }})" title="Print">
+                                        <i class="bi bi-printer"></i>
                                     </button>
                                     {% if current_user.role in ['admin', 'council'] %}
                                     <button type="button" class="btn btn-sm btn-outline-danger" 
@@ -283,8 +321,7 @@ async function saveChanges(paintId) {
         const response = await fetch(`/maintenance/paint-colors/edit/${paintId}`, {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': document.querySelector('meta[name=csrf-token]').getAttribute('content')
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify(data)
         });
@@ -351,6 +388,72 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 
+function printPaintColor(paintId) {
+    // Open a new window with the paint color details for printing
+    const paintRow = document.querySelector(`tr[data-paint-id="${paintId}"]`);
+    if (paintRow) {
+        const area = paintRow.querySelector('select[data-field="area"]').value;
+        const colorName = paintRow.querySelector('input[data-field="color_name"]').value;
+        const brand = paintRow.querySelector('select[data-field="brand"]').value;
+        const finish = paintRow.querySelector('select[data-field="finish"]').value;
+        const formula = paintRow.querySelector('textarea[data-field="paint_formula"]').value;
+        const notes = paintRow.querySelector('textarea[data-field="notes"]').value;
+        
+        const printContent = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Paint Color Details - ${colorName}</title>
+                <style>
+                    body { font-family: Arial, sans-serif; margin: 20px; }
+                    .header { border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 20px; }
+                    .detail { margin: 10px 0; }
+                    .label { font-weight: bold; }
+                    .value { margin-left: 10px; }
+                    @media print { body { margin: 0; } }
+                </style>
+            </head>
+            <body>
+                <div class="header">
+                    <h1>Paint Color Details</h1>
+                    <p>Generated on: ${new Date().toLocaleDateString()}</p>
+                </div>
+                <div class="detail">
+                    <span class="label">Area/Location:</span>
+                    <span class="value">${area || 'Not specified'}</span>
+                </div>
+                <div class="detail">
+                    <span class="label">Color Name:</span>
+                    <span class="value">${colorName || 'Not specified'}</span>
+                </div>
+                <div class="detail">
+                    <span class="label">Brand:</span>
+                    <span class="value">${brand || 'Not specified'}</span>
+                </div>
+                <div class="detail">
+                    <span class="label">Finish:</span>
+                    <span class="value">${finish || 'Not specified'}</span>
+                </div>
+                <div class="detail">
+                    <span class="label">Paint Formula:</span>
+                    <span class="value">${formula || 'Not specified'}</span>
+                </div>
+                <div class="detail">
+                    <span class="label">Notes:</span>
+                    <span class="value">${notes || 'No notes'}</span>
+                </div>
+            </body>
+            </html>
+        `;
+        
+        const printWindow = window.open('', '_blank');
+        printWindow.document.write(printContent);
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
+    }
+}
+
 function deletePaintColor(paintId, colorName) {
     deletePaintId = paintId;
     document.getElementById('deleteColorName').textContent = colorName;
@@ -364,14 +467,7 @@ document.getElementById('confirmDelete').addEventListener('click', function() {
         form.method = 'POST';
         form.action = `/maintenance/paint-colors/delete/${deletePaintId}`;
         
-        const csrfToken = document.querySelector('meta[name=csrf-token]');
-        if (csrfToken) {
-            const tokenInput = document.createElement('input');
-            tokenInput.type = 'hidden';
-            tokenInput.name = 'csrf_token';
-            tokenInput.value = csrfToken.getAttribute('content');
-            form.appendChild(tokenInput);
-        }
+        // CSRF token not required for this form
         
         document.body.appendChild(form);
         form.submit();

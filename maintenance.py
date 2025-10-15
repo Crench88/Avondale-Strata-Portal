@@ -25,6 +25,12 @@ maintenance_bp = Blueprint('maintenance', __name__)
 
 @maintenance_bp.route('/maintenance')
 @login_required
+def categories():
+    """Main maintenance page with category boxes"""
+    return render_template('maintenance_categories.html')
+
+@maintenance_bp.route('/maintenance/history')
+@login_required
 def index():
     MaintenanceLog, MaintenanceImage, PaintColor, db, allowed_file, UPLOAD_FOLDER = get_models()
     
@@ -59,7 +65,9 @@ def report():
             description=form.description.data,
             reported_by=current_user.id,
             priority=form.priority.data,
-            year=form.year.data
+            status=form.status.data,
+            year=form.year.data,
+            cost=form.cost.data
         )
         
         db.session.add(maintenance_log)
@@ -74,14 +82,15 @@ def report():
                 unique_filename = f"{uuid.uuid4().hex}.{file_extension}"
                 file_path = os.path.join(UPLOAD_FOLDER, unique_filename)
                 
-                # Save file
-                file.save(file_path)
+                # Read file data
+                file_data = file.read()
                 
                 # Create database record using the relationship
                 image = MaintenanceImage(
-                    filename=unique_filename,
                     original_filename=file.filename,
-                    file_size=os.path.getsize(file_path)
+                    file_size=len(file_data),
+                    file_type=file.content_type or 'application/octet-stream',
+                    file_data=file_data
                 )
                 # Add the image to the log's images collection
                 maintenance_log.images.append(image)
@@ -92,140 +101,6 @@ def report():
         return redirect(url_for('maintenance.index'))
     
     return render_template('maintenance/report.html', form=form)
-
-@maintenance_bp.route('/maintenance/request', methods=['GET', 'POST'])
-@login_required
-def request_maintenance():
-    """Dedicated maintenance request screen with area-specific display"""
-    MaintenanceLog, MaintenanceImage, PaintColor, db, allowed_file, UPLOAD_FOLDER = get_models()
-    from forms import MaintenanceLogForm
-    
-    # Get the selected area from query parameter
-    selected_area = request.args.get('area', '')
-    
-    # Get all areas for the dropdown
-    try:
-        from app import MaintenanceArea
-        areas = MaintenanceArea.query.filter_by(is_active=True).order_by(MaintenanceArea.display_order).all()
-        areas = [(area.code, area.name) for area in areas]
-    except:
-        areas = []
-    
-    form = MaintenanceLogForm()
-    
-    # Pre-select the area if specified
-    if selected_area:
-        form.area.data = selected_area
-    
-    if form.validate_on_submit():
-        maintenance_log = MaintenanceLog(
-            area=form.area.data,
-            description=form.description.data,
-            reported_by=current_user.id,
-            priority=form.priority.data,
-            year=form.year.data
-        )
-        
-        db.session.add(maintenance_log)
-        db.session.flush()  # Get the ID without committing
-        
-        # Handle image uploads
-        uploaded_files = request.files.getlist('images')
-        for file in uploaded_files:
-            if file and file.filename != '' and allowed_file(file.filename):
-                # Generate unique filename
-                file_extension = file.filename.rsplit('.', 1)[1].lower()
-                unique_filename = f"{uuid.uuid4().hex}.{file_extension}"
-                file_path = os.path.join(UPLOAD_FOLDER, unique_filename)
-                
-                # Save file
-                file.save(file_path)
-                
-                # Create database record using the relationship
-                image = MaintenanceImage(
-                    filename=unique_filename,
-                    original_filename=file.filename,
-                    file_size=os.path.getsize(file_path)
-                )
-                # Add the image to the log's images collection
-                maintenance_log.images.append(image)
-        
-        db.session.commit()
-        flash('Maintenance request submitted successfully!', 'success')
-        return redirect(url_for('maintenance.request_maintenance', area=selected_area))
-    
-    # Get recent maintenance requests for the selected area
-    if selected_area:
-        recent_requests = MaintenanceLog.query.filter_by(area=selected_area)\
-            .order_by(MaintenanceLog.reported_at.desc()).limit(10).all()
-    else:
-        recent_requests = MaintenanceLog.query.order_by(MaintenanceLog.reported_at.desc()).limit(10).all()
-    
-    return render_template('maintenance/request.html', 
-                         form=form, 
-                         areas=areas, 
-                         selected_area=selected_area,
-                         recent_requests=recent_requests)
-
-@maintenance_bp.route('/maintenance/by-area', methods=['GET', 'POST'])
-@login_required
-def by_area():
-    """Dedicated screen to select an area and display sorted maintenance requests"""
-    MaintenanceLog, MaintenanceImage, PaintColor, db, allowed_file, UPLOAD_FOLDER = get_models()
-    
-    # Get all areas for the dropdown
-    try:
-        from app import MaintenanceArea
-        areas = MaintenanceArea.query.filter_by(is_active=True).order_by(MaintenanceArea.display_order).all()
-        areas = [(area.code, area.name) for area in areas]
-    except:
-        areas = []
-    
-    selected_area = request.form.get('area') or request.args.get('area', '')
-    sort_by = request.form.get('sort_by') or request.args.get('sort_by', 'reported_at')
-    sort_order = request.form.get('sort_order') or request.args.get('sort_order', 'desc')
-    
-    # Get maintenance requests for the selected area
-    if selected_area:
-        query = MaintenanceLog.query.filter_by(area=selected_area)
-        
-        # Apply sorting
-        if sort_by == 'reported_at':
-            query = query.order_by(MaintenanceLog.reported_at.desc() if sort_order == 'desc' else MaintenanceLog.reported_at.asc())
-        elif sort_by == 'priority':
-            # Custom priority sorting: urgent > high > medium > low
-            priority_order = case(
-                (MaintenanceLog.priority == 'urgent', 1),
-                (MaintenanceLog.priority == 'high', 2),
-                (MaintenanceLog.priority == 'medium', 3),
-                (MaintenanceLog.priority == 'low', 4),
-                else_=5
-            )
-            query = query.order_by(priority_order.asc() if sort_order == 'asc' else priority_order.desc())
-        elif sort_by == 'year':
-            query = query.order_by(MaintenanceLog.year.desc() if sort_order == 'desc' else MaintenanceLog.year.asc())
-        elif sort_by == 'description':
-            query = query.order_by(MaintenanceLog.description.asc() if sort_order == 'asc' else MaintenanceLog.description.desc())
-        
-        requests = query.all()
-        
-        # Get area display name
-        area_display_name = selected_area.replace('_', ' ').title()
-        for area_code, area_name in areas:
-            if area_code == selected_area:
-                area_display_name = area_name
-                break
-    else:
-        requests = []
-        area_display_name = ""
-    
-    return render_template('maintenance/by_area.html', 
-                         areas=areas, 
-                         selected_area=selected_area,
-                         area_display_name=area_display_name,
-                         requests=requests,
-                         sort_by=sort_by,
-                         sort_order=sort_order)
 
 @maintenance_bp.route('/maintenance/<int:log_id>')
 @login_required
@@ -277,7 +152,9 @@ def edit(log_id):
             log.area = form.area.data
             log.description = form.description.data
             log.priority = form.priority.data
+            log.status = form.status.data
             log.year = form.year.data
+            log.cost = form.cost.data
             
             # Handle image uploads
             uploaded_files = request.files.getlist('images')
@@ -288,14 +165,15 @@ def edit(log_id):
                     unique_filename = f"{uuid.uuid4().hex}.{file_extension}"
                     file_path = os.path.join(UPLOAD_FOLDER, unique_filename)
                     
-                    # Save file
-                    file.save(file_path)
+                    # Read file data
+                    file_data = file.read()
                     
                     # Create database record using the relationship
                     image = MaintenanceImage(
-                        filename=unique_filename,
                         original_filename=file.filename,
-                        file_size=os.path.getsize(file_path)
+                        file_size=len(file_data),
+                        file_type=file.content_type or 'application/octet-stream',
+                        file_data=file_data
                     )
                     # Add the image to the log's images collection
                     log.images.append(image)
@@ -325,11 +203,7 @@ def delete(log_id):
         flash('Access denied. You can only delete your own maintenance reports.', 'danger')
         return redirect(url_for('maintenance.index'))
     
-    # Delete associated images from filesystem
-    for image in log.images:
-        image_path = os.path.join(UPLOAD_FOLDER, image.filename)
-        if os.path.exists(image_path):
-            os.remove(image_path)
+    # Delete associated images (file data is stored in blob, so no filesystem cleanup needed)
     
     # Delete the maintenance log (images will be deleted due to cascade)
     db.session.delete(log)
@@ -351,12 +225,7 @@ def delete_image(image_id):
         return {'success': False, 'message': 'Access denied'}, 403
     
     try:
-        # Delete image file from filesystem
-        image_path = os.path.join(UPLOAD_FOLDER, image.filename)
-        if os.path.exists(image_path):
-            os.remove(image_path)
-        
-        # Delete image record from database
+        # Delete image record from database (file data is stored in blob, so no filesystem cleanup needed)
         db.session.delete(image)
         db.session.commit()
         
@@ -477,3 +346,78 @@ def paint_colors_delete(paint_id):
     
     flash('Paint color deleted successfully!', 'success')
     return redirect(url_for('maintenance.paint_colors_index'))
+
+@maintenance_bp.route('/maintenance/monthly-report')
+@login_required
+def monthly_report():
+    MaintenanceLog, MaintenanceImage, PaintColor, db, allowed_file, UPLOAD_FOLDER = get_models()
+    from collections import defaultdict
+    from sqlalchemy import extract, func
+    
+    # Get selected year from query parameter, default to current year
+    selected_year = request.args.get('year', datetime.now().year, type=int)
+    
+    # Get all available years from the database
+    years_query = db.session.query(
+        extract('year', MaintenanceLog.reported_at).label('year')
+    ).distinct().order_by(extract('year', MaintenanceLog.reported_at).desc()).all()
+    available_years = [int(year[0]) for year in years_query if year[0]]
+    
+    # If no years available, add current year
+    if not available_years:
+        available_years = [datetime.now().year]
+    
+    # Get all maintenance logs for the selected year
+    logs = MaintenanceLog.query.filter(
+        extract('year', MaintenanceLog.reported_at) == selected_year
+    ).order_by(MaintenanceLog.reported_at).all()
+    
+    # Organize data by month
+    monthly_data = defaultdict(lambda: {
+        'total_jobs': 0,
+        'completed': 0,
+        'in_progress': 0,
+        'new': 0,
+        'total_cost': 0,
+        'jobs': []
+    })
+    
+    for log in logs:
+        month = log.reported_at.month
+        monthly_data[month]['total_jobs'] += 1
+        monthly_data[month]['jobs'].append(log)
+        
+        # Count by status
+        if log.status == 'completed':
+            monthly_data[month]['completed'] += 1
+        elif log.status == 'in_progress':
+            monthly_data[month]['in_progress'] += 1
+        elif log.status == 'new':
+            monthly_data[month]['new'] += 1
+        
+        # Add cost if available
+        if log.cost:
+            monthly_data[month]['total_cost'] += log.cost
+    
+    # Calculate yearly totals
+    yearly_totals = {
+        'total_jobs': len(logs),
+        'completed': sum(1 for log in logs if log.status == 'completed'),
+        'in_progress': sum(1 for log in logs if log.status == 'in_progress'),
+        'new': sum(1 for log in logs if log.status == 'new'),
+        'total_cost': sum(log.cost for log in logs if log.cost)
+    }
+    
+    # Month names for display
+    month_names = {
+        1: 'January', 2: 'February', 3: 'March', 4: 'April',
+        5: 'May', 6: 'June', 7: 'July', 8: 'August',
+        9: 'September', 10: 'October', 11: 'November', 12: 'December'
+    }
+    
+    return render_template('maintenance/monthly_report.html',
+                         monthly_data=monthly_data,
+                         month_names=month_names,
+                         selected_year=selected_year,
+                         available_years=available_years,
+                         yearly_totals=yearly_totals)

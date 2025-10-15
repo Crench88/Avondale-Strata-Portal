@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+
+{% block title %}Emergency Information - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Emergency Header with Return to Main Menu -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h2 mb-1 text-danger">
+                        <i class="bi bi-exclamation-triangle-fill"></i> Emergency Information
+                    </h1>
+                    <p class="text-muted mb-0">Critical emergency contacts and procedures</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-primary">
+                        <i class="bi bi-house-door"></i> Return to Main Menu
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Emergency Contacts Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-danger border-3">
+                <div class="card-header bg-danger text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-telephone-fill"></i> Emergency Contacts
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6 class="text-danger fw-bold">Police, Fire, Ambulance</h6>
+                            <p class="mb-2">
+                                <strong>Emergency:</strong> 911<br>
+                                <strong>Non-Emergency Police:</strong> (604) 599-0502
+                            </p>
+                        </div>
+                        <div class="col-md-6">
+                            <h6 class="text-danger fw-bold">Strata Emergency</h6>
+                            <p class="mb-2">
+                                <strong>Property Manager:</strong> [Contact Info]<br>
+                                <strong>Strata Council:</strong> [Contact Info]
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Emergency Procedures -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-warning border-2">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-list-check"></i> Emergency Procedures
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6 class="fw-bold">Fire Emergency</h6>
+                            <ul class="mb-3">
+                                <li>Pull fire alarm if not already activated</li>
+                                <li>Evacuate immediately using stairs</li>
+                                <li>Do not use elevators</li>
+                                <li>Call 911 from a safe location</li>
+                                <li>Meet at designated assembly point</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <h6 class="fw-bold">Water Emergency</h6>
+                            <ul class="mb-3">
+                                <li>Turn off main water supply if safe to do so</li>
+                                <li>Contact property manager immediately</li>
+                                <li>Document damage with photos</li>
+                                <li>Move valuables to higher ground</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-info border-2">
+                <div class="card-header bg-info text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-lightning-fill"></i> Quick Actions
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3 mb-2">
+                            <a href="tel:911" class="btn btn-danger w-100">
+                                <i class="bi bi-telephone-fill"></i> Call 911
+                            </a>
+                        </div>
+                        <div class="col-md-3 mb-2">
+                            <a href="{{ url_for('contacts') }}" class="btn btn-warning w-100">
+                                <i class="bi bi-people-fill"></i> All Contacts
+                            </a>
+                        </div>
+                        <div class="col-md-3 mb-2">
+                            <a href="{{ url_for('dashboard') }}" class="btn btn-primary w-100">
+                                <i class="bi bi-house-door"></i> Main Menu
+                            </a>
+                        </div>
+                        <div class="col-md-3 mb-2">
+                            <a href="{{ url_for('logout') }}" class="btn btn-outline-secondary w-100">
+                                <i class="bi bi-box-arrow-right"></i> Logout
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Emergency Resources -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-secondary">
+                <div class="card-header bg-secondary text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-book"></i> Emergency Resources
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <h6 class="fw-bold">BC Emergency Info</h6>
+                            <p class="mb-1">Emergency Management BC</p>
+                            <p class="mb-1">Website: <a href="https://www.emergencyinfobc.gov.bc.ca" target="_blank">emergencyinfobc.gov.bc.ca</a></p>
+                        </div>
+                        <div class="col-md-4">
+                            <h6 class="fw-bold">Strata Resources</h6>
+                            <p class="mb-1">Strata Property Act</p>
+                            <p class="mb-1">Emergency procedures and bylaws</p>
+                        </div>
+                        <div class="col-md-4">
+                            <h6 class="fw-bold">Community Support</h6>
+                            <p class="mb-1">Neighbor assistance network</p>
+                            <p class="mb-1">Emergency preparedness resources</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Floating Return to Main Menu Button (Mobile) -->
+<div class="d-lg-none position-fixed bottom-0 end-0 p-3" style="z-index: 1000;">
+    <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-lg rounded-circle shadow">
+        <i class="bi bi-house-door"></i>
+    </a>
+</div>
+
+<style>
+/* Emergency page specific styles */
+.card {
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+}
+
+.card-header {
+    font-weight: 600;
+}
+
+/* Make emergency buttons more prominent */
+.btn-danger {
+    font-weight: 600;
+}
+
+/* Floating button animation */
+.position-fixed .btn {
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+    100% { transform: scale(1); }
+}
+
+/* Ensure text is readable on colored backgrounds */
+.bg-danger, .bg-warning, .bg-info, .bg-secondary {
+    color: white !important;
+}
+
+.bg-warning {
+    color: #000 !important;
+}
+</style>
+{% endblock %}

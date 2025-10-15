@@ -1,0 +1,349 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Dashboard Content - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-gradient-info text-white">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h1 class="display-6 mb-2">
+                                <i class="bi bi-speedometer2"></i> Manage Dashboard Content
+                            </h1>
+                            <p class="lead mb-0">Edit Important Notices and Community Activities</p>
+                        </div>
+                        <a href="{{ url_for('admin') }}" class="btn btn-light">
+                            <i class="bi bi-arrow-left"></i> Back to Admin
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Important Notices Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-bell text-primary"></i> Important Notices
+                        </h5>
+                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addNoticeModal">
+                            <i class="bi bi-plus-circle"></i> Add Notice
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if important_notices %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Title</th>
+                                    <th>Message</th>
+                                    <th>Type</th>
+                                    <th>Date Posted</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for notice in important_notices %}
+                                <tr>
+                                    <td class="fw-bold">{{ notice.title }}</td>
+                                    <td>{{ notice.message[:50] }}{% if notice.message|length > 50 %}...{% endif %}</td>
+                                    <td>
+                                        <span class="badge bg-{{ notice.notice_type }}">
+                                            {{ notice.notice_type.title() }}
+                                        </span>
+                                    </td>
+                                    <td>{{ notice.created_at.strftime('%B %d, %Y') }}</td>
+                                    <td>
+                                        <button class="btn btn-outline-primary btn-sm me-1" 
+                                                data-notice-id="{{ notice.id }}"
+                                                data-notice-title="{{ notice.title|replace('"', '&quot;') }}"
+                                                data-notice-message="{{ notice.message|replace('"', '&quot;') }}"
+                                                data-notice-type="{{ notice.notice_type }}"
+                                                onclick="editNotice(this.dataset.noticeId, this.dataset.noticeTitle, this.dataset.noticeMessage, this.dataset.noticeType)" 
+                                                data-bs-toggle="modal" data-bs-target="#editNoticeModal" title="Edit">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button class="btn btn-outline-danger btn-sm" onclick="deleteNotice({{ notice.id }})" title="Delete">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-bell-slash fs-1"></i>
+                        <p class="mt-3">No notices yet. Add your first notice to get started!</p>
+                        <button class="btn btn-primary mt-2" data-bs-toggle="modal" data-bs-target="#addNoticeModal">
+                            <i class="bi bi-plus-circle"></i> Add First Notice
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Community Activities Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-activity text-success"></i> Recent Community Activities
+                        </h5>
+                        <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#addActivityModal">
+                            <i class="bi bi-plus-circle"></i> Add Activity
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if community_activities %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Title</th>
+                                    <th>Description</th>
+                                    <th>Date Posted</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for activity in community_activities %}
+                                <tr>
+                                    <td class="fw-bold">{{ activity.title }}</td>
+                                    <td>
+                                        {% if activity.description %}
+                                        {{ activity.description[:50] }}{% if activity.description|length > 50 %}...{% endif %}
+                                        {% else %}
+                                        <span class="text-muted">No description</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ activity.created_at.strftime('%B %d, %Y at %I:%M %p') }}</td>
+                                    <td>
+                                        <button class="btn btn-outline-primary btn-sm me-1" 
+                                                data-activity-id="{{ activity.id }}"
+                                                data-activity-title="{{ activity.title|replace('"', '&quot;') }}"
+                                                data-activity-description="{{ (activity.description or '')|replace('"', '&quot;') }}"
+                                                onclick="editActivity(this.dataset.activityId, this.dataset.activityTitle, this.dataset.activityDescription)" 
+                                                data-bs-toggle="modal" data-bs-target="#editActivityModal" title="Edit">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button class="btn btn-outline-danger btn-sm" onclick="deleteActivity({{ activity.id }})" title="Delete">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-activity fs-1"></i>
+                        <p class="mt-3">No activities yet. Add your first activity to get started!</p>
+                        <button class="btn btn-success mt-2" data-bs-toggle="modal" data-bs-target="#addActivityModal">
+                            <i class="bi bi-plus-circle"></i> Add First Activity
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Notice Modal -->
+<div class="modal fade" id="addNoticeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add New Notice</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('add_notice') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Title</label>
+                        <input type="text" name="title" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Message</label>
+                        <textarea name="message" class="form-control" rows="4" required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Notice Type</label>
+                        <select name="notice_type" class="form-select" required>
+                            <option value="info">Info (Blue)</option>
+                            <option value="success">Success (Green)</option>
+                            <option value="warning">Warning (Yellow)</option>
+                            <option value="danger">Danger (Red)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Notice</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Notice Modal -->
+<div class="modal fade" id="editNoticeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Notice</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('edit_notice') }}">
+                <input type="hidden" name="notice_id" id="edit_notice_id">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Title</label>
+                        <input type="text" name="title" id="edit_notice_title" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Message</label>
+                        <textarea name="message" id="edit_notice_message" class="form-control" rows="4" required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Notice Type</label>
+                        <select name="notice_type" id="edit_notice_type" class="form-select" required>
+                            <option value="info">Info (Blue)</option>
+                            <option value="success">Success (Green)</option>
+                            <option value="warning">Warning (Yellow)</option>
+                            <option value="danger">Danger (Red)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Activity Modal -->
+<div class="modal fade" id="addActivityModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add New Activity</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('add_activity') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Title</label>
+                        <input type="text" name="title" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description (Optional)</label>
+                        <textarea name="description" class="form-control" rows="4"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success">Add Activity</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Activity Modal -->
+<div class="modal fade" id="editActivityModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Activity</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('edit_activity') }}">
+                <input type="hidden" name="activity_id" id="edit_activity_id">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Title</label>
+                        <input type="text" name="title" id="edit_activity_title" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description (Optional)</label>
+                        <textarea name="description" id="edit_activity_description" class="form-control" rows="4"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+.bg-gradient-info {
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+}
+
+.card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.table th {
+    border-top: none;
+    font-weight: 600;
+    color: #495057;
+}
+
+.table td {
+    vertical-align: middle;
+}
+</style>
+
+<script>
+function editNotice(id, title, message, type) {
+    document.getElementById('edit_notice_id').value = id;
+    document.getElementById('edit_notice_title').value = title.replace(/&quot;/g, '"');
+    document.getElementById('edit_notice_message').value = message.replace(/&quot;/g, '"');
+    document.getElementById('edit_notice_type').value = type;
+}
+
+function deleteNotice(id) {
+    if (confirm('Are you sure you want to delete this notice? This action cannot be undone.')) {
+        window.location.href = '{{ url_for("delete_notice", notice_id=0) }}'.replace('0', id);
+    }
+}
+
+function editActivity(id, title, description) {
+    document.getElementById('edit_activity_id').value = id;
+    document.getElementById('edit_activity_title').value = title.replace(/&quot;/g, '"');
+    document.getElementById('edit_activity_description').value = description.replace(/&quot;/g, '"');
+}
+
+function deleteActivity(id) {
+    if (confirm('Are you sure you want to delete this activity? This action cannot be undone.')) {
+        window.location.href = '{{ url_for("delete_activity", activity_id=0) }}'.replace('0', id);
+    }
+}
+</script>
+{% endblock %}
+

@@ -59,18 +59,14 @@
         </div>
         
         <div class="col-xl-3 col-md-6 mb-3">
-            <div class="card border-0 shadow-sm h-100">
+            <div class="card border-0 shadow-sm h-100" style="cursor: pointer;" onclick="window.location.href='{{ url_for('maintenance.categories') }}'">
                 <div class="card-body text-center">
                     <div class="d-inline-flex align-items-center justify-content-center bg-warning bg-opacity-10 rounded-circle mb-3" style="width: 60px; height: 60px;">
                         <i class="bi bi-tools text-warning" style="font-size: 1.5rem;"></i>
                     </div>
                     <h4 class="card-title mb-1">Maintenance</h4>
                     <p class="card-text text-muted">Report issues and track maintenance requests</p>
-                    <div class="d-flex gap-1 flex-wrap">
-                        <a href="{{ url_for('maintenance.request_maintenance') }}" class="btn btn-outline-success btn-sm">Historical Maintenance</a>
-                        <a href="{{ url_for('maintenance.by_area') }}" class="btn btn-outline-info btn-sm">By Area</a>
-                        <a href="{{ url_for('maintenance.index') }}" class="btn btn-outline-warning btn-sm">View All</a>
-                    </div>
+                    <a href="{{ url_for('maintenance.categories') }}" class="btn btn-outline-warning btn-sm w-100">View Maintenance</a>
                 </div>
             </div>
         </div>
@@ -82,8 +78,8 @@
                         <i class="bi bi-file-text text-info" style="font-size: 1.5rem;"></i>
                     </div>
                     <h4 class="card-title mb-1">Documents</h4>
-                    <p class="card-text text-muted">View bylaws, rules, and community policies</p>
-                    <a href="{{ url_for('bylaws') }}" class="btn btn-outline-info btn-sm">View Bylaws</a>
+                    <p class="card-text text-muted">Bylaws and Forms - View community documents</p>
+                    <a href="{{ url_for('bylaws') }}" class="btn btn-outline-info btn-sm w-100">View Bylaws</a>
                 </div>
             </div>
         </div>
@@ -91,130 +87,137 @@
 
     <!-- Main Content Area -->
     <div class="row">
-        <!-- Left Column -->
-        <div class="col-lg-8 mb-4">
-            <!-- Recent Activity -->
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-header bg-transparent border-0">
-                    <h5 class="card-title mb-0">
-                        <i class="bi bi-activity text-primary"></i> Recent Community Activity
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <div class="text-center py-4">
-                        <i class="bi bi-activity text-muted" style="font-size: 3rem;"></i>
-                        <h5 class="text-muted mt-3">No Recent Activity</h5>
-                        <p class="text-muted">Community activity will appear here as it happens</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <!-- Right Column -->
-        <div class="col-lg-4 mb-4">
-            <!-- Quick Actions -->
-            <div class="card border-0 shadow-sm mb-4">
-                <div class="card-header bg-transparent border-0">
-                    <h5 class="card-title mb-0">
-                        <i class="bi bi-lightning text-warning"></i> Quick Actions
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <div class="d-grid gap-2">
-                        <a href="{{ url_for('contacts') }}" class="btn btn-outline-primary">
-                            <i class="bi bi-person-plus"></i> Add Contact
-                        </a>
-                        <a href="{{ url_for('maintenance.index') }}" class="btn btn-outline-warning">
-                            <i class="bi bi-exclamation-triangle"></i> Report Issue
-                        </a>
-                        <a href="{{ url_for('clubhouse') }}" class="btn btn-outline-success">
-                            <i class="bi bi-calendar-plus"></i> Book Facility
-                        </a>
-                        {% if current_user.role in ['council', 'admin'] %}
-                        <a href="{{ url_for('admin') }}" class="btn btn-outline-info">
-                            <i class="bi bi-gear"></i> Admin Panel
-                        </a>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Community Info -->
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-transparent border-0">
-                    <h5 class="card-title mb-0">
-                        <i class="bi bi-building text-primary"></i> Community Info
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <div class="row text-center">
-                        <div class="col-6 mb-3">
-                            <div class="border-end">
-                                <h4 class="text-primary mb-1">{{ community_info.total_units or 'N/A' }}</h4>
-                                <small class="text-muted">Units</small>
-                            </div>
-                        </div>
-                        <div class="col-6 mb-3">
-                            <h4 class="text-success mb-1">{{ community_info.total_residents or 'N/A' }}</h4>
-                            <small class="text-muted">Residents</small>
-                        </div>
-                    </div>
-                    <hr>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="text-muted">Pool Status</span>
-                        <span class="badge bg-{{ 'success' if community_info.pool_status == 'Open' else 'warning' if community_info.pool_status == 'Maintenance' else 'danger' }}">
-                            {{ community_info.pool_status or 'Not set' }}
-                        </span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="text-muted">Clubhouse</span>
-                        <span class="badge bg-{{ 'success' if community_info.clubhouse_status == 'Available' else 'warning' if community_info.clubhouse_status == 'Maintenance' else 'info' }}">
-                            {{ community_info.clubhouse_status or 'Not set' }}
-                        </span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="text-muted">Maintenance</span>
-                        <span class="badge bg-{{ 'success' if (community_info.maintenance_pending or 0) == 0 else 'warning' if (community_info.maintenance_pending or 0) <= 2 else 'danger' }}">
-                            {{ community_info.maintenance_pending or 0 }} Pending
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    
-    <!-- Bottom Section -->
-    <div class="row">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm">
+        <!-- Important Notices - Left Side -->
+        <div class="col-lg-6 mb-4">
+            <div class="card border-0 shadow-sm" style="max-height: 500px;">
                 <div class="card-header bg-transparent border-0">
                     <h5 class="card-title mb-0">
                         <i class="bi bi-bell text-primary"></i> Important Notices
                     </h5>
                 </div>
+                <div class="card-body" style="max-height: 420px; overflow-y: auto; font-size: 1.3rem;">
+                    {% if important_notices %}
+                        {% for notice in important_notices[:3] %}
+                        <div class="alert alert-{{ notice.notice_type }} mb-3" style="font-size: 1.3rem;">
+                            <h5 class="alert-heading fw-bold" style="font-size: 1.5rem;">
+                                {% if notice.notice_type == 'info' %}
+                                <i class="bi bi-info-circle"></i>
+                                {% elif notice.notice_type == 'warning' %}
+                                <i class="bi bi-exclamation-triangle"></i>
+                                {% elif notice.notice_type == 'success' %}
+                                <i class="bi bi-check-circle"></i>
+                                {% elif notice.notice_type == 'danger' %}
+                                <i class="bi bi-x-circle"></i>
+                                {% endif %}
+                                {{ notice.title }}
+                            </h5>
+                            <p class="mb-2">{{ notice.message }}</p>
+                            <small class="text-muted">Posted: {{ notice.created_at.strftime('%B %d, %Y') }}</small>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center py-4 text-muted">
+                            <i class="bi bi-bell-slash fs-1"></i>
+                            <p class="mt-2">No important notices at this time.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Community Activity - Right Side -->
+        <div class="col-lg-6 mb-4">
+            <div class="card border-0 shadow-sm" style="max-height: 500px;">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-activity text-success"></i> Recent Community Activity
+                    </h5>
+                </div>
+                <div class="card-body" style="max-height: 420px; overflow-y: auto;">
+                    {% if community_activities %}
+                        {% for activity in community_activities %}
+                        <div class="d-flex align-items-start mb-3 pb-3 border-bottom">
+                            <div class="flex-shrink-0 me-3">
+                                <div class="rounded-circle bg-primary bg-opacity-10 p-2">
+                                    <i class="bi bi-star text-primary"></i>
+                                </div>
+                            </div>
+                            <div class="flex-grow-1">
+                                <h6 class="mb-1">{{ activity.title }}</h6>
+                                {% if activity.description %}
+                                <p class="text-muted mb-1 small">{{ activity.description }}</p>
+                                {% endif %}
+                                <small class="text-muted">{{ activity.created_at.strftime('%B %d, %Y at %I:%M %p') }}</small>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center py-4 text-muted">
+                            <i class="bi bi-activity fs-1"></i>
+                            <p class="mt-2">No recent community activity.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Second Row - Community Info -->
+    <div class="row">
+        <div class="col-lg-12 mb-4">
+            <!-- Community Info -->
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-building text-primary"></i> Community Info
+                        </h5>
+                        {% if current_user.role in ['council', 'admin'] %}
+                        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editCommunityInfoModal">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
                 <div class="card-body">
-                    <div class="alert alert-info mb-3">
-                        <h6 class="alert-heading">
-                            <i class="bi bi-info-circle"></i> Annual General Meeting
-                        </h6>
-                        <p class="mb-2">The AGM will be held on <strong>December 15th, 2024</strong> at 7:00 PM in the clubhouse. All residents are encouraged to attend.</p>
-                        <small class="text-muted">Posted: November 1, 2024</small>
-                    </div>
-                    
-                    <div class="alert alert-warning mb-3">
-                        <h6 class="alert-heading">
-                            <i class="bi bi-exclamation-triangle"></i> Pool Maintenance
-                        </h6>
-                        <p class="mb-2">The pool will be closed for maintenance from <strong>December 10-12, 2024</strong>. We apologize for any inconvenience.</p>
-                        <small class="text-muted">Posted: November 28, 2024</small>
-                    </div>
-                    
-                    <div class="alert alert-success">
-                        <h6 class="alert-heading">
-                            <i class="bi bi-check-circle"></i> New Security System
-                        </h6>
-                        <p class="mb-2">Enhanced security cameras have been installed throughout the property. Your safety is our priority.</p>
-                        <small class="text-muted">Posted: November 20, 2024</small>
+                    <div class="row">
+                        <div class="col-md-3 mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <strong class="text-primary">Phase 1</strong>
+                                <span class="badge bg-primary">{{ community_info.phase1_units or 40 }} units</span>
+                            </div>
+                            {% if community_info.phase1_info %}
+                            <small class="text-muted">{{ community_info.phase1_info }}</small>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-3 mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <strong class="text-success">Phase 2</strong>
+                                <span class="badge bg-success">{{ community_info.phase2_units or 40 }} units</span>
+                            </div>
+                            {% if community_info.phase2_info %}
+                            <small class="text-muted">{{ community_info.phase2_info }}</small>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-3 mb-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="text-muted">Clubhouse</span>
+                                <span class="badge bg-{{ 'success' if community_info.clubhouse_status == 'Available' else 'warning' if community_info.clubhouse_status == 'Maintenance' else 'info' }}">
+                                    {{ community_info.clubhouse_status or 'Not set' }}
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-3 mb-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="text-muted">Maintenance</span>
+                                <span class="badge bg-{{ 'success' if (community_info.maintenance_pending or 0) == 0 else 'warning' if (community_info.maintenance_pending or 0) <= 2 else 'danger' }}">
+                                    {{ community_info.maintenance_pending or 0 }} Pending
+                                </span>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -276,4 +279,169 @@
     box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
 }
 </style>
+
+<!-- Add Notice Modal -->
+<div class="modal fade" id="addNoticeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">Add Important Notice</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('add_notice') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Notice Type *</label>
+                        <select class="form-select" name="notice_type" required>
+                            <option value="info">Info (Blue)</option>
+                            <option value="success">Success (Green)</option>
+                            <option value="warning">Warning (Yellow)</option>
+                            <option value="danger">Urgent (Red)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Title *</label>
+                        <input type="text" class="form-control" name="title" required placeholder="e.g., Annual General Meeting">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Message *</label>
+                        <textarea class="form-control" name="message" rows="4" required placeholder="Enter the notice message..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle"></i> Add Notice
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Community Info Modal -->
+<div class="modal fade" id="editCommunityInfoModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">Edit Community Information</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('update_community_info_dashboard') }}">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Phase 1 Units</label>
+                            <input type="number" class="form-control" name="phase1_units" value="{{ community_info.phase1_units or 40 }}">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Phase 2 Units</label>
+                            <input type="number" class="form-control" name="phase2_units" value="{{ community_info.phase2_units or 40 }}">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Phase 1 Information</label>
+                        <textarea class="form-control" name="phase1_info" rows="2" placeholder="Additional information about Phase 1...">{{ community_info.phase1_info or '' }}</textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Phase 2 Information</label>
+                        <textarea class="form-control" name="phase2_info" rows="2" placeholder="Additional information about Phase 2...">{{ community_info.phase2_info or '' }}</textarea>
+                    </div>
+                    
+                    <hr>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Clubhouse Status</label>
+                            <select class="form-select" name="clubhouse_status">
+                                <option value="Available" {% if community_info.clubhouse_status == 'Available' %}selected{% endif %}>Available</option>
+                                <option value="Booked" {% if community_info.clubhouse_status == 'Booked' %}selected{% endif %}>Booked</option>
+                                <option value="Maintenance" {% if community_info.clubhouse_status == 'Maintenance' %}selected{% endif %}>Maintenance</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Pending Maintenance</label>
+                            <input type="number" class="form-control" name="maintenance_pending" value="{{ community_info.maintenance_pending or 0 }}">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle"></i> Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Activity Modal -->
+<div class="modal fade" id="addActivityModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">Add Community Activity</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('add_activity') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Activity Type *</label>
+                        <select class="form-select" name="activity_type" required>
+                            <option value="general">General</option>
+                            <option value="event">Event</option>
+                            <option value="meeting">Meeting</option>
+                            <option value="announcement">Announcement</option>
+                            <option value="maintenance_completed">Maintenance Completed</option>
+                            <option value="improvement">Improvement</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Title *</label>
+                        <input type="text" class="form-control" name="title" required placeholder="e.g., Community BBQ Event">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-control" name="description" rows="3" placeholder="Optional details about this activity..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-check-circle"></i> Add Activity
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function deleteNotice(noticeId) {
+    if (confirm('Are you sure you want to delete this notice?')) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/delete_notice/${noticeId}`;
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+
+function deleteActivity(activityId) {
+    if (confirm('Are you sure you want to delete this activity?')) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/delete_activity/${activityId}`;
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+</script>
 {% endblock %}

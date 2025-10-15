@@ -2,6 +2,109 @@
 
 {% block title %}{{ document.title }} - Avondale Strata Portal{% endblock %}
 
+{% block head %}
+<style>
+/* Enhanced font scaling for document content - MUCH LARGER for readability */
+#documentZoomableContent {
+    font-size: 20px; /* Increased base font size from 16px */
+    line-height: 1.8;
+}
+
+#documentZoomableContent h1, #documentZoomableContent .h1 {
+    font-size: 3rem;
+    font-weight: 700;
+    margin-bottom: 1.5rem;
+}
+
+#documentZoomableContent h2, #documentZoomableContent .h2 {
+    font-size: 2.5rem;
+    font-weight: 600;
+    margin-bottom: 1.25rem;
+}
+
+#documentZoomableContent h3, #documentZoomableContent .h3 {
+    font-size: 2rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+}
+
+#documentZoomableContent h4, #documentZoomableContent .h4 {
+    font-size: 1.75rem;
+    font-weight: 500;
+    margin-bottom: 0.75rem;
+}
+
+#documentZoomableContent h5, #documentZoomableContent .h5 {
+    font-size: 1.5rem;
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+}
+
+#documentZoomableContent h6, #documentZoomableContent .h6 {
+    font-size: 1.25rem;
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+}
+
+#documentZoomableContent p {
+    font-size: 1.25rem; /* Much larger paragraphs - was 1rem */
+    line-height: 1.8;
+    margin-bottom: 1.25rem;
+}
+
+#documentZoomableContent .text-muted {
+    font-size: 1.1rem; /* Larger muted text */
+}
+
+#documentZoomableContent .badge {
+    font-size: 1.1rem; /* Larger badges */
+    padding: 0.5rem 1rem;
+}
+
+#documentZoomableContent .btn {
+    font-size: 1.15rem; /* Larger buttons */
+    padding: 0.6rem 1.2rem;
+}
+
+/* Larger list items */
+#documentZoomableContent ul,
+#documentZoomableContent ol {
+    font-size: 1.25rem;
+    line-height: 1.8;
+}
+
+#documentZoomableContent li {
+    margin-bottom: 0.75rem;
+}
+
+/* Larger table text */
+#documentZoomableContent table {
+    font-size: 1.2rem;
+}
+
+#documentZoomableContent th,
+#documentZoomableContent td {
+    padding: 1rem;
+}
+
+/* Larger code/pre blocks */
+#documentZoomableContent code,
+#documentZoomableContent pre {
+    font-size: 1.15rem;
+}
+
+/* Ensure iframe content also scales */
+#documentZoomableContent iframe {
+    transform-origin: top left;
+}
+
+/* Make sure all text elements are responsive */
+#documentZoomableContent * {
+    box-sizing: border-box;
+}
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="container-fluid">
     <!-- Navigation Header -->
@@ -54,7 +157,7 @@
                     </a>
                     {% endif %}
                     {% if current_user.role in ['council', 'admin'] %}
-                    <button class="btn btn-danger btn-sm" onclick="deleteDocument({{ document.id }}, '{{ document.title }}')">
+                    <button class="btn btn-danger btn-sm" data-doc-id="{{ document.id }}" data-doc-title="{{ document.title|e }}" onclick="deleteDocument(this.dataset.docId, this.dataset.docTitle)">
                         <i class="bi bi-trash"></i> Delete
                     </button>
                     {% endif %}
@@ -62,6 +165,9 @@
             </div>
         </div>
     </div>
+
+    <!-- Start of zoomable document content -->
+    <div id="documentZoomableContent" style="transform-origin: top center;">
 
     <!-- PDF Viewer -->
     {% if document.file_name and document.file_type == 'application/pdf' %}
@@ -123,14 +229,23 @@
                     </h5>
                 </div>
                 <div class="card-body">
-                    <div class="border rounded p-4 bg-light">
-                        <p class="text-muted">This document contains only text content. No file is attached.</p>
+                    <div class="border rounded p-4 bg-light" style="font-size: 1.1rem; line-height: 1.8;">
+                        {% if document.content %}
+                            <div style="white-space: pre-wrap; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+                                {{ document.content }}
+                            </div>
+                        {% else %}
+                            <p class="text-muted" style="font-size: 1rem;">This document contains only text content. No file is attached.</p>
+                        {% endif %}
                     </div>
                 </div>
             </div>
         </div>
     </div>
     {% endif %}
+
+    </div>
+    <!-- End of zoomable document content -->
 
 </div>
 

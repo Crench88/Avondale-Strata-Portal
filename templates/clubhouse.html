@@ -29,9 +29,6 @@
                     <a href="{{ url_for('rv_rentals') }}" class="btn btn-outline-warning">
                         <i class="bi bi-truck"></i> RV Rentals
                     </a>
-                    <a href="{{ url_for('clubhouse.maintenance') }}" class="btn btn-outline-danger">
-                        <i class="bi bi-tools"></i> Maintenance
-                    </a>
                 </div>
             </div>
         </div>
@@ -209,52 +206,6 @@
                         </button>
                     </div>
                     {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Maintenance Section -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-transparent border-0">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h5 class="card-title mb-0">
-                            <i class="bi bi-tools text-danger"></i> Clubhouse Maintenance
-                        </h5>
-                        <div class="d-flex gap-2">
-                            <a href="{{ url_for('clubhouse.maintenance_report') }}" class="btn btn-danger btn-sm">
-                                <i class="bi bi-exclamation-triangle"></i> Report Issue
-                            </a>
-                            <a href="{{ url_for('clubhouse.maintenance') }}" class="btn btn-outline-danger btn-sm">
-                                <i class="bi bi-list-ul"></i> View All
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-8">
-                            <p class="text-muted mb-2">Report any maintenance issues or problems with the clubhouse facilities.</p>
-                            <ul class="list-unstyled mb-0">
-                                <li><i class="bi bi-check-circle text-success me-2"></i> Electrical or plumbing issues</li>
-                                <li><i class="bi bi-check-circle text-success me-2"></i> Heating, ventilation, or air conditioning problems</li>
-                                <li><i class="bi bi-check-circle text-success me-2"></i> Kitchen appliances or equipment malfunctions</li>
-                                <li><i class="bi bi-check-circle text-success me-2"></i> Structural damage or safety concerns</li>
-                            </ul>
-                        </div>
-                        <div class="col-md-4 text-center">
-                            <div class="d-grid gap-2">
-                                <a href="{{ url_for('clubhouse.maintenance_report') }}" class="btn btn-danger">
-                                    <i class="bi bi-plus-circle"></i> Report New Issue
-                                </a>
-                                <a href="{{ url_for('clubhouse.maintenance') }}" class="btn btn-outline-secondary">
-                                    <i class="bi bi-list-ul"></i> View Maintenance History
-                                </a>
-                            </div>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>

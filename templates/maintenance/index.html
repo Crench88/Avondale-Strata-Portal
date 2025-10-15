@@ -15,17 +15,11 @@
                     <p class="text-muted mb-0">Track and manage maintenance requests</p>
                 </div>
                 <div class="d-flex gap-2">
-                    <a href="{{ url_for('maintenance.paint_colors_index') }}" class="btn btn-outline-primary">
-                        <i class="bi bi-palette"></i> Paint Colors
-                    </a>
-                    <a href="{{ url_for('maintenance.by_area') }}" class="btn btn-outline-info">
-                        <i class="bi bi-geo-alt"></i> By Area
-                    </a>
-                    <a href="{{ url_for('maintenance.request_maintenance') }}" class="btn btn-success">
-                        <i class="bi bi-plus-circle"></i> Historical Maintenance
+                    <a href="{{ url_for('maintenance.categories') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left"></i> Back to Maintenance
                     </a>
                     <a href="{{ url_for('maintenance.report') }}" class="btn btn-warning">
-                        <i class="bi bi-clipboard"></i> Add Maint Record
+                        <i class="bi bi-plus-circle"></i> Add Record
                     </a>
                 </div>
             </div>
@@ -109,7 +103,7 @@
                                         {% if log.year %}
                                             <span class="badge bg-secondary">{{ log.year }}</span>
                                         {% else %}
-                                            <span class="badge bg-success">{{ log.reported_at.year }}</span>
+                                            <span class="badge bg-secondary">{{ log.reported_at.year }}</span>
                                         {% endif %}
                                     </td>
                                     <td>

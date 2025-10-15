@@ -28,6 +28,7 @@ from flask_sqlalchemy import SQLAlchemy  # Database management
 from flask_login import LoginManager, login_user, login_required, logout_user, current_user, UserMixin  # User session management
 from datetime import datetime  # Date and time handling
 import os  # Operating system functions (file paths, etc.)
+from forms import AssumptionLetterForm, UtilityDocumentForm  # Form classes
 import tempfile  # Temporary file creation
 import uuid  # Unique identifier generation
 from werkzeug.utils import secure_filename  # Secure file name handling
@@ -179,7 +180,7 @@ ALLOWED_EXTENSIONS = {
 
 # Store configuration in Flask app
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
-app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # Maximum file size: 16 megabytes
+app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024  # Maximum file size: 500 megabytes
 
 # Create the upload folder if it doesn't exist yet
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -299,12 +300,115 @@ class Bylaw(db.Model):
     title = db.Column(db.String(200), nullable=False)  # Title of the bylaw (required)
     content = db.Column(db.Text, nullable=False)  # Text content description (required)
     category = db.Column(db.String(50))  # Category (e.g., 'Parking', 'Pets', optional)
+    form_subcategory = db.Column(db.String(50))  # Subcategory for forms (e.g., 'clubhouse', 'rv_rental')
     effective_date = db.Column(db.Date)  # When the bylaw takes effect (optional)
     file_name = db.Column(db.String(255))  # Original filename when uploaded
     file_path = db.Column(db.String(500))  # Legacy: old file path (being phased out)
     file_size = db.Column(db.Integer)  # Size of file in bytes
     file_type = db.Column(db.String(100))  # MIME type (e.g., 'application/pdf')
     file_data = db.Column(db.LargeBinary)  # Actual file content stored as binary data
+    created_at = db.Column(db.DateTime, default=datetime.now)  # When record was created
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)  # Last modification time
+
+class FormCategory(db.Model):
+    """
+    FormCategory Model - Stores form categories/types.
+    
+    This model stores the different types of forms that can be managed
+    (clubhouse, rv_rental, maintenance_request, etc.).
+    
+    Table name: form_category
+    """
+    id = db.Column(db.Integer, primary_key=True)  # Unique ID for each category
+    category_key = db.Column(db.String(50), nullable=False, unique=True)  # Internal key (e.g., 'clubhouse')
+    category_name = db.Column(db.String(100), nullable=False)  # Display name (e.g., 'Clubhouse Forms')
+    category_description = db.Column(db.Text)  # Description of what this category covers
+    icon = db.Column(db.String(50), default='file-earmark')  # Bootstrap icon name
+    sort_order = db.Column(db.Integer, default=0)  # Order for display
+    is_active = db.Column(db.Boolean, default=True)  # Whether category is currently active
+    created_at = db.Column(db.DateTime, default=datetime.now)  # When record was created
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)  # Last modification time
+
+class AssumptionLetterCategory(db.Model):
+    """
+    AssumptionLetterCategory Model - Stores assumption letter categories.
+    
+    This model stores the different categories of assumption letters
+    that can be created for new property owners.
+    
+    Table name: assumption_letter_category
+    """
+    id = db.Column(db.Integer, primary_key=True)  # Unique ID for each category
+    category_key = db.Column(db.String(50), nullable=False, unique=True)  # Internal key (e.g., 'introduction')
+    category_name = db.Column(db.String(100), nullable=False)  # Display name (e.g., '1. Introduction')
+    category_description = db.Column(db.Text)  # Description of what this category covers
+    sort_order = db.Column(db.Integer, default=0)  # Order for display
+    is_active = db.Column(db.Boolean, default=True)  # Whether category is currently active
+    created_at = db.Column(db.DateTime, default=datetime.now)  # When record was created
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)  # Last modification time
+
+class AssumptionLetter(db.Model):
+    """
+    AssumptionLetter Model - Stores assumption letters for new property owners.
+    
+    This model stores assumption letters that are provided to new owners
+    when they purchase a unit in the strata community.
+    
+    Table name: assumption_letter
+    """
+    id = db.Column(db.Integer, primary_key=True)  # Unique ID for each letter
+    unit_number = db.Column(db.String(10))  # Unit number this assumption is for
+    letter_title = db.Column(db.String(200), nullable=False)  # Title of the letter
+    letter_category = db.Column(db.String(50), nullable=False)  # Category (introduction, property_info, etc.)
+    letter_content = db.Column(db.Text, nullable=False)  # Full content of the letter
+    description = db.Column(db.Text)  # Brief description of the assumption letter
+    file_path = db.Column(db.String(500))  # Path to uploaded file
+    file_name = db.Column(db.String(255))  # Original filename when uploaded
+    file_size = db.Column(db.Integer)  # Size of file in bytes
+    file_type = db.Column(db.String(100))  # MIME type (e.g., 'application/pdf')
+    file_data = db.Column(db.LargeBinary)  # Actual file content stored as binary data
+    effective_date = db.Column(db.Date)  # When the letter takes effect
+    is_active = db.Column(db.Boolean, default=True)  # Whether letter is currently active
+    created_at = db.Column(db.DateTime, default=datetime.now)  # When record was created
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)  # Last modification time
+
+class UtilityDocumentCategory(db.Model):
+    """
+    UtilityDocumentCategory Model - Stores utility document categories.
+    
+    This model stores the different categories of utility documentation
+    that can be managed (BC Hydro, Telus, BC Gas, Water Shutoff locations).
+    
+    Table name: utility_document_category
+    """
+    id = db.Column(db.Integer, primary_key=True)  # Unique ID for each category
+    category_key = db.Column(db.String(50), nullable=False, unique=True)  # Internal key (e.g., 'bc_hydro')
+    category_name = db.Column(db.String(100), nullable=False)  # Display name (e.g., 'BC Hydro')
+    category_description = db.Column(db.Text)  # Description of what this category covers
+    sort_order = db.Column(db.Integer, default=0)  # Order for display
+    is_active = db.Column(db.Boolean, default=True)  # Whether category is currently active
+    created_at = db.Column(db.DateTime, default=datetime.now)  # When record was created
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)  # Last modification time
+
+class UtilityDocument(db.Model):
+    """
+    UtilityDocument Model - Stores utility documentation files.
+    
+    This model stores utility documentation that is provided for
+    maintenance and operational purposes (BC Hydro, Telus, BC Gas, etc.).
+    
+    Table name: utility_document
+    """
+    id = db.Column(db.Integer, primary_key=True)  # Unique ID for each document
+    document_title = db.Column(db.String(200), nullable=False)  # Title of the document
+    document_category = db.Column(db.String(50), nullable=False)  # Category (bc_hydro, telus, etc.)
+    document_description = db.Column(db.Text)  # Description of the document
+    file_name = db.Column(db.String(255))  # Original filename when uploaded
+    file_size = db.Column(db.Integer)  # Size of file in bytes
+    file_type = db.Column(db.String(100))  # MIME type (e.g., 'application/pdf')
+    file_data = db.Column(db.LargeBinary)  # Actual file content stored as binary data
+    effective_date = db.Column(db.Date)  # When the document takes effect
+    is_active = db.Column(db.Boolean, default=True)  # Whether document is currently active
     created_at = db.Column(db.DateTime, default=datetime.now)  # When record was created
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)  # Last modification time
 
@@ -397,8 +501,7 @@ class MaintenanceLog(db.Model):
     Table name: maintenance_log
     
     Status values:
-    - 'open': Newly reported, not yet addressed
-    - 'in_progress': Work is being done
+    - 'new': Newly reported, not yet addressed
     - 'completed': Issue has been resolved
     """
     __tablename__ = 'maintenance_log'
@@ -407,7 +510,7 @@ class MaintenanceLog(db.Model):
     description = db.Column(db.Text, nullable=False)  # Detailed description of the issue
     reported_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)  # Who reported it (user ID)
     priority = db.Column(db.String(20), default='medium')  # Urgency level (medium, high, urgent)
-    status = db.Column(db.String(20), default='open')  # Current status (open, in_progress, completed)
+    status = db.Column(db.String(20), default='new')  # Current status (new, in_progress, completed)
     reported_at = db.Column(db.DateTime, default=datetime.now)  # When it was reported
     completed_at = db.Column(db.DateTime)  # When work was completed (optional)
     cost = db.Column(db.Float)  # Cost of repairs (optional)
@@ -418,15 +521,41 @@ class MaintenanceLog(db.Model):
     # Usage: log.reporter will give you the User object who reported this issue
     reporter = db.relationship('User', backref='maintenance_reports')
 
+# ActiveMaintenanceRequest model for current/active maintenance requests
+class ActiveMaintenanceRequest(db.Model):
+    """
+    ActiveMaintenanceRequest Model - Stores current/active maintenance requests.
+    
+    This table is separate from MaintenanceLog and only contains requests
+    that are currently pending or in progress (not completed).
+    
+    Table name: active_maintenance_request
+    """
+    __tablename__ = 'active_maintenance_request'
+    id = db.Column(db.Integer, primary_key=True)  # Unique ID for each active request
+    area = db.Column(db.String(100), nullable=False)  # Which area (main_hall, kitchen, etc.)
+    description = db.Column(db.Text, nullable=False)  # Detailed description of the issue
+    reported_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)  # Who reported it
+    priority = db.Column(db.String(20), default='medium')  # Urgency level (low, medium, high, urgent)
+    status = db.Column(db.String(20), default='pending')  # Current status (pending, in_progress)
+    reported_at = db.Column(db.DateTime, default=datetime.now)  # When it was reported
+    assigned_to = db.Column(db.String(100))  # Who is assigned to work on it
+    contact_info = db.Column(db.String(200))  # Contact information for follow-up
+    notes = db.Column(db.Text)  # Additional notes or updates
+    
+    # Relationships
+    reporter = db.relationship('User', backref='active_maintenance_reports')
+
 # MaintenanceImage model for maintenance images  
 class MaintenanceImage(db.Model):
     __tablename__ = 'maintenance_image'
     id = db.Column(db.Integer, primary_key=True)
     maintenance_log_id = db.Column(db.Integer, db.ForeignKey('maintenance_log.id'), nullable=False)
-    filename = db.Column(db.String(255), nullable=False)
     original_filename = db.Column(db.String(255), nullable=False)
-    upload_date = db.Column(db.DateTime, default=datetime.now)
     file_size = db.Column(db.Integer)
+    file_type = db.Column(db.String(100))  # MIME type (e.g., 'image/jpeg')
+    file_data = db.Column(db.LargeBinary)  # Actual file content stored as binary data
+    upload_date = db.Column(db.DateTime, default=datetime.now)
     
     # Relationship
     maintenance_log = db.relationship('MaintenanceLog', backref=db.backref('images', lazy=True, cascade='all, delete-orphan'))
@@ -436,10 +565,11 @@ class PropertyChangeImage(db.Model):
     __tablename__ = 'property_change_image'
     id = db.Column(db.Integer, primary_key=True)
     property_change_id = db.Column(db.Integer, db.ForeignKey('common_property_changes.id'), nullable=False)
-    filename = db.Column(db.String(255), nullable=False)
     original_filename = db.Column(db.String(255), nullable=False)
-    upload_date = db.Column(db.DateTime, default=datetime.now)
     file_size = db.Column(db.Integer)
+    file_type = db.Column(db.String(100))  # MIME type (e.g., 'image/jpeg')
+    file_data = db.Column(db.LargeBinary)  # Actual file content stored as binary data
+    upload_date = db.Column(db.DateTime, default=datetime.now)
     
     # Relationship
     property_change = db.relationship('CommonPropertyChanges', backref='images')
@@ -449,6 +579,7 @@ class Contact(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False)
     role = db.Column(db.String(50), nullable=True)
+    ref = db.Column(db.String(10), default='')  # Reference field (e.g., 'P' for preferred contractors)
     company_name = db.Column(db.String(100), default='')
     email = db.Column(db.String(120))
     phone = db.Column(db.String(20))
@@ -462,6 +593,9 @@ class Contact(db.Model):
     is_emergency_contact = db.Column(db.Boolean, default=False)
     emergency_contact_info = db.Column(db.Text, default='')
     contact_type = db.Column(db.String(20), default='business')  # 'resident' or 'business'
+    co_insurance_policy = db.Column(db.String(100), default='')  # Insurance company policy
+    policy_number = db.Column(db.String(50), default='')  # Policy number
+    worksafe_number = db.Column(db.String(50), default='')  # WorkSafe number
     created_at = db.Column(db.DateTime, default=datetime.now)
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
 
@@ -480,6 +614,33 @@ class ContactTrade(db.Model):
     is_active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.now)
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+
+class ContactRef(db.Model):
+    """Reference/status codes for contacts (e.g., 'P' for preferred contractor)"""
+    __tablename__ = 'contact_ref'
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(10), unique=True, nullable=False)  # e.g., 'P'
+    name = db.Column(db.String(50), nullable=False)  # e.g., 'Preferred Contractor'
+    description = db.Column(db.String(200))
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+
+# Contractor Contract model
+class ContractorContract(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    contact_id = db.Column(db.Integer, db.ForeignKey('contact.id'), nullable=False)
+    contract_name = db.Column(db.String(200), nullable=False)
+    original_filename = db.Column(db.String(255), nullable=False)
+    file_size = db.Column(db.Integer)
+    file_type = db.Column(db.String(100))  # MIME type (e.g., 'application/pdf')
+    file_data = db.Column(db.LargeBinary)  # Actual file content stored as binary data
+    uploaded_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    uploaded_at = db.Column(db.DateTime, default=datetime.now)
+    
+    # Relationships
+    contact = db.relationship('Contact', backref=db.backref('contracts', lazy=True))
+    uploader = db.relationship('User', backref=db.backref('uploaded_contracts', lazy=True))
 
 # Maintenance model
 class Maintenance(db.Model):
@@ -573,6 +734,10 @@ class CommunityInfo(db.Model):
     community_name = db.Column(db.String(200), nullable=False, default="Avondale Strata")
     total_units = db.Column(db.Integer, default=24)
     total_residents = db.Column(db.Integer, default=18)
+    phase1_units = db.Column(db.Integer, default=40)
+    phase2_units = db.Column(db.Integer, default=40)
+    phase1_info = db.Column(db.Text)
+    phase2_info = db.Column(db.Text)
     pool_status = db.Column(db.String(50), default="Open")  # Open, Closed, Maintenance
     clubhouse_status = db.Column(db.String(50), default="Available")  # Available, Booked, Maintenance
     maintenance_pending = db.Column(db.Integer, default=0)
@@ -610,6 +775,23 @@ class CommunityActivity(db.Model):
     
     def __repr__(self):
         return f'<CommunityActivity {self.activity_type}: {self.title}>'
+
+class ImportantNotice(db.Model):
+    """Model for important notices displayed on dashboard"""
+    __tablename__ = 'important_notice'
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    notice_type = db.Column(db.String(20), default='info')  # info, warning, success, danger
+    is_active = db.Column(db.Boolean, default=True)
+    created_by = db.Column(db.Integer, db.ForeignKey('user.id'))
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+    
+    user = db.relationship('User', backref='notices')
+    
+    def __repr__(self):
+        return f'<ImportantNotice {self.title}>'
 
 class CommonPropertyChanges(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -692,17 +874,17 @@ def index():
     
     This is the first page users see when they visit the site.
     - If user is NOT logged in: redirect to login page
-    - If user IS logged in: show welcome page
+    - If user IS logged in: redirect to dashboard (working screen)
     
     Returns:
-        redirect to login OR render index.html template
+        redirect to login OR redirect to dashboard
     """
     if not current_user.is_authenticated:
         # User not logged in - send them to login page
         return redirect(url_for('login'))
     else:
-        # User is logged in - show welcome page
-        return render_template('index.html')
+        # User is logged in - go directly to working screen (dashboard)
+        return redirect(url_for('dashboard'))
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
@@ -772,7 +954,266 @@ def dashboard():
         db.session.add(community_info)
         db.session.commit()
     
-    return render_template('dashboard.html', community_info=community_info)
+    # Get active important notices
+    important_notices = ImportantNotice.query.filter_by(is_active=True).order_by(
+        ImportantNotice.created_at.desc()
+    ).all()
+    
+    # Get recent community activities
+    community_activities = CommunityActivity.query.order_by(
+        CommunityActivity.created_at.desc()
+    ).limit(10).all()
+    
+    return render_template('dashboard.html', 
+                         community_info=community_info,
+                         important_notices=important_notices,
+                         community_activities=community_activities)
+
+@app.route('/add_notice', methods=['POST'])
+@login_required
+def add_notice():
+    """Add a new important notice"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    try:
+        title = request.form.get('title', '').strip()
+        message = request.form.get('message', '').strip()
+        notice_type = request.form.get('notice_type', 'info').strip()
+        
+        if not title or not message:
+            flash('Title and message are required.', 'danger')
+            return redirect(url_for('dashboard'))
+        
+        notice = ImportantNotice(
+            title=title,
+            message=message,
+            notice_type=notice_type,
+            created_by=current_user.id,
+            is_active=True
+        )
+        
+        db.session.add(notice)
+        db.session.commit()
+        
+        flash('Important notice added successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error adding notice: {str(e)}', 'danger')
+    
+    return redirect(url_for('dashboard'))
+
+@app.route('/delete_notice/<int:notice_id>', methods=['GET', 'POST'])
+@login_required
+def delete_notice(notice_id):
+    """Delete an important notice"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    try:
+        notice = ImportantNotice.query.get_or_404(notice_id)
+        db.session.delete(notice)
+        db.session.commit()
+        
+        flash('Notice deleted successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error deleting notice: {str(e)}', 'danger')
+    
+    # Check if request came from manage_dashboard
+    referrer = request.referrer
+    if referrer and 'manage_dashboard' in referrer:
+        return redirect(url_for('manage_dashboard'))
+    return redirect(url_for('dashboard'))
+
+@app.route('/update_community_info_dashboard', methods=['POST'])
+@login_required
+def update_community_info_dashboard():
+    """Update community information from dashboard"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    try:
+        community_info = CommunityInfo.query.first()
+        if not community_info:
+            community_info = CommunityInfo()
+            db.session.add(community_info)
+        
+        # Update phase information
+        phase1_units = request.form.get('phase1_units', '').strip()
+        phase2_units = request.form.get('phase2_units', '').strip()
+        
+        if phase1_units:
+            community_info.phase1_units = int(phase1_units)
+        if phase2_units:
+            community_info.phase2_units = int(phase2_units)
+        
+        community_info.phase1_info = request.form.get('phase1_info', '').strip()
+        community_info.phase2_info = request.form.get('phase2_info', '').strip()
+        
+        # Update status fields
+        community_info.clubhouse_status = request.form.get('clubhouse_status', 'Available')
+        
+        maintenance_pending = request.form.get('maintenance_pending', '').strip()
+        if maintenance_pending:
+            community_info.maintenance_pending = int(maintenance_pending)
+        
+        community_info.updated_at = datetime.now()
+        
+        db.session.commit()
+        flash('Community information updated successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error updating community info: {str(e)}', 'danger')
+    
+    return redirect(url_for('dashboard'))
+
+@app.route('/add_activity', methods=['POST'])
+@login_required
+def add_activity():
+    """Add a new community activity"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    try:
+        title = request.form.get('title', '').strip()
+        description = request.form.get('description', '').strip()
+        activity_type = request.form.get('activity_type', 'general').strip()
+        
+        if not title:
+            flash('Title is required.', 'danger')
+            return redirect(url_for('dashboard'))
+        
+        activity = CommunityActivity(
+            title=title,
+            description=description,
+            activity_type=activity_type,
+            user_id=current_user.id
+        )
+        
+        db.session.add(activity)
+        db.session.commit()
+        
+        flash('Community activity added successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error adding activity: {str(e)}', 'danger')
+    
+    return redirect(url_for('dashboard'))
+
+@app.route('/delete_activity/<int:activity_id>', methods=['GET', 'POST'])
+@login_required
+def delete_activity(activity_id):
+    """Delete a community activity"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    try:
+        activity = CommunityActivity.query.get_or_404(activity_id)
+        db.session.delete(activity)
+        db.session.commit()
+        
+        flash('Activity deleted successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error deleting activity: {str(e)}', 'danger')
+    
+    # Check if request came from manage_dashboard
+    referrer = request.referrer
+    if referrer and 'manage_dashboard' in referrer:
+        return redirect(url_for('manage_dashboard'))
+    return redirect(url_for('dashboard'))
+
+@app.route('/manage_dashboard')
+@login_required
+def manage_dashboard():
+    """Dashboard management page for editing notices and activities"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    # Get all notices and activities
+    important_notices = ImportantNotice.query.filter_by(is_active=True).order_by(ImportantNotice.created_at.desc()).all()
+    community_activities = CommunityActivity.query.order_by(CommunityActivity.created_at.desc()).all()
+    
+    return render_template('manage_dashboard.html',
+                         important_notices=important_notices,
+                         community_activities=community_activities)
+
+@app.route('/edit_notice', methods=['POST'])
+@login_required
+def edit_notice():
+    """Edit an existing important notice"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    try:
+        notice_id = request.form.get('notice_id')
+        title = request.form.get('title', '').strip()
+        message = request.form.get('message', '').strip()
+        notice_type = request.form.get('notice_type', 'info').strip()
+        
+        if not title or not message:
+            flash('Title and message are required.', 'danger')
+            return redirect(url_for('manage_dashboard'))
+        
+        notice = ImportantNotice.query.get_or_404(notice_id)
+        notice.title = title
+        notice.message = message
+        notice.notice_type = notice_type
+        notice.updated_at = datetime.now()
+        
+        db.session.commit()
+        
+        flash('Notice updated successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error updating notice: {str(e)}', 'danger')
+    
+    return redirect(url_for('manage_dashboard'))
+
+@app.route('/edit_activity', methods=['POST'])
+@login_required
+def edit_activity():
+    """Edit an existing community activity"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    
+    try:
+        activity_id = request.form.get('activity_id')
+        title = request.form.get('title', '').strip()
+        description = request.form.get('description', '').strip()
+        
+        if not title:
+            flash('Title is required.', 'danger')
+            return redirect(url_for('manage_dashboard'))
+        
+        activity = CommunityActivity.query.get_or_404(activity_id)
+        activity.title = title
+        activity.description = description
+        
+        db.session.commit()
+        
+        flash('Activity updated successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error updating activity: {str(e)}', 'danger')
+    
+    return redirect(url_for('manage_dashboard'))
 
 @app.route('/contacts')
 @login_required
@@ -783,22 +1224,24 @@ def contacts():
         Contact.name.asc()
     ).all()
     
-    # Get business contacts sorted by name
-    business_contacts = Contact.query.filter_by(contact_type='business').order_by(Contact.name).all()
+    # Get business contacts sorted by company name alphabetically
+    business_contacts = Contact.query.filter_by(contact_type='business').order_by(Contact.company_name.asc().nullslast()).all()
     
     # Get legacy contacts (without contact_type set) sorted by name
     legacy_contacts = Contact.query.filter(Contact.contact_type.is_(None)).order_by(Contact.name).all()
     
-    # Get active categories and trades for dropdowns
+    # Get active categories, trades, and ref codes for dropdowns
     categories = ContactCategory.query.filter_by(is_active=True).order_by(ContactCategory.name).all()
     trades = ContactTrade.query.filter_by(is_active=True).order_by(ContactTrade.name).all()
+    refs = ContactRef.query.filter_by(is_active=True).order_by(ContactRef.code).all()
     
     return render_template('contacts.html', 
                          residents=residents, 
                          business_contacts=business_contacts,
                          legacy_contacts=legacy_contacts,
                          categories=categories,
-                         trades=trades)
+                         trades=trades,
+                         refs=refs)
 
 @app.route('/add_contact', methods=['POST'])
 @login_required
@@ -810,6 +1253,7 @@ def add_contact():
     try:
         name = request.form.get('name')
         role = request.form.get('role')
+        ref = request.form.get('ref', '')
         company_name = request.form.get('company_name', '')
         email = request.form.get('email')
         phone = request.form.get('phone')
@@ -823,6 +1267,9 @@ def add_contact():
         is_emergency_contact = request.form.get('is_emergency_contact') == 'on'
         emergency_contact_info = request.form.get('emergency_contact_info', '')
         contact_type = request.form.get('contact_type', 'business')
+        co_insurance_policy = request.form.get('co_insurance_policy', '')
+        policy_number = request.form.get('policy_number', '')
+        worksafe_number = request.form.get('worksafe_number', '')
         
         if not name:
             flash('Name is required.', 'danger')
@@ -833,6 +1280,7 @@ def add_contact():
         contact = Contact(
             name=name,
             role=role,
+            ref=ref,
             company_name=company_name,
             email=email,
             phone=phone,
@@ -845,13 +1293,51 @@ def add_contact():
             notes=notes,
             is_emergency_contact=is_emergency_contact,
             emergency_contact_info=emergency_contact_info,
-            contact_type=contact_type
+            contact_type=contact_type,
+            co_insurance_policy=co_insurance_policy,
+            policy_number=policy_number,
+            worksafe_number=worksafe_number
         )
         
         db.session.add(contact)
         db.session.commit()
         
-        flash('Contact added successfully!', 'success')
+        # Handle contract upload if ref is 'P' and file is provided
+        if ref == 'P':
+            contract_file = request.files.get('contract_file')
+            contract_name = request.form.get('contract_name', '')
+            
+            if contract_file and contract_file.filename:
+                try:
+                    # Read file data
+                    file_data = contract_file.read()
+                    
+                    # Create database record
+                    if not contract_name:
+                        contract_name = f"Contract for {name}"
+                    
+                    contract = ContractorContract(
+                        contact_id=contact.id,
+                        contract_name=contract_name,
+                        original_filename=contract_file.filename,
+                        file_size=len(file_data),
+                        file_type=contract_file.content_type or 'application/octet-stream',
+                        file_data=file_data,
+                        uploaded_by=current_user.id
+                    )
+                    
+                    db.session.add(contract)
+                    db.session.commit()
+                    
+                    flash('Contact and contract added successfully!', 'success')
+                except Exception as e:
+                    print(f"Error uploading contract: {e}")
+                    flash(f'Contact added, but error uploading contract: {str(e)}', 'warning')
+            else:
+                flash('Contact added successfully!', 'success')
+        else:
+            flash('Contact added successfully!', 'success')
+        
         return redirect(url_for('contacts'))
         
     except Exception as e:
@@ -859,6 +1345,13 @@ def add_contact():
         db.session.rollback()
         flash(f'Error adding contact: {str(e)}', 'danger')
         return redirect(url_for('contacts'))
+
+@app.route('/view_contact/<int:contact_id>')
+@login_required
+def view_contact(contact_id):
+    """View a contact's details"""
+    contact = Contact.query.get_or_404(contact_id)
+    return render_template('view_contact.html', contact=contact)
 
 @app.route('/edit_contact/<int:contact_id>', methods=['GET', 'POST'])
 @login_required
@@ -872,6 +1365,8 @@ def edit_contact(contact_id):
     if request.method == 'POST':
         contact.name = request.form.get('name')
         contact.role = request.form.get('role')
+        ref = request.form.get('ref', '')
+        contact.ref = ref
         contact.company_name = request.form.get('company_name', '')
         contact.email = request.form.get('email')
         contact.phone = request.form.get('phone')
@@ -885,17 +1380,57 @@ def edit_contact(contact_id):
         contact.is_emergency_contact = request.form.get('is_emergency_contact') == 'on'
         contact.emergency_contact_info = request.form.get('emergency_contact_info', '')
         contact.contact_type = request.form.get('contact_type', 'business')
+        contact.co_insurance_policy = request.form.get('co_insurance_policy', '')
+        contact.policy_number = request.form.get('policy_number', '')
+        contact.worksafe_number = request.form.get('worksafe_number', '')
         contact.updated_at = datetime.now()
         
         db.session.commit()
-        flash('Contact updated successfully!', 'success')
+        
+        # Handle contract upload if ref is 'P' and file is provided
+        if ref == 'P':
+            contract_file = request.files.get('contract_file')
+            contract_name = request.form.get('contract_name', '')
+            
+            if contract_file and contract_file.filename:
+                try:
+                    # Read file data
+                    file_data = contract_file.read()
+                    
+                    # Create database record
+                    if not contract_name:
+                        contract_name = f"Contract for {contact.name}"
+                    
+                    contract = ContractorContract(
+                        contact_id=contact.id,
+                        contract_name=contract_name,
+                        original_filename=contract_file.filename,
+                        file_size=len(file_data),
+                        file_type=contract_file.content_type or 'application/octet-stream',
+                        file_data=file_data,
+                        uploaded_by=current_user.id
+                    )
+                    
+                    db.session.add(contract)
+                    db.session.commit()
+                    
+                    flash('Contact and contract updated successfully!', 'success')
+                except Exception as e:
+                    print(f"Error uploading contract: {e}")
+                    flash(f'Contact updated, but error uploading contract: {str(e)}', 'warning')
+            else:
+                flash('Contact updated successfully!', 'success')
+        else:
+            flash('Contact updated successfully!', 'success')
+        
         return redirect(url_for('contacts'))
     
-    # Get active categories and trades for dropdowns
+    # Get active categories, trades, and ref codes for dropdowns
     categories = ContactCategory.query.filter_by(is_active=True).order_by(ContactCategory.name).all()
     trades = ContactTrade.query.filter_by(is_active=True).order_by(ContactTrade.name).all()
+    refs = ContactRef.query.filter_by(is_active=True).order_by(ContactRef.code).all()
     
-    return render_template('edit_contact.html', contact=contact, categories=categories, trades=trades)
+    return render_template('edit_contact.html', contact=contact, categories=categories, trades=trades, refs=refs)
 
 @app.route('/delete_contact/<int:contact_id>', methods=['POST'])
 @login_required
@@ -1038,9 +1573,9 @@ def export_contacts():
         contacts = Contact.query.all()
         
         # Create CSV content
-        csv_content = "Name,Role,Company,Trade,Email,Phone,Unit,Category,Emergency,Emergency Contact Info,Notes\n"
+        csv_content = "Name,Role,Ref,Company,Trade,Email,Phone,Unit,Category,Emergency,Emergency Contact Info,Notes\n"
         for contact in contacts:
-            csv_content += f'"{contact.name}","{contact.role}","{contact.company_name}","{contact.trade or ""}","{contact.email or ""}","{contact.phone or ""}","{contact.unit_number or ""}","{contact.category or ""}","{"Yes" if contact.is_emergency_contact else "No"}","{contact.emergency_contact_info or ""}","{contact.notes or ""}"\n'
+            csv_content += f'"{contact.name}","{contact.role}","{contact.ref or ""}","{contact.company_name}","{contact.trade or ""}","{contact.email or ""}","{contact.phone or ""}","{contact.unit_number or ""}","{contact.category or ""}","{"Yes" if contact.is_emergency_contact else "No"}","{contact.emergency_contact_info or ""}","{contact.notes or ""}"\n'
         
         from flask import Response
         response = Response(csv_content, mimetype='text/csv')
@@ -2045,24 +2580,17 @@ def api_common_property_changes():
                 images = request.files.getlist('images')
                 for image in images:
                     if image and image.filename and allowed_file(image.filename):
-                        # Generate unique filename
+                        # Read file data
                         original_filename = secure_filename(image.filename)
-                        file_extension = original_filename.rsplit('.', 1)[1].lower()
-                        unique_filename = f"{uuid.uuid4()}.{file_extension}"
-                        
-                        # Save file
-                        image_path = os.path.join(UPLOAD_FOLDER, unique_filename)
-                        image.save(image_path)
-                        
-                        # Get file size
-                        file_size = os.path.getsize(image_path)
+                        file_data = image.read()
                         
                         # Create image record
                         property_image = PropertyChangeImage(
                             property_change_id=change.id,
-                            filename=unique_filename,
                             original_filename=original_filename,
-                            file_size=file_size
+                            file_size=len(file_data),
+                            file_type=image.content_type or 'application/octet-stream',
+                            file_data=file_data
                         )
                         
                         db.session.add(property_image)
@@ -2170,6 +2698,139 @@ def api_common_property_change(change_id):
             db.session.rollback()
             return {'success': False, 'message': str(e)}
 
+# Contractor Contract Routes
+@app.route('/contractor/<int:contact_id>/contracts')
+@login_required
+def view_contractor_contracts(contact_id):
+    contact = Contact.query.get_or_404(contact_id)
+    contracts = ContractorContract.query.filter_by(contact_id=contact_id).order_by(ContractorContract.uploaded_at.desc()).all()
+    return render_template('contractor_contracts.html', contact=contact, contracts=contracts)
+
+@app.route('/contractor/<int:contact_id>/upload_contract', methods=['POST'])
+@login_required
+def upload_contractor_contract(contact_id):
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied. Only admins and council members can upload contracts.', 'danger')
+        return redirect(url_for('view_contractor_contracts', contact_id=contact_id))
+    
+    contact = Contact.query.get_or_404(contact_id)
+    
+    contract_name = request.form.get('contract_name')
+    file = request.files.get('contract_file')
+    
+    if not contract_name or not file:
+        flash('Contract name and file are required.', 'danger')
+        return redirect(url_for('view_contractor_contracts', contact_id=contact_id))
+    
+    if file.filename == '':
+        flash('No file selected.', 'danger')
+        return redirect(url_for('view_contractor_contracts', contact_id=contact_id))
+    
+    try:
+        # Read file data
+        file_data = file.read()
+        
+        # Create database record
+        contract = ContractorContract(
+            contact_id=contact_id,
+            contract_name=contract_name,
+            original_filename=file.filename,
+            file_size=len(file_data),
+            file_type=file.content_type or 'application/octet-stream',
+            file_data=file_data,
+            uploaded_by=current_user.id
+        )
+        
+        db.session.add(contract)
+        db.session.commit()
+        
+        flash('Contract uploaded successfully!', 'success')
+        return redirect(url_for('view_contractor_contracts', contact_id=contact_id))
+        
+    except Exception as e:
+        flash(f'Error uploading contract: {str(e)}', 'danger')
+        return redirect(url_for('view_contractor_contracts', contact_id=contact_id))
+
+@app.route('/contractor/contract/<int:contract_id>/view')
+@login_required
+def view_contractor_contract(contract_id):
+    contract = ContractorContract.query.get_or_404(contract_id)
+    
+    if not contract.file_data:
+        flash('Contract file not found.', 'danger')
+        return redirect(url_for('view_contractor_contracts', contact_id=contract.contact_id))
+    
+    # Create a temporary file to serve the blob data
+    import tempfile
+    import io
+    
+    temp_file = tempfile.NamedTemporaryFile(delete=False)
+    temp_file.write(contract.file_data)
+    temp_file.close()
+    
+    return send_file(temp_file.name, as_attachment=False, mimetype=contract.file_type or 'application/octet-stream')
+
+@app.route('/contractor/contract/<int:contract_id>/download')
+@login_required
+def download_contractor_contract(contract_id):
+    contract = ContractorContract.query.get_or_404(contract_id)
+    
+    if not contract.file_data:
+        flash('Contract file not found.', 'danger')
+        return redirect(url_for('view_contractor_contracts', contact_id=contract.contact_id))
+    
+    # Create a temporary file to serve the blob data
+    import tempfile
+    
+    temp_file = tempfile.NamedTemporaryFile(delete=False)
+    temp_file.write(contract.file_data)
+    temp_file.close()
+    
+    return send_file(temp_file.name, as_attachment=True, download_name=contract.original_filename, mimetype=contract.file_type or 'application/octet-stream')
+
+@app.route('/contractor/contract/<int:contract_id>/print')
+@login_required
+def print_contractor_contract(contract_id):
+    contract = ContractorContract.query.get_or_404(contract_id)
+    
+    if not contract.file_data:
+        flash('Contract file not found.', 'danger')
+        return redirect(url_for('view_contractor_contracts', contact_id=contract.contact_id))
+    
+    # Create a temporary file to serve the blob data
+    import tempfile
+    
+    temp_file = tempfile.NamedTemporaryFile(delete=False)
+    temp_file.write(contract.file_data)
+    temp_file.close()
+    
+    # Return the file for printing (same as view but with print-friendly headers)
+    response = send_file(temp_file.name, as_attachment=False, mimetype=contract.file_type or 'application/octet-stream')
+    response.headers['Content-Disposition'] = f'inline; filename="{contract.original_filename}"'
+    return response
+
+@app.route('/delete_contractor_contract/<int:contract_id>', methods=['POST'])
+@login_required
+def delete_contractor_contract(contract_id):
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied. Only admins and council members can delete contracts.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    contract = ContractorContract.query.get_or_404(contract_id)
+    contact_id = contract.contact_id
+    
+    try:
+        # Delete database record (file data is stored in the blob, so no filesystem cleanup needed)
+        db.session.delete(contract)
+        db.session.commit()
+        
+        flash('Contract deleted successfully!', 'success')
+        return redirect(url_for('view_contractor_contracts', contact_id=contact_id))
+        
+    except Exception as e:
+        flash(f'Error deleting contract: {str(e)}', 'danger')
+        return redirect(url_for('view_contractor_contracts', contact_id=contact_id))
+
 # Contact Options Maintenance Routes
 @app.route('/admin/contact_options')
 @login_required
@@ -2180,7 +2841,8 @@ def contact_options_maintenance():
     
     categories = ContactCategory.query.order_by(ContactCategory.name).all()
     trades = ContactTrade.query.order_by(ContactTrade.name).all()
-    return render_template('maintenance.html', categories=categories, trades=trades)
+    refs = ContactRef.query.order_by(ContactRef.code).all()
+    return render_template('maintenance.html', categories=categories, trades=trades, refs=refs)
 
 @app.route('/admin/contact_options/add_category', methods=['POST'])
 @login_required
@@ -2406,6 +3068,126 @@ def delete_trade(trade_id):
         db.session.rollback()
         return {'success': False, 'message': str(e)}
 
+# Ref Code Management Routes
+@app.route('/admin/contact_options/add_ref', methods=['POST'])
+@login_required
+def add_ref():
+    if current_user.role not in ['council', 'admin']:
+        return {'success': False, 'message': 'Access denied'}, 403
+    
+    try:
+        data = request.get_json()
+        code = data.get('code', '').strip().upper()
+        name = data.get('name', '').strip()
+        description = data.get('description', '').strip()
+        is_active = convert_to_boolean(data.get('is_active', True))
+        
+        if not code or not name:
+            return {'success': False, 'message': 'Code and name are required'}
+        
+        # Check if ref already exists
+        existing = ContactRef.query.filter_by(code=code).first()
+        if existing:
+            return {'success': False, 'message': 'Ref code already exists'}
+        
+        ref = ContactRef(
+            code=code,
+            name=name,
+            description=description,
+            is_active=is_active
+        )
+        
+        db.session.add(ref)
+        db.session.commit()
+        
+        return {'success': True, 'message': 'Ref code added successfully', 'ref': {
+            'id': ref.id,
+            'code': ref.code,
+            'name': ref.name,
+            'description': ref.description,
+            'is_active': ref.is_active
+        }}
+        
+    except Exception as e:
+        db.session.rollback()
+        return {'success': False, 'message': str(e)}
+
+@app.route('/admin/contact_options/edit_ref/<int:ref_id>', methods=['POST'])
+@login_required
+def edit_ref(ref_id):
+    if current_user.role not in ['council', 'admin']:
+        return {'success': False, 'message': 'Access denied'}, 403
+    
+    try:
+        ref = ContactRef.query.get_or_404(ref_id)
+        data = request.get_json()
+        
+        code = data.get('code', '').strip().upper()
+        name = data.get('name', '').strip()
+        description = data.get('description', '').strip()
+        is_active = convert_to_boolean(data.get('is_active', ref.is_active))
+        
+        if not code or not name:
+            return {'success': False, 'message': 'Code and name are required'}
+        
+        # Check if code already exists (except for current ref)
+        existing = ContactRef.query.filter(ContactRef.code == code, ContactRef.id != ref_id).first()
+        if existing:
+            return {'success': False, 'message': 'Ref code already exists'}
+        
+        ref.code = code
+        ref.name = name
+        ref.description = description
+        ref.is_active = is_active
+        
+        db.session.commit()
+        
+        return {'success': True, 'message': 'Ref code updated successfully'}
+        
+    except Exception as e:
+        db.session.rollback()
+        return {'success': False, 'message': str(e)}
+
+@app.route('/admin/contact_options/toggle_ref/<int:ref_id>', methods=['POST'])
+@login_required
+def toggle_ref(ref_id):
+    if current_user.role not in ['council', 'admin']:
+        return {'success': False, 'message': 'Access denied'}, 403
+    
+    try:
+        ref = ContactRef.query.get_or_404(ref_id)
+        ref.is_active = not ref.is_active
+        db.session.commit()
+        
+        return {'success': True, 'is_active': ref.is_active}
+        
+    except Exception as e:
+        db.session.rollback()
+        return {'success': False, 'message': str(e)}
+
+@app.route('/admin/contact_options/delete_ref/<int:ref_id>', methods=['POST'])
+@login_required
+def delete_ref(ref_id):
+    if current_user.role not in ['council', 'admin']:
+        return {'success': False, 'message': 'Access denied'}, 403
+    
+    try:
+        ref = ContactRef.query.get_or_404(ref_id)
+        
+        # Check if ref is in use
+        contacts_using = Contact.query.filter_by(ref=ref.code).count()
+        if contacts_using > 0:
+            return {'success': False, 'message': f'Cannot delete ref code. It is used by {contacts_using} contact(s).'}
+        
+        db.session.delete(ref)
+        db.session.commit()
+        
+        return {'success': True, 'message': 'Ref code deleted successfully'}
+        
+    except Exception as e:
+        db.session.rollback()
+        return {'success': False, 'message': str(e)}
+
 # Community Information Management Routes
 @app.route('/admin/community_info')
 @login_required
@@ -2535,6 +3317,12 @@ def bylaws():
         Bylaw.file_name.like('%.pdf')
     ).order_by(Bylaw.created_at.desc()).first()
     
+    # Get assumption letters by category
+    assumption_letters = AssumptionLetter.query.filter_by(is_active=True).order_by(AssumptionLetter.letter_category, AssumptionLetter.created_at.desc()).all()
+    
+    # Get assumption letter categories
+    assumption_categories = AssumptionLetterCategory.query.filter_by(is_active=True).order_by(AssumptionLetterCategory.sort_order).all()
+    
     return render_template('bylaws.html', 
                          documents=documents,
                          bylaws_count=bylaws_count,
@@ -2545,8 +3333,62 @@ def bylaws():
                          most_recent_minutes=most_recent_minutes,
                          most_recent_forms=most_recent_forms,
                          most_recent_finance=most_recent_finance,
+                         assumption_letters=assumption_letters,
+                         assumption_categories=assumption_categories,
                          search_query=search_query,
                          category_filter=category_filter)
+
+@app.route('/minutes')
+@login_required
+def minutes_index():
+    """Display all meeting minutes"""
+    # Get search parameters
+    search_query = request.args.get('search', '').strip()
+    
+    # Build query for minutes only
+    query = Bylaw.query.filter_by(category='minutes')
+    
+    # Apply search filter
+    if search_query:
+        query = query.filter(
+            db.or_(
+                Bylaw.title.contains(search_query),
+                Bylaw.content.contains(search_query)
+            )
+        )
+    
+    # Get all minutes documents
+    minutes = query.order_by(Bylaw.created_at.desc()).all()
+    
+    return render_template('minutes_index.html',
+                         minutes=minutes,
+                         search_query=search_query)
+
+@app.route('/finance')
+@login_required
+def finance_index():
+    """Display all financial documents"""
+    # Get search parameters
+    search_query = request.args.get('search', '').strip()
+    
+    # Build query for finance documents only
+    query = Bylaw.query.filter_by(category='finance')
+    
+    # Apply search filter
+    if search_query:
+        query = query.filter(
+            db.or_(
+                Bylaw.title.contains(search_query),
+                Bylaw.content.contains(search_query)
+            )
+        )
+    
+    # Get all finance documents
+    finance_docs = query.order_by(Bylaw.created_at.desc()).all()
+    
+    return render_template('finance_index.html',
+                         finance_docs=finance_docs,
+                         search_query=search_query)
 
 @app.route('/add_document', methods=['POST'])
 @login_required
@@ -2555,14 +3397,20 @@ def add_document():
         flash('Access denied. Council or admin access required.', 'danger')
         return redirect(url_for('bylaws'))
     
+    # Get form data first (outside try block so it's always available)
+    title = request.form.get('title', '').strip()
+    content = request.form.get('content', '').strip()
+    category = request.form.get('category', '').strip()
+    form_subcategory = request.form.get('form_subcategory', '').strip()
+    effective_date_str = request.form.get('effective_date', '').strip()
+    redirect_to = request.form.get('redirect_to', '').strip()
+    
     try:
-        title = request.form.get('title', '').strip()
-        content = request.form.get('content', '').strip()
-        category = request.form.get('category', '').strip()
-        effective_date_str = request.form.get('effective_date', '').strip()
         
         if not title:
             flash('Document title is required.', 'danger')
+            if redirect_to == 'minutes':
+                return redirect(url_for('minutes_index'))
             return redirect(url_for('bylaws'))
         
         # Parse effective date
@@ -2572,6 +3420,8 @@ def add_document():
                 effective_date = datetime.strptime(effective_date_str, '%Y-%m-%d').date()
             except ValueError:
                 flash('Invalid effective date format.', 'danger')
+                if redirect_to == 'minutes':
+                    return redirect(url_for('minutes_index'))
                 return redirect(url_for('bylaws'))
         
         # Handle file upload
@@ -2593,11 +3443,15 @@ def add_document():
                     # Get the actual file extension for better error message
                     file_ext = get_file_extension(file.filename)
                     flash(f'File type not allowed. File: "{file.filename}" (extension: "{file_ext}"). Allowed types: txt, pdf, png, jpg, jpeg, gif, doc, docx, xls, xlsx, ppt, pptx, bmp, tiff, svg, webp, rtf, odt, ods, odp, csv, zip, rar, 7z', 'danger')
+                    if redirect_to == 'minutes':
+                        return redirect(url_for('minutes_index'))
                     return redirect(url_for('bylaws'))
         
         # Validate that either content or file is provided
         if not content and not file_name:
             flash('Either document content or a file must be provided.', 'danger')
+            if redirect_to == 'minutes':
+                return redirect(url_for('minutes_index'))
             return redirect(url_for('bylaws'))
         
         # Create new document
@@ -2605,6 +3459,7 @@ def add_document():
             title=title,
             content=content,
             category=category,
+            form_subcategory=form_subcategory if form_subcategory else None,
             effective_date=effective_date,
             file_name=file_name,
             file_data=file_data,
@@ -2617,10 +3472,29 @@ def add_document():
         
         flash('Document added successfully!', 'success')
         
+        # Redirect based on redirect_to parameter or category
+        if redirect_to == 'minutes':
+            return redirect(url_for('minutes_index'))
+        elif redirect_to == 'finance':
+            return redirect(url_for('finance_index'))
+        elif category == 'forms':
+            return redirect(url_for('forms_index'))
+        elif category == 'finance':
+            return redirect(url_for('finance_index'))
+        
     except Exception as e:
         db.session.rollback()
         flash(f'Error adding document: {str(e)}', 'danger')
     
+    # Redirect based on redirect_to parameter or category
+    if redirect_to == 'minutes':
+        return redirect(url_for('minutes_index'))
+    elif redirect_to == 'finance':
+        return redirect(url_for('finance_index'))
+    elif category == 'forms':
+        return redirect(url_for('forms_index'))
+    elif category == 'finance':
+        return redirect(url_for('finance_index'))
     return redirect(url_for('bylaws'))
 
 @app.route('/view_document/<int:document_id>')
@@ -2675,6 +3549,687 @@ def download_document(document_id):
         flash('File not found.', 'danger')
         return redirect(url_for('bylaws'))
 
+@app.route('/add_assumption_letter', methods=['POST'])
+@login_required
+def add_assumption_letter():
+    """Add a new assumption letter"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    try:
+        # Get form data
+        unit_number = request.form.get('unit_number', '').strip()
+        letter_title = request.form.get('letter_title', '').strip()
+        letter_category = request.form.get('letter_category', 'general').strip()
+        letter_content = request.form.get('letter_content', '').strip()
+        description = request.form.get('description', '').strip()
+        
+        # Validation
+        if not unit_number or not letter_title or not letter_content:
+            flash('Unit number, title, and content are required.', 'danger')
+            return redirect(url_for('view_unit_assumptions', unit_number=unit_number) if unit_number else url_for('contacts'))
+        
+        # Handle file upload
+        file_name = None
+        file_data = None
+        file_size = None
+        file_type = None
+        
+        if 'file' in request.files:
+            file = request.files['file']
+            if file and file.filename:
+                if allowed_file(file.filename):
+                    # Read file data into memory
+                    file_data = file.read()
+                    file_name = secure_filename(file.filename)
+                    file_size = len(file_data)
+                    file_type = file.content_type or 'application/pdf'
+                else:
+                    flash(f'File type not allowed. Please upload a PDF file.', 'danger')
+                    return redirect(url_for('view_unit_assumptions', unit_number=unit_number))
+        
+        # Create new assumption letter
+        assumption_letter = AssumptionLetter(
+            unit_number=unit_number,
+            letter_title=letter_title,
+            letter_category=letter_category,
+            letter_content=letter_content,
+            description=description,
+            is_active=True,
+            file_name=file_name,
+            file_data=file_data,
+            file_size=file_size,
+            file_type=file_type
+        )
+        
+        db.session.add(assumption_letter)
+        db.session.commit()
+        
+        flash('Assumption letter added successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error adding assumption letter: {str(e)}', 'danger')
+    
+    return redirect(url_for('view_unit_assumptions', unit_number=unit_number))
+
+@app.route('/view_assumption_letter/<int:letter_id>')
+@login_required
+def view_assumption_letter(letter_id):
+    """View an assumption letter"""
+    letter = AssumptionLetter.query.get_or_404(letter_id)
+    assumption_categories = AssumptionLetterCategory.query.filter_by(is_active=True).order_by(AssumptionLetterCategory.sort_order).all()
+    return render_template('view_assumption_letter.html', letter=letter, assumption_categories=assumption_categories)
+
+@app.route('/edit_assumption_letter/<int:letter_id>', methods=['GET', 'POST'])
+@login_required
+def edit_assumption_letter(letter_id):
+    """Edit an assumption letter"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('bylaws'))
+    
+    letter = AssumptionLetter.query.get_or_404(letter_id)
+    
+    if request.method == 'POST':
+        try:
+            letter.letter_title = request.form.get('letter_title', '').strip()
+            letter.letter_category = request.form.get('letter_category', '').strip()
+            letter.letter_content = request.form.get('letter_content', '').strip()
+            letter.is_active = request.form.get('is_active', 'true').strip().lower() == 'true'
+            
+            # Handle effective date
+            effective_date_str = request.form.get('effective_date', '').strip()
+            if effective_date_str:
+                try:
+                    letter.effective_date = datetime.strptime(effective_date_str, '%Y-%m-%d').date()
+                except ValueError:
+                    flash('Invalid effective date format.', 'danger')
+                    return redirect(url_for('edit_assumption_letter', letter_id=letter_id))
+            else:
+                letter.effective_date = None
+            
+            # Handle file upload
+            if 'letter_file' in request.files:
+                file = request.files['letter_file']
+                if file and file.filename != '':
+                    if allowed_file(file.filename):
+                        letter.file_data = file.read()
+                        letter.file_name = secure_filename(file.filename)
+                        letter.file_size = len(letter.file_data)
+                        letter.file_type = file.content_type or 'application/octet-stream'
+                    else:
+                        flash('File type not allowed.', 'danger')
+                        return redirect(url_for('edit_assumption_letter', letter_id=letter_id))
+            
+            db.session.commit()
+            flash('Assumption letter updated successfully!', 'success')
+            return redirect(url_for('bylaws'))
+            
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Error updating assumption letter: {str(e)}', 'danger')
+    
+    assumption_categories = AssumptionLetterCategory.query.filter_by(is_active=True).order_by(AssumptionLetterCategory.sort_order).all()
+    return render_template('edit_assumption_letter.html', letter=letter, assumption_categories=assumption_categories)
+
+@app.route('/download_assumption_letter/<int:letter_id>')
+@login_required
+def download_assumption_letter(letter_id):
+    """View an assumption letter file inline"""
+    letter = AssumptionLetter.query.get_or_404(letter_id)
+    
+    if letter.file_data:
+        try:
+            from flask import Response
+            
+            # Serve inline for PDF viewing
+            return Response(
+                letter.file_data,
+                mimetype=letter.file_type,
+                headers={
+                    'Content-Disposition': f'inline; filename="{letter.file_name}"',
+                    'Content-Length': str(len(letter.file_data))
+                }
+            )
+        except Exception as e:
+            flash(f'Error accessing file: {str(e)}', 'danger')
+            return redirect(url_for('view_assumption_letter', letter_id=letter_id))
+    else:
+        flash('No file attached to this letter.', 'danger')
+        return redirect(url_for('view_assumption_letter', letter_id=letter_id))
+
+@app.route('/delete_assumption_letter/<int:letter_id>', methods=['POST'])
+@login_required
+def delete_assumption_letter(letter_id):
+    """Delete an assumption letter"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    try:
+        letter = AssumptionLetter.query.get_or_404(letter_id)
+        letter_title = letter.letter_title
+        unit_number = letter.unit_number  # Save unit number before deleting
+        
+        db.session.delete(letter)
+        db.session.commit()
+        
+        flash(f'Assumption letter "{letter_title}" deleted successfully!', 'success')
+        
+        # Redirect back to the unit's assumptions page
+        if unit_number:
+            return redirect(url_for('view_unit_assumptions', unit_number=unit_number))
+        else:
+            return redirect(url_for('contacts'))
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error deleting assumption letter: {str(e)}', 'danger')
+        return redirect(url_for('contacts'))
+
+# ============================================================================
+# UTILITY DOCUMENT ROUTES - Routes for managing utility documentation
+# ============================================================================
+
+@app.route('/add_utility_document', methods=['POST'])
+@login_required
+def add_utility_document():
+    """Add a new utility document"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('maintenance.index'))
+    
+    # Get categories for form validation
+    categories = UtilityDocumentCategory.query.filter_by(is_active=True).order_by(UtilityDocumentCategory.sort_order).all()
+    form = UtilityDocumentForm(categories=categories)
+    
+    if form.validate_on_submit():
+        try:
+            # Parse effective date
+            effective_date = None
+            if form.effective_date.data:
+                effective_date = form.effective_date.data
+            
+            # Parse is_active
+            is_active = form.is_active.data == 'true'
+            
+            # Handle file upload
+            file_name = None
+            file_data = None
+            file_size = None
+            file_type = None
+            
+            if form.document_file.data and form.document_file.data.filename:
+                file = form.document_file.data
+                if allowed_file(file.filename):
+                    # Read file data into memory
+                    file_data = file.read()
+                    file_name = secure_filename(file.filename)
+                    file_size = len(file_data)
+                    file_type = file.content_type or 'application/octet-stream'
+                else:
+                    file_ext = get_file_extension(file.filename)
+                    flash(f'File type not allowed. File: "{file.filename}" (extension: "{file_ext}"). Allowed types: txt, pdf, png, jpg, jpeg, gif, doc, docx, xls, xlsx, ppt, pptx, bmp, tiff, svg, webp, rtf, odt, ods, odp, csv, zip, rar, 7z', 'danger')
+                    return redirect(url_for('maintenance.index'))
+            
+            # Create new utility document
+            utility_document = UtilityDocument(
+                document_title=form.document_title.data,
+                document_category=form.document_category.data,
+                document_description=form.document_description.data,
+                effective_date=effective_date,
+                is_active=is_active,
+                file_name=file_name,
+                file_data=file_data,
+                file_size=file_size,
+                file_type=file_type
+            )
+            
+            db.session.add(utility_document)
+            db.session.commit()
+            
+            flash('Utility document added successfully!', 'success')
+            
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Error adding utility document: {str(e)}', 'danger')
+    else:
+        # Form validation failed
+        for field, errors in form.errors.items():
+            for error in errors:
+                flash(f'{field}: {error}', 'danger')
+    
+    return redirect(url_for('maintenance.index'))
+
+@app.route('/view_utility_document/<int:document_id>')
+@login_required
+def view_utility_document(document_id):
+    """View a utility document"""
+    document = UtilityDocument.query.get_or_404(document_id)
+    utility_categories = UtilityDocumentCategory.query.filter_by(is_active=True).order_by(UtilityDocumentCategory.sort_order).all()
+    return render_template('view_utility_document.html', document=document, utility_categories=utility_categories)
+
+@app.route('/edit_utility_document/<int:document_id>', methods=['GET', 'POST'])
+@login_required
+def edit_utility_document(document_id):
+    """Edit an existing utility document"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('maintenance.index'))
+    
+    document = UtilityDocument.query.get_or_404(document_id)
+    
+    if request.method == 'POST':
+        try:
+            document.document_title = request.form.get('document_title', '').strip()
+            document.document_category = request.form.get('document_category', '').strip()
+            document.document_description = request.form.get('document_description', '').strip()
+            effective_date_str = request.form.get('effective_date', '').strip()
+            is_active_str = request.form.get('is_active', 'true').strip()
+            
+            if not document.document_title or not document.document_category:
+                flash('Document title and category are required.', 'danger')
+                return redirect(url_for('edit_utility_document', document_id=document.id))
+            
+            # Parse effective date
+            if effective_date_str:
+                try:
+                    document.effective_date = datetime.strptime(effective_date_str, '%Y-%m-%d').date()
+                except ValueError:
+                    flash('Invalid effective date format.', 'danger')
+                    return redirect(url_for('edit_utility_document', document_id=document.id))
+            else:
+                document.effective_date = None
+            
+            # Parse is_active
+            document.is_active = is_active_str.lower() == 'true'
+            
+            # Handle file upload (if new file is provided)
+            if 'document_file' in request.files:
+                file = request.files['document_file']
+                if file and file.filename != '':
+                    if allowed_file(file.filename):
+                        document.file_data = file.read()
+                        document.file_name = secure_filename(file.filename)
+                        document.file_size = len(document.file_data)
+                        document.file_type = file.content_type or 'application/octet-stream'
+                    else:
+                        file_ext = get_file_extension(file.filename)
+                        flash(f'File type not allowed. File: "{file.filename}" (extension: "{file_ext}"). Allowed types: txt, pdf, png, jpg, jpeg, gif, doc, docx, xls, xlsx, ppt, pptx, bmp, tiff, svg, webp, rtf, odt, ods, odp, csv, zip, rar, 7z', 'danger')
+                        return redirect(url_for('edit_utility_document', document_id=document.id))
+            
+            db.session.commit()
+            flash('Utility document updated successfully!', 'success')
+            return redirect(url_for('maintenance.index'))
+            
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Error updating utility document: {str(e)}', 'danger')
+    
+    utility_categories = UtilityDocumentCategory.query.filter_by(is_active=True).order_by(UtilityDocumentCategory.sort_order).all()
+    return render_template('edit_utility_document.html', document=document, utility_categories=utility_categories)
+
+@app.route('/download_utility_document/<int:document_id>')
+@login_required
+def download_utility_document(document_id):
+    """View a utility document file inline"""
+    document = UtilityDocument.query.get_or_404(document_id)
+    
+    if document.file_data:
+        try:
+            from flask import Response
+            
+            # Serve inline for PDF viewing
+            return Response(
+                document.file_data,
+                mimetype=document.file_type,
+                headers={
+                    'Content-Disposition': f'inline; filename="{document.file_name}"',
+                    'Content-Length': str(len(document.file_data))
+                }
+            )
+        except Exception as e:
+            flash(f'Error accessing file: {str(e)}', 'danger')
+            return redirect(url_for('view_utility_document', document_id=document_id))
+    else:
+        flash('No file attached to this document.', 'danger')
+        return redirect(url_for('view_utility_document', document_id=document_id))
+
+@app.route('/delete_utility_document/<int:document_id>', methods=['POST'])
+@login_required
+def delete_utility_document(document_id):
+    """Delete a utility document"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('maintenance.index'))
+    
+    try:
+        document = UtilityDocument.query.get_or_404(document_id)
+        document_title = document.document_title
+        
+        db.session.delete(document)
+        db.session.commit()
+        
+        flash(f'Utility document "{document_title}" deleted successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error deleting utility document: {str(e)}', 'danger')
+    
+    return redirect(url_for('maintenance.index'))
+
+# Assumption Letter Category Management Routes
+@app.route('/manage_assumption_categories')
+@login_required
+def manage_assumption_categories():
+    """Manage assumption letter categories"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('bylaws'))
+    
+    categories = AssumptionLetterCategory.query.order_by(AssumptionLetterCategory.sort_order).all()
+    return render_template('manage_assumption_categories.html', categories=categories)
+
+@app.route('/add_assumption_category', methods=['POST'])
+@login_required
+def add_assumption_category():
+    """Add a new assumption letter category"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('manage_assumption_categories'))
+    
+    try:
+        category_key = request.form.get('category_key', '').strip()
+        category_name = request.form.get('category_name', '').strip()
+        category_description = request.form.get('category_description', '').strip()
+        sort_order = request.form.get('sort_order', '0').strip()
+        
+        if not category_key or not category_name:
+            flash('Category key and name are required.', 'danger')
+            return redirect(url_for('manage_assumption_categories'))
+        
+        # Check if category key already exists
+        existing = AssumptionLetterCategory.query.filter_by(category_key=category_key).first()
+        if existing:
+            flash('Category key already exists. Please choose a different one.', 'danger')
+            return redirect(url_for('manage_assumption_categories'))
+        
+        try:
+            sort_order = int(sort_order)
+        except ValueError:
+            sort_order = 0
+        
+        category = AssumptionLetterCategory(
+            category_key=category_key,
+            category_name=category_name,
+            category_description=category_description,
+            sort_order=sort_order
+        )
+        
+        db.session.add(category)
+        db.session.commit()
+        
+        flash('Assumption letter category added successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error adding category: {str(e)}', 'danger')
+    
+    return redirect(url_for('manage_assumption_categories'))
+
+@app.route('/edit_assumption_category/<int:category_id>', methods=['GET', 'POST'])
+@login_required
+def edit_assumption_category(category_id):
+    """Edit an assumption letter category"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('manage_assumption_categories'))
+    
+    category = AssumptionLetterCategory.query.get_or_404(category_id)
+    
+    if request.method == 'POST':
+        try:
+            category.category_key = request.form.get('category_key', '').strip()
+            category.category_name = request.form.get('category_name', '').strip()
+            category.category_description = request.form.get('category_description', '').strip()
+            sort_order = request.form.get('sort_order', '0').strip()
+            
+            if not category.category_key or not category.category_name:
+                flash('Category key and name are required.', 'danger')
+                return redirect(url_for('edit_assumption_category', category_id=category.id))
+            
+            # Check if category key already exists (excluding current category)
+            existing = AssumptionLetterCategory.query.filter(
+                AssumptionLetterCategory.category_key == category.category_key,
+                AssumptionLetterCategory.id != category.id
+            ).first()
+            if existing:
+                flash('Category key already exists. Please choose a different one.', 'danger')
+                return redirect(url_for('edit_assumption_category', category_id=category.id))
+            
+            try:
+                category.sort_order = int(sort_order)
+            except ValueError:
+                category.sort_order = 0
+            
+            db.session.commit()
+            flash('Assumption letter category updated successfully!', 'success')
+            return redirect(url_for('manage_assumption_categories'))
+            
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Error updating category: {str(e)}', 'danger')
+    
+    return render_template('edit_assumption_category.html', category=category)
+
+@app.route('/delete_assumption_category/<int:category_id>', methods=['POST'])
+@login_required
+def delete_assumption_category(category_id):
+    """Delete an assumption letter category"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('manage_assumption_categories'))
+    
+    try:
+        category = AssumptionLetterCategory.query.get_or_404(category_id)
+        category_name = category.category_name
+        
+        # Check if any letters use this category
+        letters_count = AssumptionLetter.query.filter_by(letter_category=category.category_key).count()
+        if letters_count > 0:
+            flash(f'Cannot delete category "{category_name}" because {letters_count} letter(s) are using it.', 'danger')
+            return redirect(url_for('manage_assumption_categories'))
+        
+        db.session.delete(category)
+        db.session.commit()
+        
+        flash(f'Assumption letter category "{category_name}" deleted successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error deleting category: {str(e)}', 'danger')
+    
+    return redirect(url_for('manage_assumption_categories'))
+
+@app.route('/forms')
+@login_required
+def forms_index():
+    """Display all forms organized by category"""
+    # Get all form categories
+    form_categories = FormCategory.query.filter_by(is_active=True).order_by(FormCategory.sort_order).all()
+    
+    # Get all forms (documents with category='forms')
+    all_forms = Bylaw.query.filter_by(category='forms').order_by(Bylaw.created_at.desc()).all()
+    
+    # Group forms by subcategory
+    forms_by_category = {}
+    for form in all_forms:
+        subcat = form.form_subcategory or 'general'
+        if subcat not in forms_by_category:
+            forms_by_category[subcat] = []
+        forms_by_category[subcat].append(form)
+    
+    return render_template('forms_index.html',
+                         form_categories=form_categories,
+                         forms_by_category=forms_by_category,
+                         all_forms=all_forms)
+
+@app.route('/manage_form_categories')
+@login_required
+def manage_form_categories():
+    """Manage form categories"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('forms_index'))
+    
+    categories = FormCategory.query.order_by(FormCategory.sort_order).all()
+    return render_template('manage_form_categories.html', categories=categories)
+
+@app.route('/add_form_category', methods=['POST'])
+@login_required
+def add_form_category():
+    """Add a new form category"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('manage_form_categories'))
+    
+    try:
+        category_key = request.form.get('category_key', '').strip()
+        category_name = request.form.get('category_name', '').strip()
+        category_description = request.form.get('category_description', '').strip()
+        icon = request.form.get('icon', 'file-earmark').strip()
+        sort_order = request.form.get('sort_order', '0').strip()
+        
+        if not category_key or not category_name:
+            flash('Category key and name are required.', 'danger')
+            return redirect(url_for('manage_form_categories'))
+        
+        # Check if category key already exists
+        existing = FormCategory.query.filter_by(category_key=category_key).first()
+        if existing:
+            flash('Category key already exists. Please choose a different one.', 'danger')
+            return redirect(url_for('manage_form_categories'))
+        
+        try:
+            sort_order = int(sort_order)
+        except ValueError:
+            sort_order = 0
+        
+        category = FormCategory(
+            category_key=category_key,
+            category_name=category_name,
+            category_description=category_description,
+            icon=icon,
+            sort_order=sort_order
+        )
+        
+        db.session.add(category)
+        db.session.commit()
+        
+        flash('Form category added successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error adding category: {str(e)}', 'danger')
+    
+    return redirect(url_for('manage_form_categories'))
+
+@app.route('/delete_form_category/<int:category_id>', methods=['POST'])
+@login_required
+def delete_form_category(category_id):
+    """Delete a form category"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('manage_form_categories'))
+    
+    try:
+        category = FormCategory.query.get_or_404(category_id)
+        category_name = category.category_name
+        
+        # Check if any forms use this category
+        forms_count = Bylaw.query.filter_by(category='forms', form_subcategory=category.category_key).count()
+        if forms_count > 0:
+            flash(f'Cannot delete category "{category_name}" because {forms_count} form(s) are using it.', 'danger')
+            return redirect(url_for('manage_form_categories'))
+        
+        db.session.delete(category)
+        db.session.commit()
+        
+        flash(f'Form category "{category_name}" deleted successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error deleting category: {str(e)}', 'danger')
+    
+    return redirect(url_for('manage_form_categories'))
+
+@app.route('/edit_form_category/<int:category_id>', methods=['POST'])
+@login_required
+def edit_form_category(category_id):
+    """Edit a form category"""
+    if current_user.role not in ['council', 'admin']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('manage_form_categories'))
+    
+    try:
+        category = FormCategory.query.get_or_404(category_id)
+        
+        category.category_key = request.form.get('category_key', '').strip()
+        category.category_name = request.form.get('category_name', '').strip()
+        category.category_description = request.form.get('category_description', '').strip()
+        category.icon = request.form.get('icon', 'file-earmark').strip()
+        sort_order = request.form.get('sort_order', '0').strip()
+        
+        if not category.category_key or not category.category_name:
+            flash('Category key and name are required.', 'danger')
+            return redirect(url_for('manage_form_categories'))
+        
+        # Check if category key already exists (excluding current category)
+        existing = FormCategory.query.filter(
+            FormCategory.category_key == category.category_key,
+            FormCategory.id != category.id
+        ).first()
+        if existing:
+            flash('Category key already exists. Please choose a different one.', 'danger')
+            return redirect(url_for('manage_form_categories'))
+        
+        try:
+            category.sort_order = int(sort_order)
+        except ValueError:
+            category.sort_order = 0
+        
+        db.session.commit()
+        flash('Form category updated successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error updating category: {str(e)}', 'danger')
+    
+    return redirect(url_for('manage_form_categories'))
+
+@app.route('/assumptions/<unit_number>')
+@login_required
+def view_unit_assumptions(unit_number):
+    """View assumptions for a specific unit"""
+    # Get all assumption letters for this unit
+    assumption_letters = AssumptionLetter.query.filter_by(
+        unit_number=unit_number,
+        is_active=True
+    ).order_by(AssumptionLetter.created_at.desc()).all()
+    
+    # Get resident info for this unit
+    resident = Contact.query.filter_by(
+        contact_type='resident',
+        unit_number=unit_number
+    ).first()
+    
+    return render_template('view_unit_assumptions.html',
+                         assumption_letters=assumption_letters,
+                         unit_number=unit_number,
+                         resident=resident)
+
 @app.route('/edit_document/<int:document_id>', methods=['GET', 'POST'])
 @login_required
 def edit_document(document_id):
@@ -2689,6 +4244,7 @@ def edit_document(document_id):
             document.title = request.form.get('title', '').strip()
             document.content = request.form.get('content', '').strip()
             document.category = request.form.get('category', '').strip()
+            document.form_subcategory = request.form.get('form_subcategory', '').strip() or None
             
             if not document.title:
                 flash('Document title is required.', 'danger')
@@ -2730,10 +4286,26 @@ def edit_document(document_id):
             db.session.commit()
             flash('Document updated successfully!', 'success')
             
+            # Redirect based on category
+            if document.category == 'minutes':
+                return redirect(url_for('minutes_index'))
+            elif document.category == 'finance':
+                return redirect(url_for('finance_index'))
+            elif document.category == 'forms':
+                return redirect(url_for('forms_index'))
+            return redirect(url_for('bylaws'))
+            
         except Exception as e:
             db.session.rollback()
             flash(f'Error updating document: {str(e)}', 'danger')
         
+        # Redirect based on category
+        if document.category == 'minutes':
+            return redirect(url_for('minutes_index'))
+        elif document.category == 'finance':
+            return redirect(url_for('finance_index'))
+        elif document.category == 'forms':
+            return redirect(url_for('forms_index'))
         return redirect(url_for('bylaws'))
     
     return render_template('edit_document.html', document=document)
@@ -2745,16 +4317,35 @@ def delete_document(document_id):
         flash('Access denied. Council or admin access required.', 'danger')
         return redirect(url_for('bylaws'))
     
+    # Get redirect_to parameter from form data
+    redirect_to = request.form.get('redirect_to', '').strip()
+    
     try:
         document = Bylaw.query.get_or_404(document_id)
+        was_form = document.category == 'forms'  # Check before deleting
+        was_minutes = document.category == 'minutes'  # Check if it's minutes
+        was_finance = document.category == 'finance'  # Check if it's finance
         db.session.delete(document)
         db.session.commit()
         flash('Document deleted successfully!', 'success')
+        
+        # Redirect based on redirect_to parameter or document category
+        if redirect_to == 'minutes' or was_minutes:
+            return redirect(url_for('minutes_index'))
+        elif redirect_to == 'finance' or was_finance:
+            return redirect(url_for('finance_index'))
+        elif was_form:
+            return redirect(url_for('forms_index'))
         
     except Exception as e:
         db.session.rollback()
         flash(f'Error deleting document: {str(e)}', 'danger')
     
+    # Default redirect based on redirect_to or bylaws
+    if redirect_to == 'minutes':
+        return redirect(url_for('minutes_index'))
+    elif redirect_to == 'finance':
+        return redirect(url_for('finance_index'))
     return redirect(url_for('bylaws'))
 
 @app.route('/clubhouse')
@@ -3623,6 +5214,7 @@ def analyze_resident_duplicates(residents_data):
 
 # Store models in app config for blueprints to access (avoids circular import issues)
 app.config['MaintenanceLog'] = MaintenanceLog
+app.config['ActiveMaintenanceRequest'] = ActiveMaintenanceRequest
 app.config['MaintenanceImage'] = MaintenanceImage  
 app.config['PropertyChangeImage'] = PropertyChangeImage
 app.config['PaintColor'] = PaintColor
@@ -3630,6 +5222,10 @@ app.config['CommunityInfo'] = CommunityInfo
 app.config['CommunityActivity'] = CommunityActivity
 app.config['ClubhouseBooking'] = ClubhouseBooking
 app.config['Event'] = Event
+app.config['AssumptionLetter'] = AssumptionLetter
+app.config['AssumptionLetterCategory'] = AssumptionLetterCategory
+app.config['UtilityDocument'] = UtilityDocument
+app.config['UtilityDocumentCategory'] = UtilityDocumentCategory
 app.config['db'] = db
 app.config['allowed_file'] = allowed_file
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
@@ -3647,11 +5243,50 @@ try:
 except ImportError as e:
     pass
 
+# Register utilities blueprint
+try:
+    from utilities import utilities_bp
+    app.register_blueprint(utilities_bp)
+except ImportError as e:
+    pass
+
 @app.route('/uploads/<filename>')
 @login_required
 def serve_file(filename):
-    """Serve uploaded files"""
+    """Serve uploaded files (legacy route for backwards compatibility)"""
     return send_from_directory(UPLOAD_FOLDER, filename)
+
+@app.route('/maintenance/image/<int:image_id>')
+@login_required
+def serve_maintenance_image(image_id):
+    """Serve maintenance images from blob storage"""
+    image = MaintenanceImage.query.get_or_404(image_id)
+    
+    if not image.file_data:
+        abort(404)
+    
+    # Create a temporary file to serve the blob data
+    temp_file = tempfile.NamedTemporaryFile(delete=False)
+    temp_file.write(image.file_data)
+    temp_file.close()
+    
+    return send_file(temp_file.name, as_attachment=False, mimetype=image.file_type or 'application/octet-stream')
+
+@app.route('/property/image/<int:image_id>')
+@login_required
+def serve_property_image(image_id):
+    """Serve property change images from blob storage"""
+    image = PropertyChangeImage.query.get_or_404(image_id)
+    
+    if not image.file_data:
+        abort(404)
+    
+    # Create a temporary file to serve the blob data
+    temp_file = tempfile.NamedTemporaryFile(delete=False)
+    temp_file.write(image.file_data)
+    temp_file.close()
+    
+    return send_file(temp_file.name, as_attachment=False, mimetype=image.file_type or 'application/octet-stream')
 
 # Maintenance lookup management routes
 @app.route('/admin/maintenance_areas')

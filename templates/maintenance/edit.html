@@ -59,11 +59,11 @@
                                 {% endif %}
                             </div>
                             <div class="col-md-6 mb-3">
-                                {{ form.priority.label(class="form-label") }}
-                                {{ form.priority(class="form-select") }}
-                                {% if form.priority.errors %}
+                                {{ form.status.label(class="form-label") }}
+                                {{ form.status(class="form-select") }}
+                                {% if form.status.errors %}
                                     <div class="text-danger">
-                                        {% for error in form.priority.errors %}
+                                        {% for error in form.status.errors %}
                                             <small>{{ error }}</small>
                                         {% endfor %}
                                     </div>
@@ -83,6 +83,21 @@
                                     </div>
                                 {% endif %}
                                 <div class="form-text">Leave blank for current year maintenance items</div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                {{ form.cost.label(class="form-label") }}
+                                <div class="input-group">
+                                    <span class="input-group-text">$</span>
+                                    {{ form.cost(class="form-control", placeholder="0.00", step="0.01") }}
+                                </div>
+                                {% if form.cost.errors %}
+                                    <div class="text-danger">
+                                        {% for error in form.cost.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                                <div class="form-text">Enter estimated or actual cost</div>
                             </div>
                         </div>
                         
@@ -125,7 +140,7 @@
                         <div class="mb-3">
                             <label class="form-label">Add More Images (Optional)</label>
                             <input type="file" class="form-control" name="images" multiple accept="image/*">
-                            <div class="form-text">You can upload multiple images to help describe the issue (JPG, PNG, GIF - max 16MB per file)</div>
+                            <div class="form-text">You can upload multiple images to help describe the issue (JPG, PNG, GIF - max 50MB per file)</div>
                         </div>
                         
                         <div class="d-flex gap-2">

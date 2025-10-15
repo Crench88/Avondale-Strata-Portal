@@ -66,8 +66,7 @@
             {% endif %}
         </div>
         <div class="col-md-3 mb-3">
-            {% if most_recent_minutes %}
-            <a href="{{ url_for('view_document', document_id=most_recent_minutes.id, search=search_query, category=category_filter) }}" class="text-decoration-none">
+            <a href="{{ url_for('minutes_index') }}" class="text-decoration-none">
                 <div class="card border-0 shadow-sm text-center h-100 clickable-card">
                     <div class="card-body">
                         <i class="bi bi-calendar-event display-4 text-warning mb-3"></i>
@@ -77,43 +76,21 @@
                     </div>
                 </div>
             </a>
-            {% else %}
-            <div class="card border-0 shadow-sm text-center h-100">
-                <div class="card-body">
-                    <i class="bi bi-calendar-event display-4 text-warning mb-3"></i>
-                    <h5>Minutes</h5>
-                    <p class="text-muted">Council meeting minutes</p>
-                    <span class="badge bg-warning">{{ minutes_count }} documents</span>
-                </div>
-            </div>
-            {% endif %}
         </div>
         <div class="col-md-3 mb-3">
-            {% if most_recent_forms %}
-            <a href="{{ url_for('view_document', document_id=most_recent_forms.id, search=search_query, category=category_filter) }}" class="text-decoration-none">
+            <a href="{{ url_for('forms_index') }}" class="text-decoration-none">
                 <div class="card border-0 shadow-sm text-center h-100 clickable-card">
                     <div class="card-body">
                         <i class="bi bi-file-earmark-pdf display-4 text-danger mb-3"></i>
                         <h5>Forms</h5>
-                        <p class="text-muted">Community forms and applications</p>
+                        <p class="text-muted">Community forms by category</p>
                         <span class="badge bg-danger">{{ forms_count }} documents</span>
                     </div>
                 </div>
             </a>
-            {% else %}
-            <div class="card border-0 shadow-sm text-center h-100">
-                <div class="card-body">
-                    <i class="bi bi-file-earmark-pdf display-4 text-danger mb-3"></i>
-                    <h5>Forms</h5>
-                    <p class="text-muted">Community forms and applications</p>
-                    <span class="badge bg-danger">{{ forms_count }} documents</span>
-                </div>
-            </div>
-            {% endif %}
         </div>
         <div class="col-md-3 mb-3">
-            {% if most_recent_finance %}
-            <a href="{{ url_for('view_document', document_id=most_recent_finance.id, search=search_query, category=category_filter) }}" class="text-decoration-none">
+            <a href="{{ url_for('finance_index') }}" class="text-decoration-none">
                 <div class="card border-0 shadow-sm text-center h-100 clickable-card">
                     <div class="card-body">
                         <i class="bi bi-cash-coin display-4 text-success mb-3"></i>
@@ -123,16 +100,6 @@
                     </div>
                 </div>
             </a>
-            {% else %}
-            <div class="card border-0 shadow-sm text-center h-100">
-                <div class="card-body">
-                    <i class="bi bi-cash-coin display-4 text-success mb-3"></i>
-                    <h5>Finance</h5>
-                    <p class="text-muted">Financial reports and budgets</p>
-                    <span class="badge bg-success">{{ finance_count }} documents</span>
-                </div>
-            </div>
-            {% endif %}
         </div>
     </div>
 
@@ -280,7 +247,7 @@
                                                 <a href="{{ url_for('edit_document', document_id=document.id) }}" class="btn btn-outline-warning btn-sm">
                                                     <i class="bi bi-pencil"></i>
                                                 </a>
-                                                <button class="btn btn-outline-danger btn-sm" onclick="deleteDocument({{ document.id }}, '{{ document.title }}')">
+                                                <button class="btn btn-outline-danger btn-sm" data-doc-id="{{ document.id }}" data-doc-title="{{ document.title|e }}" onclick="deleteDocument(this.dataset.docId, this.dataset.docTitle)">
                                                     <i class="bi bi-trash"></i>
                                                 </button>
                                                 {% endif %}
@@ -343,7 +310,7 @@
                         </div>
                         <div class="col-md-4 mb-3">
                             <label class="form-label">Category *</label>
-                            <select class="form-select" name="category" required>
+                            <select class="form-select" name="category" id="documentCategory" required onchange="toggleFormSubcategory()">
                                 <option value="">Select Category</option>
                                 <option value="bylaws">Bylaws</option>
                                 <option value="rules">Rules</option>
@@ -351,6 +318,20 @@
                                 <option value="forms">Forms</option>
                                 <option value="finance">Finance</option>
                                 <option value="other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row" id="formSubcategoryRow" style="display: none;">
+                        <div class="col-12 mb-3">
+                            <label class="form-label">Form Type *</label>
+                            <select class="form-select" name="form_subcategory" id="formSubcategory">
+                                <option value="">Select Form Type</option>
+                                <option value="clubhouse">Clubhouse Forms</option>
+                                <option value="rv_rental">RV Parking Forms</option>
+                                <option value="request_forms">Request Forms</option>
+                                <option value="utility_info">Utility Information</option>
+                                <option value="strata_info">Strata Information</option>
+                                <option value="general">General</option>
                             </select>
                         </div>
                     </div>
@@ -362,7 +343,7 @@
                     <div class="mb-3">
                         <label class="form-label">Upload File (Optional)</label>
                         <input type="file" class="form-control" name="file" accept=".txt,.pdf,.png,.jpg,.jpeg,.gif,.bmp,.tiff,.tif,.svg,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.rtf,.odt,.ods,.odp,.csv,.zip,.rar,.7z">
-                        <div class="form-text">Allowed types: PDF, Word, Excel, PowerPoint, Images, Text files, Archives (Max 16MB)</div>
+                        <div class="form-text">Allowed types: PDF, Word, Excel, PowerPoint, Images, Text files, Archives (Max 200MB)</div>
                     </div>
                     <div class="row">
                         <div class="col-md-6 mb-3">
@@ -381,6 +362,11 @@
 </div>
 
 <style>
+/* Increase base font size for entire bylaws page */
+.container-fluid {
+    font-size: 1.15rem;
+}
+
 .card {
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
@@ -399,8 +385,73 @@
     box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
 }
 
+/* Larger card text */
+.card-body h5 {
+    font-size: 1.4rem;
+    font-weight: 600;
+}
+
+.card-body p {
+    font-size: 1.1rem;
+}
+
+.card-body .badge {
+    font-size: 1rem;
+    padding: 0.5rem 1rem;
+}
+
+/* Larger headings */
+h1, h2, h3 {
+    font-size: 1.3em;
+}
+
+h4, h5, h6 {
+    font-size: 1.2em;
+}
+
+/* Larger list items */
+.list-group-item {
+    font-size: 1.15rem;
+    padding: 1rem 1.25rem;
+}
+
+.list-group-item a {
+    font-size: 1.15rem;
+}
+
+/* Larger buttons */
+.btn {
+    font-size: 1.1rem;
+    padding: 0.5rem 1rem;
+}
+
+/* Larger table text */
+.table {
+    font-size: 1.1rem;
+}
+
+.table th,
+.table td {
+    padding: 1rem;
+}
+
 .display-4 {
-    font-size: 3rem;
+    font-size: 3.5rem;
+}
+
+/* Larger alert text */
+.alert {
+    font-size: 1.1rem;
+}
+
+/* Larger form text */
+.form-label {
+    font-size: 1.1rem;
+}
+
+.form-control,
+.form-select {
+    font-size: 1.1rem;
 }
 </style>
 
@@ -430,6 +481,24 @@
 {% block extra_js %}
 <script>
 let currentDocumentId = null;
+
+// Toggle form subcategory dropdown visibility
+function toggleFormSubcategory() {
+    const categorySelect = document.getElementById('documentCategory');
+    const formSubcategoryRow = document.getElementById('formSubcategoryRow');
+    const formSubcategorySelect = document.getElementById('formSubcategory');
+    
+    if (categorySelect && formSubcategoryRow && formSubcategorySelect) {
+        if (categorySelect.value === 'forms') {
+            formSubcategoryRow.style.display = 'block';
+            formSubcategorySelect.required = true;
+        } else {
+            formSubcategoryRow.style.display = 'none';
+            formSubcategorySelect.required = false;
+            formSubcategorySelect.value = '';
+        }
+    }
+}
 
 // Search functionality
 document.addEventListener('DOMContentLoaded', function() {

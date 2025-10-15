@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+
+{% block title %}Community Forms - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h2 mb-1">
+                        <i class="bi bi-file-earmark-pdf text-danger"></i> Community Forms
+                    </h1>
+                    <p class="text-muted mb-0">Access various community forms organized by type</p>
+                </div>
+                {% if current_user.role in ['council', 'admin'] %}
+                <div class="d-flex gap-2">
+                    <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#addFormModal">
+                        <i class="bi bi-plus-circle"></i> Add Form
+                    </button>
+                    <a href="{{ url_for('manage_form_categories') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-folder"></i> Manage Categories
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Forms by Category -->
+    {% if form_categories %}
+    <div class="row">
+        {% for category in form_categories %}
+        <div class="col-12 mb-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-danger text-white">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-{{ category.icon }}"></i> {{ category.category_name }}
+                            {% if category.category_description %}
+                            <br><small class="opacity-75">{{ category.category_description }}</small>
+                            {% endif %}
+                            {% set category_forms = forms_by_category.get(category.category_key, []) %}
+                            <span class="badge bg-light text-danger ms-2">{{ category_forms|length }} form(s)</span>
+                        </h5>
+                        {% if current_user.role in ['council', 'admin'] %}
+                        <button class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#addFormModal" onclick="setFormCategory('{{ category.category_key }}')">
+                            <i class="bi bi-plus-circle"></i> Add
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if category_forms %}
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width: 45%;">Form Title</th>
+                                    <th style="width: 30%;">Description</th>
+                                    <th style="width: 10%;">Date</th>
+                                    <th style="width: 15%;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for form in category_forms %}
+                                <tr>
+                                    <td><strong>{{ form.title }}</strong></td>
+                                    <td>
+                                        {% if form.content %}
+                                        <small class="text-muted">{{ form.content[:80] }}{% if form.content|length > 80 %}...{% endif %}</small>
+                                        {% else %}
+                                        <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td><small>{{ form.created_at.strftime('%Y-%m-%d') if form.created_at else 'N/A' }}</small></td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <a href="{{ url_for('view_document', document_id=form.id) }}" class="btn btn-outline-info" title="View" target="_blank">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                            {% if form.file_data %}
+                                            <a href="{{ url_for('download_document', document_id=form.id) }}" class="btn btn-outline-primary" title="Download" target="_blank">
+                                                <i class="bi bi-download"></i>
+                                            </a>
+                                            {% endif %}
+                                            {% if current_user.role in ['council', 'admin'] %}
+                                            <a href="{{ url_for('edit_document', document_id=form.id) }}" class="btn btn-outline-warning" title="Edit">
+                                                <i class="bi bi-pencil"></i>
+                                            </a>
+                                            <button class="btn btn-outline-danger" data-doc-id="{{ form.id }}" data-doc-title="{{ form.title|e }}" onclick="deleteDocument(this.dataset.docId, this.dataset.docTitle)" title="Delete">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-4">
+                        <i class="bi bi-inbox text-muted" style="font-size: 3rem;"></i>
+                        <p class="text-muted mt-2">No forms in this category yet.</p>
+                        {% if current_user.role in ['council', 'admin'] %}
+                        <button class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#addFormModal" onclick="setFormCategory('{{ category.category_key }}')">
+                            <i class="bi bi-plus-circle"></i> Add Form
+                        </button>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        
+        <!-- General/Uncategorized Forms -->
+        {% set general_forms = forms_by_category.get('general', []) %}
+        {% if general_forms %}
+        <div class="col-12 mb-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-secondary text-white">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-file-earmark"></i> General Forms
+                            <span class="badge bg-light text-secondary ms-2">{{ general_forms|length }} form(s)</span>
+                        </h5>
+                        {% if current_user.role in ['council', 'admin'] %}
+                        <button class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#addFormModal" onclick="setFormCategory('general')">
+                            <i class="bi bi-plus-circle"></i> Add
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width: 45%;">Form Title</th>
+                                    <th style="width: 30%;">Description</th>
+                                    <th style="width: 10%;">Date</th>
+                                    <th style="width: 15%;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for form in general_forms %}
+                                <tr>
+                                    <td><strong>{{ form.title }}</strong></td>
+                                    <td>
+                                        {% if form.content %}
+                                        <small class="text-muted">{{ form.content[:80] }}{% if form.content|length > 80 %}...{% endif %}</small>
+                                        {% else %}
+                                        <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td><small>{{ form.created_at.strftime('%Y-%m-%d') if form.created_at else 'N/A' }}</small></td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <a href="{{ url_for('view_document', document_id=form.id) }}" class="btn btn-outline-info" title="View" target="_blank">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                            {% if form.file_data %}
+                                            <a href="{{ url_for('download_document', document_id=form.id) }}" class="btn btn-outline-primary" title="Download" target="_blank">
+                                                <i class="bi bi-download"></i>
+                                            </a>
+                                            {% endif %}
+                                            {% if current_user.role in ['council', 'admin'] %}
+                                            <a href="{{ url_for('edit_document', document_id=form.id) }}" class="btn btn-outline-warning" title="Edit">
+                                                <i class="bi bi-pencil"></i>
+                                            </a>
+                                            <button class="btn btn-outline-danger" data-doc-id="{{ form.id }}" data-doc-title="{{ form.title|e }}" onclick="deleteDocument(this.dataset.docId, this.dataset.docTitle)" title="Delete">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="text-center py-5">
+                        <i class="bi bi-folder-x text-muted" style="font-size: 4rem;"></i>
+                        <h3 class="text-muted mt-3">No Form Categories Found</h3>
+                        <p class="text-muted">Please create form categories first to organize your forms.</p>
+                        {% if current_user.role in ['council', 'admin'] %}
+                        <a href="{{ url_for('manage_form_categories') }}" class="btn btn-primary mt-3">
+                            <i class="bi bi-folder-plus"></i> Manage Form Categories
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Add Form Modal -->
+<div class="modal fade" id="addFormModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title">Add New Form</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('add_document') }}" enctype="multipart/form-data">
+                <input type="hidden" name="category" value="forms">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Form Category *</label>
+                        <select class="form-select" name="form_subcategory" id="formSubcategory" required>
+                            <option value="">Select Form Type</option>
+                            {% for category in form_categories %}
+                            <option value="{{ category.category_key }}">{{ category.category_name }}</option>
+                            {% endfor %}
+                            <option value="general">General</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Form Title *</label>
+                        <input type="text" class="form-control" name="title" required placeholder="e.g., Clubhouse Rental Application">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-control" name="content" rows="3" placeholder="Brief description of this form..."></textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Upload PDF *</label>
+                        <input type="file" class="form-control" name="file" accept=".pdf" required>
+                        <div class="form-text">PDF format required</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-check-circle"></i> Add Form
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function setFormCategory(categoryKey) {
+    document.getElementById('formSubcategory').value = categoryKey;
+}
+
+function deleteDocument(documentId, documentTitle) {
+    if (confirm(`Are you sure you want to delete "${documentTitle}"?`)) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/delete_document/${documentId}`;
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+</script>
+
+<style>
+.card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.table th {
+    border-top: none;
+    font-weight: 600;
+    color: #495057;
+    background-color: #f8f9fa;
+}
+
+.table td {
+    vertical-align: middle;
+}
+
+/* Larger fonts for readability */
+h1, h2, h3, h4, h5 {
+    font-size: 1.3em;
+}
+
+.table {
+    font-size: 1.1rem;
+}
+
+.btn {
+    font-size: 1.05rem;
+}
+</style>
+{% endblock %}
+
+
+

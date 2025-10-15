@@ -13,6 +13,7 @@ def get_models():
     
     # Get the models from the current app's globals to ensure we're using the same instances
     MaintenanceLog = current_app.config.get('MaintenanceLog')
+    ActiveMaintenanceRequest = current_app.config.get('ActiveMaintenanceRequest')
     MaintenanceImage = current_app.config.get('MaintenanceImage')
     ClubhouseBooking = current_app.config.get('ClubhouseBooking')
     Event = current_app.config.get('Event')
@@ -21,12 +22,13 @@ def get_models():
     UPLOAD_FOLDER = current_app.config.get('UPLOAD_FOLDER')
     
     # If not in config, try to import them (fallback)
-    if not all([MaintenanceLog, MaintenanceImage, ClubhouseBooking, Event, db]):
+    if not all([MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, ClubhouseBooking, Event, db]):
         try:
             import sys
             app_module = sys.modules.get('app')
             if app_module:
                 MaintenanceLog = getattr(app_module, 'MaintenanceLog', None)
+                ActiveMaintenanceRequest = getattr(app_module, 'ActiveMaintenanceRequest', None)
                 MaintenanceImage = getattr(app_module, 'MaintenanceImage', None)
                 ClubhouseBooking = getattr(app_module, 'ClubhouseBooking', None)
                 Event = getattr(app_module, 'Event', None)
@@ -36,14 +38,14 @@ def get_models():
         except Exception:
             pass
     
-    return ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER
+    return ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER
 
 clubhouse_bp = Blueprint('clubhouse', __name__)
 
 @clubhouse_bp.route('/clubhouse')
 @login_required
 def index():
-    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
     
     # Get upcoming events
     upcoming_events = Event.query.filter(Event.date >= datetime.now().date()).order_by(Event.date).limit(5).all()
@@ -58,7 +60,7 @@ def index():
 @clubhouse_bp.route('/clubhouse/calendar')
 @login_required
 def calendar_view():
-    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
     
     year = request.args.get('year', datetime.now().year, type=int)
     month = request.args.get('month', datetime.now().month, type=int)
@@ -91,7 +93,7 @@ def calendar_view():
 @clubhouse_bp.route('/clubhouse/book', methods=['GET', 'POST'])
 @login_required
 def book():
-    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
     from forms import ClubhouseBookingForm
     
     form = ClubhouseBookingForm()
@@ -139,7 +141,7 @@ def book():
 @clubhouse_bp.route('/clubhouse/booking/<int:booking_id>')
 @login_required
 def booking_detail(booking_id):
-    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
     
     booking = ClubhouseBooking.query.get_or_404(booking_id)
     
@@ -153,7 +155,7 @@ def booking_detail(booking_id):
 @clubhouse_bp.route('/clubhouse/events')
 @login_required
 def events():
-    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
     
     events = Event.query.order_by(Event.date).all()
     return render_template('clubhouse/events.html', events=events)
@@ -161,7 +163,7 @@ def events():
 @clubhouse_bp.route('/clubhouse/event/add', methods=['GET', 'POST'])
 @login_required
 def add_event():
-    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
     from forms import EventForm
     
     form = EventForm()
@@ -186,7 +188,7 @@ def add_event():
 @clubhouse_bp.route('/clubhouse/event/<int:event_id>')
 @login_required
 def event_detail(event_id):
-    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
     
     event = Event.query.get_or_404(event_id)
     return render_template('clubhouse/event_detail.html', event=event)
@@ -194,7 +196,7 @@ def event_detail(event_id):
 @clubhouse_bp.route('/clubhouse/bookings')
 @login_required
 def all_bookings():
-    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
     
     if current_user.role in ['council', 'admin']:
         # Council and admin can see all bookings
@@ -208,7 +210,7 @@ def all_bookings():
 @clubhouse_bp.route('/clubhouse/maintenance')
 @login_required
 def maintenance():
-    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
     
     area = request.args.get('area', '')
     if area:
@@ -216,15 +218,24 @@ def maintenance():
     else:
         logs = MaintenanceLog.query.filter_by(area='clubhouse').order_by(MaintenanceLog.reported_at.desc()).all()
     
-    areas = db.session.query(MaintenanceLog.area).distinct().all()
-    areas = [area[0] for area in areas if area[0]]
+    areas = ['main_hall', 'kitchen', 'bathroom', 'storage', 'exterior', 'electrical', 'plumbing', 'hvac', 'other']
     
     return render_template('clubhouse/maintenance.html', logs=logs, areas=areas, selected_area=area)
+
+@clubhouse_bp.route('/clubhouse/maintenance/report-screen')
+@login_required
+def maintenance_report_screen():
+    ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    
+    # Get all maintenance logs for the report screen
+    logs = MaintenanceLog.query.filter_by(area='clubhouse').order_by(MaintenanceLog.reported_at.desc()).all()
+    
+    return render_template('clubhouse/maintenance_report_screen.html', logs=logs)
 
 @clubhouse_bp.route('/clubhouse/maintenance/report', methods=['GET', 'POST'])
 @login_required
 def maintenance_report():
-    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
     from forms import MaintenanceLogForm
     
     form = MaintenanceLogForm()
@@ -233,14 +244,16 @@ def maintenance_report():
     
     if request.method == 'POST':
         print(f"DEBUG: Form submitted. Validation errors: {form.errors}")
-        print(f"DEBUG: Form data: area={form.area.data}, description={form.description.data}, priority={form.priority.data}")
+        print(f"DEBUG: Form data: area={form.area.data}, description={form.description.data}, status={form.status.data}")
     
     if form.validate_on_submit():
+        # Create new maintenance log with selected status
         maintenance_log = MaintenanceLog(
-            area='clubhouse',
+            area=form.area.data,
             description=form.description.data,
             reported_by=current_user.id,
-            priority=form.priority.data
+            priority='medium',  # Default priority since we removed priority field
+            status=form.status.data  # Use selected status from form
         )
         
         db.session.add(maintenance_log)
@@ -277,7 +290,7 @@ def maintenance_report():
 @clubhouse_bp.route('/clubhouse/maintenance/<int:log_id>')
 @login_required
 def maintenance_detail(log_id):
-    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
     
     log = MaintenanceLog.query.get_or_404(log_id)
     return render_template('clubhouse/maintenance_detail.html', log=log)
@@ -285,7 +298,7 @@ def maintenance_detail(log_id):
 @clubhouse_bp.route('/clubhouse/maintenance/update/<int:log_id>', methods=['POST'])
 @login_required
 def maintenance_update_status(log_id):
-    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
     
     if current_user.role not in ['council', 'admin']:
         flash('Access denied. Council access required.', 'danger')
@@ -294,7 +307,7 @@ def maintenance_update_status(log_id):
     log = MaintenanceLog.query.get_or_404(log_id)
     status = request.form.get('status')
     
-    if status in ['open', 'in_progress', 'completed']:
+    if status in ['new', 'in_progress', 'completed']:
         log.status = status
         if status == 'completed':
             log.completed_at = datetime.now()
@@ -306,7 +319,7 @@ def maintenance_update_status(log_id):
 @clubhouse_bp.route('/clubhouse/maintenance/print')
 @login_required
 def maintenance_print():
-    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
     
     # Get all clubhouse maintenance logs with the same filtering as the main page
     area = request.args.get('area', '')
@@ -324,7 +337,7 @@ def maintenance_print():
 @clubhouse_bp.route('/clubhouse/maintenance/edit/<int:log_id>', methods=['POST'])
 @login_required
 def maintenance_edit(log_id):
-    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
     
     # Only admin and council can edit
     if current_user.role not in ['admin', 'council']:
@@ -377,7 +390,7 @@ def maintenance_edit(log_id):
 @clubhouse_bp.route('/clubhouse/maintenance/delete/<int:log_id>', methods=['POST'])
 @login_required
 def maintenance_delete(log_id):
-    ClubhouseBooking, Event, MaintenanceLog, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
+    ClubhouseBooking, Event, MaintenanceLog, ActiveMaintenanceRequest, MaintenanceImage, db, allowed_file, UPLOAD_FOLDER = get_models()
     
     # Only admin and council can delete
     if current_user.role not in ['admin', 'council']:

@@ -1,0 +1,354 @@
+{% extends "base.html" %}
+
+{% block title %}Financial Documents - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h2 mb-1">
+                        <i class="bi bi-cash-coin text-success"></i> Financial Documents
+                    </h1>
+                    <p class="text-muted mb-0">View and access all financial reports, budgets, and statements</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('bylaws') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left"></i> Back to Documents
+                    </a>
+                    {% if current_user.role in ['council', 'admin'] %}
+                    <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addFinanceModal">
+                        <i class="bi bi-plus-circle"></i> Add Financial Document
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Search Bar -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <form method="GET" action="{{ url_for('finance_index') }}">
+                        <div class="row g-3">
+                            <div class="col-md-10">
+                                <input type="text" class="form-control" name="search" 
+                                       placeholder="Search financial documents by title or content..." 
+                                       value="{{ search_query }}">
+                            </div>
+                            <div class="col-md-2">
+                                <button type="submit" class="btn btn-success w-100">
+                                    <i class="bi bi-search"></i> Search
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Finance Documents List -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-success bg-opacity-10 border-0">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-list-ul"></i> All Financial Documents
+                        </h5>
+                        <span class="badge bg-success">{{ finance_docs|length }} document(s)</span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if finance_docs %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Document Title</th>
+                                        <th>Description</th>
+                                        <th>File</th>
+                                        <th>Date</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for doc in finance_docs %}
+                                    <tr>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <i class="bi bi-file-earmark-text text-success me-2" style="font-size: 1.5rem;"></i>
+                                                <div>
+                                                    <div class="fw-bold">{{ doc.title }}</div>
+                                                    {% if doc.effective_date %}
+                                                        <small class="text-muted">
+                                                            <i class="bi bi-calendar3"></i> 
+                                                            {{ doc.effective_date.strftime('%B %d, %Y') }}
+                                                        </small>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <small class="text-muted">
+                                                {{ doc.content[:150] if doc.content else 'No description' }}
+                                                {% if doc.content and doc.content|length > 150 %}...{% endif %}
+                                            </small>
+                                        </td>
+                                        <td>
+                                            {% if doc.file_name %}
+                                                <div>
+                                                    <i class="bi bi-file-earmark-pdf text-danger"></i>
+                                                    <small>{{ doc.file_name }}</small>
+                                                    {% if doc.file_size %}
+                                                        <br><small class="text-muted">({{ format_file_size(doc.file_size) }})</small>
+                                                    {% endif %}
+                                                </div>
+                                            {% else %}
+                                                <span class="text-muted">No file</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <small>{{ doc.created_at.strftime('%Y-%m-%d') }}</small>
+                                        </td>
+                                        <td>
+                                            <div class="btn-group" role="group">
+                                                <a href="{{ url_for('view_document', document_id=doc.id) }}" 
+                                                   class="btn btn-outline-primary btn-sm">
+                                                    <i class="bi bi-eye"></i> View
+                                                </a>
+                                                {% if current_user.role in ['council', 'admin'] %}
+                                                <a href="{{ url_for('edit_document', document_id=doc.id) }}" 
+                                                   class="btn btn-outline-warning btn-sm">
+                                                    <i class="bi bi-pencil"></i>
+                                                </a>
+                                                <button class="btn btn-outline-danger btn-sm" 
+                                                        data-finance-id="{{ doc.id }}" 
+                                                        data-finance-title="{{ doc.title|e }}" 
+                                                        onclick="deleteFinance(this.dataset.financeId, this.dataset.financeTitle)">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                                {% endif %}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="bi bi-cash-coin display-1 text-muted"></i>
+                            <h3 class="text-muted mt-3">No Financial Documents Found</h3>
+                            <p class="text-muted">
+                                {% if search_query %}
+                                    No financial documents match your search for "{{ search_query }}".
+                                    <br>
+                                    <a href="{{ url_for('finance_index') }}" class="btn btn-outline-success mt-2">
+                                        <i class="bi bi-arrow-left"></i> View All Documents
+                                    </a>
+                                {% else %}
+                                    Financial documents will appear here once they are added.
+                                {% endif %}
+                            </p>
+                            {% if current_user.role in ['council', 'admin'] and not search_query %}
+                            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addFinanceModal">
+                                <i class="bi bi-plus-circle"></i> Add First Financial Document
+                            </button>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Finance Document Modal -->
+<div class="modal fade" id="addFinanceModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success bg-opacity-10">
+                <h5 class="modal-title">
+                    <i class="bi bi-plus-circle"></i> Add Financial Document
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addFinanceForm" method="POST" action="{{ url_for('add_document') }}" enctype="multipart/form-data">
+                    <input type="hidden" name="category" value="finance">
+                    <input type="hidden" name="redirect_to" value="finance">
+                    
+                    <div class="row">
+                        <div class="col-md-8 mb-3">
+                            <label class="form-label">Document Title *</label>
+                            <input type="text" class="form-control" name="title" 
+                                   placeholder="e.g., Annual Budget 2024, Financial Statement Q1 2024" required>
+                            <div class="form-text">Enter a descriptive title for the financial document</div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Document Date</label>
+                            <input type="date" class="form-control" name="effective_date">
+                            <div class="form-text">Period or date of document</div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Description / Summary</label>
+                        <textarea class="form-control" name="content" rows="4" 
+                                  placeholder="Enter a brief summary of the financial document (e.g., key highlights, important figures, notes)..."></textarea>
+                        <div class="form-text">Optional: Provide a summary or leave blank if uploading the full document as a file</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Upload Financial Document *</label>
+                        <input type="file" class="form-control" name="file" 
+                               accept=".pdf,.doc,.docx,.xls,.xlsx,.csv" required>
+                        <div class="form-text">
+                            <i class="bi bi-info-circle"></i> 
+                            Upload the financial document as a PDF, Word, or Excel file (Max 200MB)
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info">
+                        <i class="bi bi-lightbulb"></i>
+                        <strong>Tip:</strong> For better organization, include the period or year in the title 
+                        (e.g., "Annual Budget 2024" or "Financial Statement Q3 2024")
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" form="addFinanceForm" class="btn btn-success">
+                    <i class="bi bi-upload"></i> Add Financial Document
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteFinanceModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Confirm Delete</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete <strong id="deleteFinanceName"></strong>?</p>
+                <p class="text-muted">This action cannot be undone.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteFinance">Delete</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Larger fonts for readability */
+.container-fluid {
+    font-size: 1.1rem;
+}
+
+.table {
+    font-size: 1.05rem;
+}
+
+.table th,
+.table td {
+    padding: 1rem;
+    vertical-align: middle;
+}
+
+.card-body h5 {
+    font-size: 1.3rem;
+}
+
+.btn {
+    font-size: 1rem;
+}
+
+.form-label {
+    font-size: 1.05rem;
+    font-weight: 500;
+}
+
+.form-control,
+.form-select {
+    font-size: 1rem;
+}
+
+.card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.table-hover tbody tr:hover {
+    background-color: rgba(25, 135, 84, 0.05);
+}
+</style>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentFinanceId = null;
+
+// Delete finance document
+function deleteFinance(financeId, financeTitle) {
+    currentFinanceId = financeId;
+    document.getElementById('deleteFinanceName').textContent = financeTitle;
+    
+    const modal = new bootstrap.Modal(document.getElementById('deleteFinanceModal'));
+    modal.show();
+}
+
+// Confirm delete
+const confirmDeleteBtn = document.getElementById('confirmDeleteFinance');
+if (confirmDeleteBtn) {
+    confirmDeleteBtn.addEventListener('click', function() {
+        if (currentFinanceId) {
+            // Create a form and submit it
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = `/delete_document/${currentFinanceId}`;
+            
+            // Add redirect parameter
+            const redirectInput = document.createElement('input');
+            redirectInput.type = 'hidden';
+            redirectInput.name = 'redirect_to';
+            redirectInput.value = 'finance';
+            form.appendChild(redirectInput);
+            
+            document.body.appendChild(form);
+            form.submit();
+        }
+    });
+}
+</script>
+{% endblock %}
+
+
+
+
+
+

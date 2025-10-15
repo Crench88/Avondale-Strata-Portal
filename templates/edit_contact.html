@@ -13,7 +13,7 @@
                     </h4>
                 </div>
                 <div class="card-body">
-                    <form method="POST">
+                    <form method="POST" enctype="multipart/form-data">
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Contact Type *</label>
@@ -29,13 +29,25 @@
                             </div>
                         </div>
                         <div class="row">
-                            <div class="col-md-6 mb-3" id="roleField">
-                                <label class="form-label">Role/Title <span id="roleRequired" class="text-danger" style="display: none;">*</span></label>
-                                <input type="text" class="form-control" id="contactRole" name="role" value="{{ contact.role or '' }}" placeholder="Optional">
+                            <div class="col-md-6 mb-3">
+                                <label for="contactRef" class="form-label">Ref</label>
+                                <select class="form-select form-select-lg" id="contactRef" name="ref" onchange="toggleContractSection()">
+                                    <option value="">None</option>
+                                    {% for ref in refs %}
+                                    <option value="{{ ref.code }}" {% if contact.ref == ref.code %}selected{% endif %}>{{ ref.code }} - {{ ref.name }}</option>
+                                    {% endfor %}
+                                </select>
+                                <div class="form-text">Select 'P' for contractors with contracts</div>
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Unit Number</label>
                                 <input type="text" class="form-control" name="unit_number" value="{{ contact.unit_number or '' }}" placeholder="e.g., 101, A2">
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12 mb-3" id="roleField">
+                                <label class="form-label">Role/Title <span id="roleRequired" class="text-danger" style="display: none;">*</span></label>
+                                <input type="text" class="form-control" id="contactRole" name="role" value="{{ contact.role or '' }}" placeholder="Optional">
                             </div>
                         </div>
                         <div class="row">
@@ -106,6 +118,47 @@
                             <label class="form-label">Notes</label>
                             <textarea class="form-control" name="notes" rows="3" placeholder="Additional information about this contact...">{{ contact.notes or '' }}</textarea>
                         </div>
+                        
+                        <!-- Insurance and WorkSafe Information -->
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label for="coInsurancePolicy" class="form-label">Insurance Provider</label>
+                                <input type="text" class="form-control" id="coInsurancePolicy" name="co_insurance_policy" value="{{ contact.co_insurance_policy or '' }}" placeholder="e.g., ABC Insurance Ltd.">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="policyNumber" class="form-label">Policy Number</label>
+                                <input type="text" class="form-control" id="policyNumber" name="policy_number" value="{{ contact.policy_number or '' }}" placeholder="e.g., POL-12345">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="worksafeNumber" class="form-label">WorkSafe Number</label>
+                                <input type="text" class="form-control" id="worksafeNumber" name="worksafe_number" value="{{ contact.worksafe_number or '' }}" placeholder="e.g., WS-67890">
+                            </div>
+                        </div>
+                        
+                        <!-- Contract Information Section (appears when Ref = "P") -->
+                        <div id="contractSection" style="display: none;" class="border-top pt-3 mt-3">
+                            <div class="alert alert-success">
+                                <h6 class="mb-2"><i class="bi bi-file-earmark-text"></i> Contractor with Contract</h6>
+                                <p class="mb-2 small">This contractor is marked as having a contract (Ref: P).</p>
+                                {% if contact.ref == 'P' %}
+                                <a href="{{ url_for('view_contractor_contracts', contact_id=contact.id) }}" class="btn btn-sm btn-success mb-3">
+                                    <i class="bi bi-file-earmark-text"></i> View/Manage Contracts
+                                </a>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="contractName" class="form-label">Contract Name (Optional)</label>
+                                <input type="text" class="form-control" id="contractName" name="contract_name" placeholder="e.g., Annual Maintenance Contract 2025">
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="contractFile" class="form-label">Upload New Contract (Optional)</label>
+                                <input type="file" class="form-control" id="contractFile" name="contract_file" accept=".pdf,.doc,.docx">
+                                <div class="form-text">Upload a contract PDF or document.</div>
+                            </div>
+                        </div>
+                        
                         <div class="d-flex justify-content-between">
                             <a href="{{ url_for('contacts') }}" class="btn btn-secondary">
                                 <i class="bi bi-arrow-left"></i> Back to Contacts
@@ -194,11 +247,43 @@ function formatEmergencyGateCode() {
     }
 }
 
+// Toggle contract section based on Ref field value
+function toggleContractSection() {
+    const refSelect = document.getElementById('contactRef');
+    const contractSection = document.getElementById('contractSection');
+    
+    if (refSelect && contractSection) {
+        // Show contract section if Ref is 'P' (Preferred Contractor)
+        if (refSelect.value === 'P') {
+            contractSection.style.display = 'block';
+        } else {
+            contractSection.style.display = 'none';
+        }
+    }
+}
+
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
     toggleRoleField();
     // Format emergency gate code on page load if phone number exists
     formatEmergencyGateCode();
+    // Check if contract section should be visible on page load
+    toggleContractSection();
+    
+    // DEBUG: Test Ref dropdown functionality
+    const refSelect = document.getElementById('contactRef');
+    if (refSelect) {
+        console.log('[REF DROPDOWN] Dropdown found:', refSelect);
+        console.log('[REF DROPDOWN] Options:', refSelect.options.length);
+        console.log('[REF DROPDOWN] Current value:', refSelect.value);
+        
+        // Monitor for changes
+        refSelect.addEventListener('change', function(e) {
+            console.log('[REF DROPDOWN] Changed to:', this.value);
+        });
+    } else {
+        console.log('[REF DROPDOWN] Dropdown NOT found!');
+    }
 });
 </script>
 {% endblock %}

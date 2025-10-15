@@ -1,6 +1,136 @@
-{% extends "base.html" %}
+{% extends "base-fullwidth.html" %}
 
 {% block title %}Community Contacts - Avondale Strata Portal{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Compact table styling with better spacing */
+    .table-compact th,
+    .table-compact td {
+        padding: 0.5rem 0.6rem !important;
+        font-size: 0.9rem !important;
+        vertical-align: middle !important;
+    }
+    
+    /* Specific column widths with balanced spacing */
+    .table-compact th:nth-child(1), /* Company */
+    .table-compact td:nth-child(1) {
+        width: 160px;
+        max-width: 160px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    
+    .table-compact th:nth-child(2), /* Contact */
+    .table-compact td:nth-child(2) {
+        width: 140px;
+        max-width: 140px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    
+    .table-compact th:nth-child(3), /* Ref */
+    .table-compact td:nth-child(3) {
+        width: 50px;
+        max-width: 50px;
+        text-align: center;
+        font-size: 0.85rem !important;
+    }
+    
+    .table-compact th:nth-child(4), /* Trade */
+    .table-compact td:nth-child(4) {
+        width: 110px;
+        max-width: 110px;
+        font-size: 0.9rem !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    
+    .table-compact th:nth-child(5), /* Contact Info */
+    .table-compact td:nth-child(5) {
+        width: 200px;
+        max-width: 200px;
+    }
+    
+    .table-compact th:nth-child(6), /* Category */
+    .table-compact td:nth-child(6) {
+        width: 160px;
+        min-width: 160px;
+        max-width: 160px;
+    }
+    
+    /* Insurance group - wider for company names */
+    .table-compact th:nth-child(7), /* Insurance Provider */
+    .table-compact td:nth-child(7) {
+        width: 180px;
+        max-width: 180px;
+        font-size: 0.85rem !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    
+    .table-compact th:nth-child(8), /* Policy # */
+    .table-compact td:nth-child(8) {
+        width: 80px;
+        min-width: 80px;
+        max-width: 80px;
+        font-size: 0.85rem !important;
+    }
+    
+    .table-compact th:nth-child(9), /* WorkSafe # */
+    .table-compact td:nth-child(9) {
+        width: 70px;
+        min-width: 70px;
+        max-width: 70px;
+        font-size: 0.85rem !important;
+    }
+    
+    .table-compact th:nth-child(10), /* Notes */
+    .table-compact td:nth-child(10) {
+        width: 220px;
+        max-width: 220px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    
+    .table-compact th:nth-child(11), /* Actions */
+    .table-compact td:nth-child(11) {
+        width: 100px;
+        min-width: 100px;
+        max-width: 100px;
+    }
+    
+    /* Make badges smaller */
+    .table-compact .badge {
+        font-size: 0.75rem !important;
+        padding: 0.2rem 0.4rem !important;
+    }
+    
+    /* Compact button groups */
+    .table-compact .btn-group-sm .btn {
+        padding: 0.2rem 0.4rem !important;
+        font-size: 0.8rem !important;
+    }
+    
+    /* Ensure table fits within viewport */
+    .table-responsive {
+        overflow-x: auto;
+        max-width: 100%;
+    }
+    
+    /* Make table fit screen width */
+    .table-compact {
+        table-layout: fixed;
+        width: 100%;
+        max-width: 100%;
+    }
+</style>
+{% endblock %}
 
 {% block content %}
 <div class="container-fluid">
@@ -85,13 +215,19 @@
     <div class="row mb-4">
         <div class="col-12">
             <div class="card border-danger border-2">
-                <div class="card-header bg-danger text-white">
+                <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0" style="cursor: pointer;" onclick="toggleSection('emergencyContactsSection')">
                         <span>
                             <i class="bi bi-exclamation-triangle"></i> Emergency Contacts
-                            <i class="bi bi-chevron-right ms-2" id="emergencyContactsSectionChevron"></i>
+                            <span class="badge bg-light text-danger ms-2" id="emergencyContactsCount">0</span>
                         </span>
                     </h5>
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-chevron-right" id="emergencyContactsSectionChevron" style="cursor: pointer;" onclick="toggleSection('emergencyContactsSection')"></i>
+                        <a href="{{ url_for('dashboard') }}" class="btn btn-outline-light btn-sm">
+                            <i class="bi bi-house-door"></i> Return to Main Menu
+                        </a>
+                    </div>
                 </div>
                 <div class="card-body" id="emergencyContactsSection">
                     <div class="row mb-2 p-2 fw-bold text-muted border-bottom">
@@ -143,12 +279,12 @@
                         </button>
                     </div>
                     <div class="table-responsive">
-                        <table class="table table-hover" id="residentsTable">
+                        <table class="table table-hover table-compact" id="residentsTable">
                             <thead>
                                 <tr>
                                     <th>Unit</th>
                                     <th>Name</th>
-                                    <th>Contact Information</th>
+                                    <th>Contact Info</th>
                                     <th>Notes</th>
                                     <th>Actions</th>
                                 </tr>
@@ -228,18 +364,21 @@
                                         {% endif %}
                                     </td>
                                     <td>
-                                        {% if current_user.role in ['council', 'admin'] %}
                                         <div class="btn-group btn-group-sm" role="group">
+                                            {% if resident.unit_number %}
+                                            <a href="{{ url_for('view_unit_assumptions', unit_number=resident.unit_number) }}" class="btn btn-outline-success" title="Assumptions">
+                                                <i class="bi bi-file-earmark-ruled"></i>
+                                            </a>
+                                            {% endif %}
+                                            {% if current_user.role in ['council', 'admin'] %}
                                             <button class="btn btn-outline-primary" onclick="editContact({{ resident.id }})" title="Edit">
                                                 <i class="bi bi-pencil"></i>
                                             </button>
                                             <button class="btn btn-outline-danger" onclick="deleteContact({{ resident.id }})" title="Delete">
                                                 <i class="bi bi-trash"></i>
                                             </button>
+                                            {% endif %}
                                         </div>
-                                        {% else %}
-                                        <span class="text-muted">View Only</span>
-                                        {% endif %}
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -288,17 +427,18 @@
                         </button>
                     </div>
                     <div class="table-responsive">
-                        <table class="table table-hover" id="businessContactsTable">
+                        <table class="table table-hover table-compact" id="businessContactsTable">
                                                          <thead>
                                  <tr>
                                      <th>Company</th>
                                      <th>Contact</th>
-                                     <th>Role/Title</th>
+                                     <th>Ref</th>
                                      <th>Trade</th>
-                                     <th>Contact Information</th>
-                                     <th>Category</th>
-                                     <th>Unit</th>
-                                     <th>Emergency</th>
+                                     <th>Contact Info</th>
+                                     <th>Cat.</th>
+                                     <th>Insurance<br>Provider</th>
+                                     <th>Policy#</th>
+                                     <th>WS#</th>
                                      <th>Notes</th>
                                      <th>Actions</th>
                                  </tr>
@@ -323,11 +463,17 @@
                                             {% endif %}
                                         </div>
                                     </td>
-                                                                         <td>
-                                        {% if contact.role %}
-                                         <span class="badge bg-info">{{ contact.role }}</span>
+                                     <td>
+                                        {% if contact.ref %}
+                                            {% if contact.ref == 'P' %}
+                                            <a href="{{ url_for('view_contractor_contracts', contact_id=contact.id) }}" class="badge bg-success" title="View Contracts">
+                                                P
+                                            </a>
+                                            {% else %}
+                                            <span class="badge bg-secondary">{{ contact.ref }}</span>
+                                            {% endif %}
                                         {% else %}
-                                        <span class="text-muted">N/A</span>
+                                        <span class="text-muted">-</span>
                                         {% endif %}
                                      </td>
                                      <td>
@@ -359,39 +505,47 @@
                                         {% endif %}
                                     </td>
                                     <td>
-                                        {% if contact.unit_number %}
-                                        <span class="badge bg-light text-dark">{{ contact.unit_number }}</span>
+                                        {% if contact.co_insurance_policy %}
+                                        <small>{{ contact.co_insurance_policy }}</small>
                                         {% else %}
-                                        <span class="text-muted">N/A</span>
+                                        <span class="text-muted">-</span>
                                         {% endif %}
                                     </td>
                                     <td>
-                                        {% if contact.is_emergency_contact %}
-                                        <span class="badge bg-danger">Emergency</span>
+                                        {% if contact.policy_number %}
+                                        <small>{{ contact.policy_number }}</small>
                                         {% else %}
-                                        <span class="text-muted">No</span>
+                                        <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if contact.worksafe_number %}
+                                        <small>{{ contact.worksafe_number }}</small>
+                                        {% else %}
+                                        <span class="text-muted">-</span>
                                         {% endif %}
                                     </td>
                                     <td>
                                         {% if contact.notes %}
-                                        <small class="text-muted">{{ contact.notes }}</small>
+                                        <div class="text-muted">{{ contact.notes }}</div>
                                         {% else %}
                                         <span class="text-muted">N/A</span>
                                         {% endif %}
                                     </td>
                                     <td>
-                                        {% if current_user.role in ['council', 'admin'] %}
                                         <div class="btn-group btn-group-sm" role="group">
+                                            <button class="btn btn-outline-info" onclick="viewContact({{ contact.id }})" title="View">
+                                                <i class="bi bi-eye"></i>
+                                            </button>
+                                            {% if current_user.role in ['council', 'admin'] %}
                                             <button class="btn btn-outline-primary" onclick="editContact({{ contact.id }})" title="Edit">
                                                 <i class="bi bi-pencil"></i>
                                             </button>
                                             <button class="btn btn-outline-danger" onclick="deleteContact({{ contact.id }})" title="Delete">
                                                 <i class="bi bi-trash"></i>
                                             </button>
+                                            {% endif %}
                                         </div>
-                                        {% else %}
-                                        <span class="text-muted">View Only</span>
-                                        {% endif %}
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -421,17 +575,18 @@
                 </div>
                 <div class="card-body" id="legacyContactsSection">
                     <div class="table-responsive">
-                        <table class="table table-hover" id="legacyContactsTable">
+                            <table class="table table-hover table-compact" id="legacyContactsTable">
                             <thead>
                                 <tr>
                                     <th>Company</th>
                                     <th>Contact</th>
-                                    <th>Role/Title</th>
+                                    <th>Ref</th>
                                     <th>Trade</th>
-                                    <th>Contact Information</th>
-                                    <th>Category</th>
-                                    <th>Unit</th>
-                                    <th>Emergency</th>
+                                    <th>Contact Info</th>
+                                    <th>Cat.</th>
+                                    <th>Insurance<br>Provider</th>
+                                    <th>Policy#</th>
+                                    <th>WS#</th>
                                     <th>Notes</th>
                                     <th>Actions</th>
                                 </tr>
@@ -457,10 +612,16 @@
                                         </div>
                                     </td>
                                     <td>
-                                        {% if contact.role %}
-                                        <span class="badge bg-info">{{ contact.role }}</span>
+                                        {% if contact.ref %}
+                                            {% if contact.ref == 'P' %}
+                                            <a href="{{ url_for('view_contractor_contracts', contact_id=contact.id) }}" class="badge bg-success" title="View Contracts">
+                                                P
+                                            </a>
+                                            {% else %}
+                                            <span class="badge bg-secondary">{{ contact.ref }}</span>
+                                            {% endif %}
                                         {% else %}
-                                        <span class="text-muted">N/A</span>
+                                        <span class="text-muted">-</span>
                                         {% endif %}
                                     </td>
                                     <td>
@@ -492,39 +653,47 @@
                                         {% endif %}
                                     </td>
                                     <td>
-                                        {% if contact.unit_number %}
-                                        <span class="badge bg-light text-dark">{{ contact.unit_number }}</span>
+                                        {% if contact.co_insurance_policy %}
+                                        <small>{{ contact.co_insurance_policy }}</small>
                                         {% else %}
-                                        <span class="text-muted">N/A</span>
+                                        <span class="text-muted">-</span>
                                         {% endif %}
                                     </td>
                                     <td>
-                                        {% if contact.is_emergency_contact %}
-                                        <span class="badge bg-danger">Emergency</span>
+                                        {% if contact.policy_number %}
+                                        <small>{{ contact.policy_number }}</small>
                                         {% else %}
-                                        <span class="text-muted">No</span>
+                                        <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if contact.worksafe_number %}
+                                        <small>{{ contact.worksafe_number }}</small>
+                                        {% else %}
+                                        <span class="text-muted">-</span>
                                         {% endif %}
                                     </td>
                                     <td>
                                         {% if contact.notes %}
-                                        <small class="text-muted">{{ contact.notes }}</small>
+                                        <div class="text-muted">{{ contact.notes }}</div>
                                         {% else %}
                                         <span class="text-muted">N/A</span>
                                         {% endif %}
                                     </td>
                                     <td>
-                                        {% if current_user.role in ['council', 'admin'] %}
                                         <div class="btn-group btn-group-sm" role="group">
+                                            <button class="btn btn-outline-info" onclick="viewContact({{ contact.id }})" title="View">
+                                                <i class="bi bi-eye"></i>
+                                            </button>
+                                            {% if current_user.role in ['council', 'admin'] %}
                                             <button class="btn btn-outline-primary" onclick="editContact({{ contact.id }})" title="Edit">
                                                 <i class="bi bi-pencil"></i>
                                             </button>
                                             <button class="btn btn-outline-danger" onclick="deleteContact({{ contact.id }})" title="Delete">
                                                 <i class="bi bi-trash"></i>
                                             </button>
+                                            {% endif %}
                                         </div>
-                                        {% else %}
-                                        <span class="text-muted">View Only</span>
-                                        {% endif %}
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -574,7 +743,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <form id="contactForm" method="POST" action="{{ url_for('add_contact') }}">
+                <form id="contactForm" method="POST" action="{{ url_for('add_contact') }}" enctype="multipart/form-data">
                     <input type="hidden" id="contactId" name="contact_id">
                                          <div class="row">
                         <div class="col-md-6 mb-3">
@@ -603,14 +772,26 @@
                         <textarea class="form-control" id="emergencyContactInfo" name="emergency_contact_info" rows="2" placeholder="Emergency contact details (name, phone, relationship, etc.)"></textarea>
                     </div>
                     <div class="row">
-                                                <div class="col-md-6 mb-3" id="roleField">
-                            <label class="form-label">Role/Title <span id="roleRequired" class="text-danger" style="display: none;">*</span></label>
-                            <input type="text" class="form-control" id="contactRole" name="role" placeholder="Optional">
-                        </div>
+                         <div class="col-md-6 mb-3">
+                            <label for="contactRef" class="form-label">Ref</label>
+                            <select class="form-select form-select-lg" id="contactRef" name="ref" onchange="toggleContractSection()">
+                                <option value="">None</option>
+                                {% for ref in refs %}
+                                <option value="{{ ref.code }}">{{ ref.code }} - {{ ref.name }}</option>
+                                {% endfor %}
+                            </select>
+                            <div class="form-text">Select 'P' for contractors with contracts</div>
+                         </div>
                          <div class="col-md-6 mb-3">
                             <label class="form-label">Unit Number</label>
                             <input type="text" class="form-control" id="contactUnit" name="unit_number" placeholder="e.g., 101, A2">
                          </div>
+                     </div>
+                     <div class="row">
+                         <div class="col-md-12 mb-3" id="roleField">
+                            <label class="form-label">Role/Title <span id="roleRequired" class="text-danger" style="display: none;">*</span></label>
+                            <input type="text" class="form-control" id="contactRole" name="role" placeholder="Optional">
+                        </div>
                      </div>
                      <div class="row">
                         <div class="col-md-6 mb-3" id="companyField">
@@ -665,6 +846,41 @@
                     <div class="mb-3">
                         <label class="form-label">Notes</label>
                         <textarea class="form-control" id="contactNotes" name="notes" rows="3" placeholder="Additional information about this contact..."></textarea>
+                    </div>
+                    
+                    <!-- Contract Information Section (appears when Ref = "P") -->
+                    <div id="contractSection" style="display: none;" class="border-top pt-3 mt-3">
+                        <div class="alert alert-success">
+                            <h6 class="mb-2"><i class="bi bi-file-earmark-text"></i> Contractor with Contract</h6>
+                            <p class="mb-2 small">This contractor is marked as having a contract (Ref: P).</p>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="contractName" class="form-label">Contract Name (Optional)</label>
+                            <input type="text" class="form-control" id="contractName" name="contract_name" placeholder="e.g., Annual Maintenance Contract 2025">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="contractFile" class="form-label">Upload Contract (Optional)</label>
+                            <input type="file" class="form-control" id="contractFile" name="contract_file" accept=".pdf,.doc,.docx">
+                            <div class="form-text">Upload the contract PDF or document. You can also add it later.</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Insurance and WorkSafe Information (always visible) -->
+                    <div class="row border-top pt-3 mt-3">
+                        <div class="col-md-4 mb-3">
+                            <label for="coInsurancePolicy" class="form-label">Co. Insurance Policy</label>
+                            <input type="text" class="form-control" id="coInsurancePolicy" name="co_insurance_policy" placeholder="e.g., ABC Insurance Ltd.">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="policyNumber" class="form-label">Policy Number</label>
+                            <input type="text" class="form-control" id="policyNumber" name="policy_number" placeholder="e.g., POL-12345">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="worksafeNumber" class="form-label">WorkSafe Number</label>
+                            <input type="text" class="form-control" id="worksafeNumber" name="worksafe_number" placeholder="e.g., WS-67890">
+                        </div>
                     </div>
                 </form>
             </div>
@@ -943,6 +1159,83 @@
     transform: translateY(-1px);
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
 }
+
+/* FIX: Reduce Contact Information width so Actions show on screen */
+#residentsTable td:nth-child(3) {
+    max-width: 200px !important;
+    font-size: 0.85rem !important;
+    overflow-wrap: break-word !important;
+}
+
+#residentsTable td:last-child {
+    min-width: 150px !important;
+    width: 150px !important;
+}
+
+#residentsTable td:nth-child(4) {
+    max-width: 120px !important;
+    font-size: 0.85rem !important;
+}
+
+#businessContactsTable td:nth-child(5) {
+    max-width: 200px !important;
+    font-size: 0.85rem !important;
+}
+
+#businessContactsTable td:nth-child(8) {
+    min-width: 350px !important;
+    width: auto !important;
+    max-width: none !important;
+    font-size: 1rem !important;
+    white-space: normal !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+    line-height: 1.6 !important;
+    padding: 12px 12px !important;
+    vertical-align: top !important;
+}
+
+#businessContactsTable td:nth-child(8) div {
+    white-space: pre-wrap !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    max-width: none !important;
+}
+
+#businessContactsTable td:last-child {
+    min-width: 150px !important;
+}
+
+#legacyContactsTable td:nth-child(5) {
+    max-width: 200px !important;
+    font-size: 0.85rem !important;
+}
+
+#legacyContactsTable td:nth-child(8) {
+    min-width: 350px !important;
+    width: auto !important;
+    max-width: none !important;
+    font-size: 1rem !important;
+    white-space: normal !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+    line-height: 1.6 !important;
+    padding: 12px 12px !important;
+    vertical-align: top !important;
+}
+
+#legacyContactsTable td:nth-child(8) div {
+    white-space: pre-wrap !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    max-width: none !important;
+}
+
+#legacyContactsTable td:last-child {
+    min-width: 150px !important;
+}
 </style>
 
 <script>
@@ -1095,9 +1388,9 @@ function filterContacts() {
         const company = row.querySelector('td:first-child').textContent.toLowerCase();
         const name = row.querySelector('td:nth-child(2)').textContent.toLowerCase();
         const role = row.querySelector('td:nth-child(3)').textContent.toLowerCase();
-        const trade = row.querySelector('td:nth-child(4)').textContent.toLowerCase();
-        const contactInfo = row.querySelector('td:nth-child(5)').textContent.toLowerCase();
-        const category = row.querySelector('td:nth-child(6)').textContent.toLowerCase();
+        const trade = row.querySelector('td:nth-child(5)').textContent.toLowerCase();
+        const contactInfo = row.querySelector('td:nth-child(6)').textContent.toLowerCase();
+        const category = row.querySelector('td:nth-child(7)').textContent.toLowerCase();
         
         let showRow = true;
         
@@ -1157,9 +1450,9 @@ function filterContacts() {
         const company = row.querySelector('td:first-child').textContent.toLowerCase();
         const name = row.querySelector('td:nth-child(2)').textContent.toLowerCase();
         const role = row.querySelector('td:nth-child(3)').textContent.toLowerCase();
-        const trade = row.querySelector('td:nth-child(4)').textContent.toLowerCase();
-        const contactInfo = row.querySelector('td:nth-child(5)').textContent.toLowerCase();
-        const category = row.querySelector('td:nth-child(6)').textContent.toLowerCase();
+        const trade = row.querySelector('td:nth-child(5)').textContent.toLowerCase();
+        const contactInfo = row.querySelector('td:nth-child(6)').textContent.toLowerCase();
+        const category = row.querySelector('td:nth-child(7)').textContent.toLowerCase();
         
         let showRow = true;
         
@@ -1349,6 +1642,11 @@ function collapseAllSections() {
     console.log('All sections collapsed via clear button');
 }
 
+function viewContact(contactId) {
+    console.log('Viewing contact:', contactId);
+    window.location.href = `/view_contact/${contactId}`;
+}
+
 function editContact(contactId) {
     console.log('Editing contact:', contactId);
     window.location.href = `/edit_contact/${contactId}`;
@@ -1471,9 +1769,11 @@ function downloadTemplate() {
 function initializeEmergencyContacts() {
     const emergencyContacts = document.querySelectorAll('tr[data-contact-id]');
     const emergencySection = document.getElementById('emergencyContacts');
+    const emergencyCountBadge = document.getElementById('emergencyContactsCount');
     
     // Clear any existing emergency contacts first
     emergencySection.innerHTML = '';
+    let emergencyCount = 0;
     
     emergencyContacts.forEach(contact => {
             // Check if this contact is marked as emergency using the data attribute
@@ -1493,13 +1793,13 @@ function initializeEmergencyContacts() {
                 phone = contact.querySelector('td:nth-child(3) a[href^="tel:"]')?.textContent || 'N/A';
                 notes = contact.querySelector('td:nth-child(4)')?.textContent.trim() || 'N/A';
             } else {
-                // Business/Legacy table structure: Company, Contact, Role, Trade, Contact Info, Category, Unit, Emergency, Notes, Actions
+                // Business/Legacy table structure: Company, Contact, Role, Ref, Trade, Contact Info, Category, Notes, Actions
                 name = contact.querySelector('td:nth-child(2) .fw-bold').textContent;
                 role = contact.querySelector('td:nth-child(3)').textContent.trim();
                 company = contact.querySelector('td:first-child .fw-bold')?.textContent || 'N/A';
-                phone = contact.querySelector('td:nth-child(5) a[href^="tel:"]')?.textContent || 'N/A';
-                // Notes is in column 9 for business/legacy contacts
-                notes = contact.querySelector('td:nth-child(9)')?.textContent.trim() || 'N/A';
+                phone = contact.querySelector('td:nth-child(6) a[href^="tel:"]')?.textContent || 'N/A';
+                // Notes is in column 8 for business/legacy contacts
+                notes = contact.querySelector('td:nth-child(8)')?.textContent.trim() || 'N/A';
             }
             
             const contactRow = document.createElement('div');
@@ -1538,8 +1838,14 @@ function initializeEmergencyContacts() {
                 </div>
             `;
             emergencySection.appendChild(contactRow);
+            emergencyCount++;
             }
         });
+    
+    // Update the emergency contacts count badge
+    if (emergencyCountBadge) {
+        emergencyCountBadge.textContent = emergencyCount;
+    }
 }
 
 
@@ -1612,6 +1918,21 @@ function formatEmergencyGateCode() {
         emergencyGateCode.value = `**${lastFour}`;
     } else {
         emergencyGateCode.value = '';
+    }
+}
+
+// Toggle contract section based on Ref field value
+function toggleContractSection() {
+    const refSelect = document.getElementById('contactRef');
+    const contractSection = document.getElementById('contractSection');
+    
+    if (refSelect && contractSection) {
+        // Show contract section if Ref is 'P' (Preferred Contractor)
+        if (refSelect.value === 'P') {
+            contractSection.style.display = 'block';
+        } else {
+            contractSection.style.display = 'none';
+        }
     }
 }
 
@@ -1766,5 +2087,22 @@ function initializeFloatingCollapseButtons() {
 }
 
 // Page initialization is now handled in the main DOMContentLoaded event listener above
+
+// DEBUG: Test Ref dropdown functionality
+document.addEventListener('DOMContentLoaded', function() {
+    const refSelect = document.getElementById('contactRef');
+    if (refSelect) {
+        console.log('[REF DROPDOWN] Dropdown found:', refSelect);
+        console.log('[REF DROPDOWN] Options:', refSelect.options.length);
+        console.log('[REF DROPDOWN] Current value:', refSelect.value);
+        
+        // Monitor for changes
+        refSelect.addEventListener('change', function(e) {
+            console.log('[REF DROPDOWN] Changed to:', this.value);
+        });
+    } else {
+        console.log('[REF DROPDOWN] Dropdown NOT found!');
+    }
+});
 </script>
 {% endblock %}

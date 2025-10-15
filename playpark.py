@@ -53,7 +53,8 @@ def report_maintenance():
             area='play_park',
             description=form.description.data,
             reported_by=current_user.id,
-            priority=form.priority.data
+            priority='medium',  # Default priority since we removed priority field
+            status=form.status.data
         )
         
         db.session.add(maintenance_log)

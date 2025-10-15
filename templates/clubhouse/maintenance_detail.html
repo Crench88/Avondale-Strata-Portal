@@ -168,8 +168,7 @@
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Status</label>
                                 <select name="status" class="form-select">
-                                    <option value="open" {% if log.status == 'open' %}selected{% endif %}>Open</option>
-                                    <option value="in_progress" {% if log.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+                                    <option value="new" {% if log.status == 'new' %}selected{% endif %}>New</option>
                                     <option value="completed" {% if log.status == 'completed' %}selected{% endif %}>Completed</option>
                                 </select>
                             </div>
@@ -268,8 +267,7 @@
                         <div class="col-md-6 mb-3">
                             <label for="editStatus" class="form-label">Status</label>
                             <select class="form-select" id="editStatus" name="status" required>
-                                <option value="open" {% if log.status == 'open' %}selected{% endif %}>Open</option>
-                                <option value="in_progress" {% if log.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+                                <option value="new" {% if log.status == 'new' %}selected{% endif %}>New</option>
                                 <option value="completed" {% if log.status == 'completed' %}selected{% endif %}>Completed</option>
                             </select>
                         </div>

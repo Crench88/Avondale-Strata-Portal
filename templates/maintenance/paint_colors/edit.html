@@ -35,7 +35,7 @@
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 {{ form.area.label(class="form-label") }}
-                                {{ form.area(class="form-control") }}
+                                {{ form.area(class="form-select") }}
                                 {% if form.area.errors %}
                                     <div class="text-danger">
                                         {% for error in form.area.errors %}
@@ -60,7 +60,7 @@
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 {{ form.brand.label(class="form-label") }}
-                                {{ form.brand(class="form-control") }}
+                                {{ form.brand(class="form-select") }}
                                 {% if form.brand.errors %}
                                     <div class="text-danger">
                                         {% for error in form.brand.errors %}

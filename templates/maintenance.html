@@ -124,6 +124,64 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Ref Codes Section -->
+            <div class="card mt-4">
+                <div class="card-header bg-info text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-bookmark"></i> Reference Codes
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6>Manage reference codes for contacts (e.g., P for Preferred Contractor)</h6>
+                        <button class="btn btn-info btn-sm" onclick="openAddModal('ref')">
+                            <i class="bi bi-plus"></i> Add Ref Code
+                        </button>
+                    </div>
+                    
+                    <div class="table-responsive">
+                        <table class="table table-hover" id="refsTable">
+                            <thead>
+                                <tr>
+                                    <th>Code</th>
+                                    <th>Name</th>
+                                    <th>Description</th>
+                                    <th>Status</th>
+                                    <th>Created</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for ref in refs %}
+                                <tr>
+                                    <td><strong>{{ ref.code }}</strong></td>
+                                    <td>{{ ref.name }}</td>
+                                    <td>{{ ref.description or '-' }}</td>
+                                    <td>
+                                        <span class="badge bg-{{ 'success' if ref.is_active else 'secondary' }}">
+                                            {{ 'Active' if ref.is_active else 'Inactive' }}
+                                        </span>
+                                    </td>
+                                    <td>{{ ref.created_at.strftime('%Y-%m-%d') }}</td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-primary" onclick="editRefItem({{ ref.id }}, '{{ ref.code }}', '{{ ref.name }}', '{{ ref.description or '' }}', {{ ref.is_active|lower }})">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-{{ 'warning' if ref.is_active else 'success' }}" onclick="toggleStatus('ref', {{ ref.id }}, {{ ref.is_active|lower }})">
+                                            <i class="bi bi-{{ 'pause' if ref.is_active else 'play' }}"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-danger" onclick="deleteItem('ref', {{ ref.id }}, '{{ ref.code }}')">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -140,6 +198,12 @@
                 <div class="modal-body">
                     <input type="hidden" id="itemType" name="item_type">
                     <input type="hidden" id="itemId" name="item_id">
+                    
+                    <div class="mb-3" id="codeField" style="display: none;">
+                        <label for="itemCode" class="form-label">Code <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="itemCode" name="code" maxlength="10" style="text-transform: uppercase;">
+                        <div class="form-text">Short code (e.g., P, VIP, A)</div>
+                    </div>
                     
                     <div class="mb-3">
                         <label for="itemName" class="form-label">Name <span class="text-danger">*</span></label>
@@ -201,9 +265,20 @@ function openAddModal(type) {
     document.getElementById('modalTitle').textContent = `Add ${type.charAt(0).toUpperCase() + type.slice(1)}`;
     document.getElementById('itemType').value = type;
     document.getElementById('itemId').value = '';
+    document.getElementById('itemCode').value = '';
     document.getElementById('itemName').value = '';
     document.getElementById('itemDescription').value = '';
     document.getElementById('itemActive').checked = true;
+    
+    // Show/hide code field based on type
+    const codeField = document.getElementById('codeField');
+    if (type === 'ref') {
+        codeField.style.display = 'block';
+        document.getElementById('itemCode').required = true;
+    } else {
+        codeField.style.display = 'none';
+        document.getElementById('itemCode').required = false;
+    }
     
     const modal = new bootstrap.Modal(document.getElementById('addEditModal'));
     modal.show();
@@ -220,6 +295,31 @@ function editItem(type, id, name, description, isActive) {
     document.getElementById('itemName').value = name;
     document.getElementById('itemDescription').value = description;
     document.getElementById('itemActive').checked = isActive;
+    
+    // Hide code field for non-ref items
+    document.getElementById('codeField').style.display = 'none';
+    
+    const modal = new bootstrap.Modal(document.getElementById('addEditModal'));
+    modal.show();
+}
+
+// Edit ref item (includes code field)
+function editRefItem(id, code, name, description, isActive) {
+    currentItemType = 'ref';
+    currentItemId = id;
+    
+    document.getElementById('modalTitle').textContent = 'Edit Reference Code';
+    document.getElementById('itemType').value = 'ref';
+    document.getElementById('itemId').value = id;
+    document.getElementById('itemCode').value = code;
+    document.getElementById('itemName').value = name;
+    document.getElementById('itemDescription').value = description;
+    document.getElementById('itemActive').checked = isActive;
+    
+    // Show code field
+    const codeField = document.getElementById('codeField');
+    codeField.style.display = 'block';
+    document.getElementById('itemCode').required = true;
     
     const modal = new bootstrap.Modal(document.getElementById('addEditModal'));
     modal.show();

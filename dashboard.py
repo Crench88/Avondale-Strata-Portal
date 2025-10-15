@@ -1,6 +1,6 @@
 from flask import Blueprint, render_template, redirect, url_for, flash, request
 from flask_login import login_required, current_user
-from models import Contact, Bylaw, RenovationApp, db
+from models import Contact, Bylaw, RenovationApp, MaintenanceLog, db
 from forms import RenovationApplicationForm, ContactForm
 
 dashboard_bp = Blueprint('dashboard', __name__)
@@ -14,9 +14,13 @@ def index():
     # Get recent bylaws
     recent_bylaws = Bylaw.query.order_by(Bylaw.updated_at.desc()).limit(5).all()
     
+    # Get maintenance logs for new request count
+    maintenance_logs = MaintenanceLog.query.filter_by(area='clubhouse').order_by(MaintenanceLog.reported_at.desc()).all()
+    
     return render_template('dashboard/index.html', 
                          renovation_apps=renovation_apps,
-                         recent_bylaws=recent_bylaws)
+                         recent_bylaws=recent_bylaws,
+                         maintenance_logs=maintenance_logs)
 
 @dashboard_bp.route('/contacts')
 @login_required
@@ -64,7 +68,7 @@ def renovation_apply():
         db.session.commit()
         
         flash('Renovation application submitted successfully!', 'success')
-        return redirect(url_for('dashboard.index'))
+        return redirect(url_for('dashboard'))
     
     # Pre-fill unit number if user has one
     if current_user.unit_number:
@@ -79,7 +83,7 @@ def renovation_detail(app_id):
     # Ensure user can only view their own applications
     if app.user_id != current_user.id and current_user.role not in ['council', 'admin']:
         flash('Access denied.', 'danger')
-        return redirect(url_for('dashboard.index'))
+        return redirect(url_for('dashboard'))
     
     return render_template('dashboard/renovation_detail.html', app=app)
 

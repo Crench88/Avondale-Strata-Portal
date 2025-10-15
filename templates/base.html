@@ -154,7 +154,7 @@
                         </li>
                         <li class="nav-item">
                             <a class="nav-link {% if request.endpoint == 'bylaws' %}active{% endif %}" href="{{ url_for('bylaws') }}">
-                                <i class="bi bi-file-text"></i> Bylaws
+                                <i class="bi bi-file-text"></i> Documents
                             </a>
                         </li>
                         <li class="nav-item">
@@ -163,7 +163,7 @@
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link {% if request.endpoint == 'maintenance.index' %}active{% endif %}" href="{{ url_for('maintenance.index') }}">
+                            <a class="nav-link {% if request.endpoint and request.endpoint.startswith('maintenance.') %}active{% endif %}" href="{{ url_for('maintenance.categories') }}">
                                 <i class="bi bi-tools"></i> Maintenance
                             </a>
                         </li>

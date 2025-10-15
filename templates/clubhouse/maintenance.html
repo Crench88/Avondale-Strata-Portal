@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Clubhouse Maintenance History - Avondale Strata Portal{% endblock %}
+{% block title %}Clubhouse Maintenance - Avondale Strata Portal{% endblock %}
 
 {% block content %}
 <div class="container-fluid">
@@ -10,19 +10,19 @@
             <div class="d-flex justify-content-between align-items-center">
                 <div>
                     <h1 class="h2 mb-1">
-                        <i class="bi bi-house text-primary"></i> Clubhouse Maintenance History
+                        <i class="bi bi-house text-primary"></i> Clubhouse Maintenance
                     </h1>
-                    <p class="text-muted mb-0">Track and manage clubhouse maintenance requests</p>
+                    <p class="text-muted mb-0">Report new issues, track current maintenance, and view history</p>
                 </div>
                 <div class="d-flex gap-2">
                     <a href="{{ url_for('clubhouse.index') }}" class="btn btn-outline-secondary">
                         <i class="bi bi-arrow-left"></i> Back to Clubhouse
                     </a>
+                    <a href="{{ url_for('clubhouse.maintenance_report_screen') }}" class="btn btn-outline-info">
+                        <i class="bi bi-clipboard-check"></i> Job Report Screen
+                    </a>
                     <a href="{{ url_for('clubhouse.maintenance_print') }}" class="btn btn-outline-info" target="_blank">
                         <i class="bi bi-printer"></i> Print Report
-                    </a>
-                    <a href="{{ url_for('clubhouse.maintenance_report') }}" class="btn btn-primary">
-                        <i class="bi bi-plus-circle"></i> Report Issue
                     </a>
                 </div>
             </div>
@@ -41,40 +41,203 @@
         {% endif %}
     {% endwith %}
 
-    <!-- Maintenance Logs -->
+    <!-- Navigation Tabs -->
+    <div class="row mb-4">
+        <div class="col-12">
+                        <ul class="nav nav-tabs" id="maintenanceTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="new-tab" data-bs-toggle="tab" data-bs-target="#new-pane" type="button" role="tab" aria-controls="new-pane" aria-selected="true">
+                                    <i class="bi bi-plus-circle"></i> New Maintenance
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="current-tab" data-bs-toggle="tab" data-bs-target="#current-pane" type="button" role="tab" aria-controls="current-pane" aria-selected="false">
+                                    <i class="bi bi-list-ul"></i> Current Maintenance
+                                </button>
+                            </li>
+                        </ul>
+        </div>
+    </div>
+
+    <!-- Tab Content -->
+    <div class="tab-content" id="maintenanceTabContent">
+        <!-- New Maintenance Tab -->
+        <div class="tab-pane fade show active" id="new-pane" role="tabpanel" aria-labelledby="new-tab">
+            <div class="row">
+                <div class="col-12">
+                    <div class="card border-primary">
+                        <div class="card-header bg-primary text-white">
+                            <h5 class="card-title mb-0">
+                                <i class="bi bi-plus-circle"></i> Report New Maintenance Issue
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <h6 class="fw-bold mb-3">Quick Report Form</h6>
+                                    <form method="POST" action="{{ url_for('clubhouse.maintenance_report') }}">
+                                        <div class="mb-3">
+                                            <label for="description" class="form-label">Issue Description *</label>
+                                            <textarea class="form-control" id="description" name="description" rows="4" placeholder="Describe the maintenance issue in detail..." required></textarea>
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-md-6">
+                                                <div class="mb-3">
+                                                    <label for="status" class="form-label">Status *</label>
+                                                    <select class="form-select" id="status" name="status" required>
+                                                        <option value="">Select Status</option>
+                                                        <option value="new">New</option>
+                                                        <option value="in_progress">In Progress</option>
+                                                        <option value="completed">Completed</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <div class="mb-3">
+                                                    <label for="area" class="form-label">Affected Area *</label>
+                                                    <select class="form-select" id="area" name="area" required>
+                                                        <option value="">Select Area</option>
+                                                        <option value="main_hall">Main Hall</option>
+                                                        <option value="kitchen">Kitchen</option>
+                                                        <option value="bathroom">Bathroom</option>
+                                                        <option value="storage">Storage Room</option>
+                                                        <option value="exterior">Exterior</option>
+                                                        <option value="electrical">Electrical</option>
+                                                        <option value="plumbing">Plumbing</option>
+                                                        <option value="hvac">HVAC</option>
+                                                        <option value="other">Other</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="contact_info" class="form-label">Your Contact Information</label>
+                                            <input type="text" class="form-control" id="contact_info" name="contact_info" placeholder="Phone number or email for follow-up">
+                                        </div>
+                                        <div class="d-flex gap-2">
+                                            <button type="submit" class="btn btn-primary">
+                                                <i class="bi bi-send"></i> Submit Report
+                                            </button>
+                                            <button type="reset" class="btn btn-outline-secondary">
+                                                <i class="bi bi-arrow-clockwise"></i> Clear Form
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="card bg-light">
+                                        <div class="card-body">
+                                            <h6 class="card-title">
+                                                <i class="bi bi-info-circle text-primary"></i> Reporting Guidelines
+                                            </h6>
+                                            <ul class="list-unstyled mb-0">
+                                                <li class="mb-2">
+                                                    <i class="bi bi-check-circle text-success"></i>
+                                                    <small>Be specific about the location and nature of the issue</small>
+                                                </li>
+                                                <li class="mb-2">
+                                                    <i class="bi bi-check-circle text-success"></i>
+                                                    <small>Include photos if possible for better understanding</small>
+                                                </li>
+                                                <li class="mb-2">
+                                                    <i class="bi bi-check-circle text-success"></i>
+                                                    <small>Select appropriate status for the maintenance request</small>
+                                                </li>
+                                                <li class="mb-2">
+                                                    <i class="bi bi-check-circle text-success"></i>
+                                                    <small>Provide contact information for follow-up</small>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- End New Maintenance Tab -->
+
+        <!-- Current Maintenance Tab -->
+        <div class="tab-pane fade" id="current-pane" role="tabpanel" aria-labelledby="current-tab">
     <div class="row">
         <div class="col-12">
             <div class="card border-0 shadow-sm">
                 <div class="card-header bg-transparent border-0">
                     <div class="d-flex justify-content-between align-items-center">
                         <h5 class="card-title mb-0">
-                            <i class="bi bi-list-ul"></i> Clubhouse Maintenance Requests
+                                    <i class="bi bi-list-ul"></i> Current Maintenance Requests
                         </h5>
-                        <span class="badge bg-secondary">{{ logs|length }} total</span>
+                                <div class="d-flex gap-2">
+                                    <span class="badge bg-secondary">{{ active_logs|length }} Active</span>
+                                    <button class="btn btn-outline-primary btn-sm" onclick="refreshCurrentMaintenance()">
+                                        <i class="bi bi-arrow-clockwise"></i> Refresh
+                                    </button>
+                                </div>
                     </div>
                 </div>
                 <div class="card-body">
-                    {% if logs %}
+                            <!-- Filter Buttons for Current Maintenance -->
+                            <div class="row mb-3">
+                                <div class="col-12">
+                                    <div class="btn-group" role="group">
+                                        <button class="btn btn-outline-primary btn-sm active" onclick="filterCurrent('all')" id="filter-all">
+                                            <i class="bi bi-list"></i> All Active
+                                        </button>
+                                        <button class="btn btn-outline-primary btn-sm" onclick="filterCurrent('new')" id="filter-new">
+                                            <i class="bi bi-plus-circle"></i> New
+                                        </button>
+                                        <button class="btn btn-outline-warning btn-sm" onclick="filterCurrent('in_progress')" id="filter-in-progress">
+                                            <i class="bi bi-hourglass-split"></i> In Progress
+                                        </button>
+                                        <button class="btn btn-outline-danger btn-sm" onclick="filterCurrent('urgent')" id="filter-urgent">
+                                            <i class="bi bi-exclamation-triangle"></i> Urgent
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {% set active_logs = logs|selectattr('status', 'ne', 'completed')|list %}
+                            {% if active_logs %}
+                            <!-- New Maintenance Request Notice -->
+                            {% set new_requests = active_logs|selectattr('status', 'equalto', 'new')|list %}
+                            {% if new_requests %}
+                            <div class="alert alert-info alert-dismissible fade show" role="alert">
+                                <i class="bi bi-info-circle"></i>
+                                <strong>New Maintenance Request:</strong> You have {{ new_requests|length }} new maintenance request(s) that require attention.
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                            {% endif %}
+                            
                     <div class="table-responsive">
-                        <table class="table table-hover">
+                                <table class="table table-hover" id="currentMaintenanceTable">
                             <thead>
                                 <tr>
                                     <th>ID</th>
                                     <th>Description</th>
+                                    <th>Area</th>
                                     <th>Priority</th>
                                     <th>Status</th>
                                     <th>Reported</th>
+                                    <th>Assigned To</th>
                                     <th>Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for log in logs %}
-                                <tr class="{% if log.priority == 'urgent' %}table-danger{% elif log.priority == 'high' %}table-warning{% endif %}">
+                                        {% for log in active_logs %}
+                                        <tr class="maintenance-row" 
+                                            data-priority="{{ log.priority }}" 
+                                            data-status="{{ log.status }}"
+                                            {% if log.priority == 'urgent' %}style="background-color: #fff5f5;"{% endif %}>
                                     <td><strong>#{{ log.id }}</strong></td>
                                     <td>
-                                        <div class="text-truncate" style="max-width: 300px;" title="{{ log.description }}">
+                                        <div class="text-truncate" style="max-width: 250px;" title="{{ log.description }}">
                                             {{ log.description }}
                                         </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-info">{{ log.area.replace('_', ' ').title() if log.area else 'N/A' }}</span>
                                     </td>
                                     <td>
                                         <span class="badge bg-{% if log.priority == 'urgent' %}danger{% elif log.priority == 'high' %}warning{% elif log.priority == 'medium' %}info{% else %}secondary{% endif %}">
@@ -82,15 +245,31 @@
                                         </span>
                                     </td>
                                     <td>
-                                        <span class="badge bg-{% if log.status == 'completed' %}success{% elif log.status == 'in_progress' %}warning{% else %}secondary{% endif %}">
+                                                <span class="badge bg-{% if log.status == 'completed' %}success{% elif log.status == 'in_progress' %}warning{% elif log.status == 'new' %}primary{% else %}secondary{% endif %}">
                                             {{ log.status.replace('_', ' ').title() }}
                                         </span>
                                     </td>
                                     <td>{{ log.reported_at.strftime('%Y-%m-%d') }}</td>
                                     <td>
-                                        <a href="{{ url_for('clubhouse.maintenance_detail', log_id=log.id) }}" class="btn btn-sm btn-outline-primary">
-                                            <i class="bi bi-eye"></i> View
-                                        </a>
+                                                <span class="text-muted">{{ log.assigned_to or 'Unassigned' }}</span>
+                                            </td>
+                                            <td>
+                                                <div class="btn-group btn-group-sm" role="group">
+                                                    <a href="{{ url_for('clubhouse.maintenance_detail', log_id=log.id) }}" class="btn btn-outline-primary" title="View Details">
+                                                        <i class="bi bi-eye"></i>
+                                                    </a>
+                                                    <button class="btn btn-outline-success" onclick="editMaintenance({{ log.id }})" title="Edit">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </button>
+                                                    {% if log.status != 'completed' %}
+                                                    <button class="btn btn-outline-warning" onclick="markInProgress({{ log.id }})" title="Mark In Progress">
+                                                        <i class="bi bi-play-circle"></i>
+                                                    </button>
+                                                    <button class="btn btn-outline-success" onclick="markCompleted({{ log.id }})" title="Mark Completed">
+                                                        <i class="bi bi-check-circle"></i>
+                                                    </button>
+                                                    {% endif %}
+                                                </div>
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -99,11 +278,11 @@
                     </div>
                     {% else %}
                     <div class="text-center py-5">
-                        <i class="bi bi-inbox display-1 text-muted"></i>
-                        <h4 class="mt-3">No maintenance requests</h4>
-                        <p class="text-muted">Start by reporting a clubhouse maintenance issue</p>
-                        <a href="{{ url_for('clubhouse.maintenance_report') }}" class="btn btn-primary">
-                            <i class="bi bi-plus-circle"></i> Report Issue
+                                <i class="bi bi-check-circle display-1 text-success"></i>
+                                <h4 class="mt-3">No Active Maintenance Requests</h4>
+                                <p class="text-muted">All maintenance issues have been resolved!</p>
+                                <a href="#new-pane" class="btn btn-primary" data-bs-toggle="tab" data-bs-target="#new-pane">
+                                    <i class="bi bi-plus-circle"></i> Report New Issue
                         </a>
                     </div>
                     {% endif %}
@@ -112,4 +291,129 @@
         </div>
     </div>
 </div>
+        <!-- End Current Maintenance Tab -->
+
+    </div>
+    <!-- End Tab Content -->
+</div>
+
+<style>
+/* Timeline Styles */
+.timeline {
+    position: relative;
+    padding-left: 30px;
+}
+
+.timeline::before {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #dee2e6;
+}
+
+.timeline-item {
+    position: relative;
+    margin-bottom: 30px;
+}
+
+.timeline-marker {
+    position: absolute;
+    left: -22px;
+    top: 20px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 3px #dee2e6;
+}
+
+.timeline-content {
+    margin-left: 20px;
+}
+
+.timeline-item[data-status="completed"] .timeline-marker {
+    background: #28a745 !important;
+    box-shadow: 0 0 0 3px #28a745;
+}
+
+.timeline-item[data-status="in_progress"] .timeline-marker {
+    background: #ffc107 !important;
+    box-shadow: 0 0 0 3px #ffc107;
+}
+
+.timeline-item[data-status="pending"] .timeline-marker {
+    background: #6c757d !important;
+    box-shadow: 0 0 0 3px #6c757d;
+}
+</style>
+
+<script>
+
+// Current Maintenance Functions
+function filterCurrent(filter) {
+    const rows = document.querySelectorAll('#currentMaintenanceTable .maintenance-row');
+    
+    rows.forEach(row => {
+        if (filter === 'all' || 
+            (filter === 'urgent' && row.dataset.priority === 'urgent') ||
+            (filter !== 'urgent' && row.dataset.status === filter)) {
+            row.style.display = 'table-row';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+    
+    // Update active button
+    document.querySelectorAll('#current-pane .btn-group .btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    event.target.classList.add('active');
+}
+
+function editMaintenance(logId) {
+    // Redirect to detail page where edit modal is available
+    window.location.href = `/clubhouse/maintenance/${logId}`;
+}
+
+function markInProgress(logId) {
+    if (confirm('Mark this maintenance request as "In Progress"?')) {
+        updateMaintenanceStatus(logId, 'in_progress');
+    }
+}
+
+function markCompleted(logId) {
+    if (confirm('Mark this maintenance request as "Completed"?')) {
+        updateMaintenanceStatus(logId, 'completed');
+    }
+}
+
+function updateMaintenanceStatus(logId, status) {
+    fetch(`/clubhouse/maintenance/update/${logId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: `status=${status}`
+    })
+    .then(response => {
+        if (response.ok) {
+            // Refresh the page to show updated status
+            location.reload();
+        } else {
+            alert('Error updating maintenance status. Please try again.');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error updating maintenance status. Please try again.');
+    });
+}
+
+function refreshCurrentMaintenance() {
+    location.reload();
+}
+</script>
 {% endblock %}

@@ -65,6 +65,7 @@ class RenovationApplicationForm(FlaskForm):
 class ContactForm(FlaskForm):
     name = StringField('Name', validators=[DataRequired(), Length(max=100)])
     role = StringField('Role', validators=[Optional(), Length(max=50)])
+    ref = StringField('Ref', validators=[Optional(), Length(max=10)])
     email = StringField('Email', validators=[Optional(), Email()])
     phone = StringField('Phone', validators=[Optional(), Length(max=20)])
     unit_number = StringField('Unit Number', validators=[Optional(), Length(max=10)])
@@ -147,8 +148,19 @@ class PlayParkRuleForm(FlaskForm):
 class MaintenanceLogForm(FlaskForm):
     area = SelectField('Area', choices=get_maintenance_area_choices, validators=[DataRequired()])
     description = TextAreaField('Description', validators=[DataRequired()])
-    priority = SelectField('Priority', choices=get_maintenance_priority_choices, validators=[DataRequired()])
+    priority = SelectField('Priority', choices=[
+        ('low', 'Low'),
+        ('medium', 'Medium'),
+        ('high', 'High'),
+        ('urgent', 'Urgent')
+    ], validators=[DataRequired()], default='medium')
+    status = SelectField('Status', choices=[
+        ('new', 'New'),
+        ('in_progress', 'In Progress'),
+        ('completed', 'Completed')
+    ], validators=[DataRequired()])
     year = IntegerField('Year (Optional - for historical items)', validators=[Optional(), NumberRange(min=1990, max=2030)])
+    cost = FloatField('Estimated Cost (Optional)', validators=[Optional(), NumberRange(min=0)])
     submit = SubmitField('Add Record')
 
 class GarbageToteForm(FlaskForm):
@@ -222,14 +234,44 @@ class ParkingForm(FlaskForm):
     submit = SubmitField('Save Parking')
 
 class PaintColorForm(FlaskForm):
-    area = StringField('Area', validators=[DataRequired(), Length(max=100)], 
-                      render_kw={"placeholder": "e.g., Living Room, Kitchen, Exterior"})
+    area = SelectField('Area/Location', choices=[
+        ('', 'Select Area'),
+        ('Main Building Exterior', 'Main Building Exterior'),
+        ('Main Building Interior', 'Main Building Interior'),
+        ('Common Hallways', 'Common Hallways'),
+        ('Stairwells', 'Stairwells'),
+        ('Elevator', 'Elevator'),
+        ('Parking Garage', 'Parking Garage'),
+        ('Storage Rooms', 'Storage Rooms'),
+        ('Laundry Room', 'Laundry Room'),
+        ('Clubhouse', 'Clubhouse'),
+        ('Pool Area', 'Pool Area'),
+        ('Playground', 'Playground'),
+        ('Landscaping', 'Landscaping'),
+        ('Exterior Lighting', 'Exterior Lighting'),
+        ('Roof', 'Roof'),
+        ('Balconies', 'Balconies'),
+        ('Unit Exterior', 'Unit Exterior'),
+        ('Clubhouse Exterior', 'Clubhouse Exterior'),
+        ('Old Fence', 'Old Fence'),
+        ('New Fence', 'New Fence'),
+        ('Clubhouse Inside', 'Clubhouse Inside'),
+        ('Other', 'Other')
+    ], validators=[DataRequired()])
     color_name = StringField('Color Name', validators=[DataRequired(), Length(max=100)], 
                             render_kw={"placeholder": "e.g., Cloud White, Swiss Coffee"})
     paint_formula = TextAreaField('Paint Formula', validators=[Optional()], 
                                  render_kw={"placeholder": "Enter paint formula or color codes", "rows": 3})
-    brand = StringField('Brand', validators=[Optional(), Length(max=100)], 
-                       render_kw={"placeholder": "e.g., Benjamin Moore, Sherwin Williams"})
+    brand = SelectField('Brand', choices=[
+        ('', 'Select Brand'),
+        ('Benjamin Moore', 'Benjamin Moore'),
+        ('Sherwin Williams', 'Sherwin Williams'),
+        ('Behr', 'Behr'),
+        ('Valspar', 'Valspar'),
+        ('PPG', 'PPG'),
+        ('Dulux', 'Dulux'),
+        ('Other', 'Other')
+    ], validators=[Optional()])
     finish = SelectField('Finish', choices=[
         ('', 'Select Finish'),
         ('flat', 'Flat'),
@@ -242,3 +284,43 @@ class PaintColorForm(FlaskForm):
     notes = TextAreaField('Notes', validators=[Optional()], 
                          render_kw={"placeholder": "Additional notes about this paint color", "rows": 3})
     submit = SubmitField('Save Paint Color')
+
+class AssumptionLetterForm(FlaskForm):
+    letter_title = StringField('Letter Title', validators=[DataRequired(), Length(max=200)])
+    letter_category = SelectField('Category', choices=[], validators=[DataRequired()])
+    letter_content = TextAreaField('Letter Content', validators=[DataRequired()], 
+                                  render_kw={"rows": 8, "placeholder": "Enter the full content of the assumption letter..."})
+    letter_file = FileField('Upload Document (Optional)', validators=[Optional()])
+    effective_date = DateField('Effective Date', validators=[Optional()])
+    is_active = SelectField('Status', choices=[
+        ('true', 'Active'),
+        ('false', 'Inactive')
+    ], default='true')
+    submit = SubmitField('Add Letter')
+    
+    def __init__(self, categories=None, *args, **kwargs):
+        super(AssumptionLetterForm, self).__init__(*args, **kwargs)
+        if categories:
+            self.letter_category.choices = [(cat.category_key, cat.category_name) for cat in categories]
+        else:
+            self.letter_category.choices = [('', 'Select Category')]
+
+class UtilityDocumentForm(FlaskForm):
+    document_title = StringField('Document Title', validators=[DataRequired(), Length(max=200)])
+    document_category = SelectField('Category', choices=[], validators=[DataRequired()])
+    document_description = TextAreaField('Document Description', validators=[Optional()], 
+                                        render_kw={"rows": 4, "placeholder": "Enter a description of the utility document..."})
+    document_file = FileField('Upload Document', validators=[DataRequired()])
+    effective_date = DateField('Effective Date', validators=[Optional()])
+    is_active = SelectField('Status', choices=[
+        ('true', 'Active'),
+        ('false', 'Inactive')
+    ], default='true')
+    submit = SubmitField('Add Document')
+    
+    def __init__(self, categories=None, *args, **kwargs):
+        super(UtilityDocumentForm, self).__init__(*args, **kwargs)
+        if categories:
+            self.document_category.choices = [(cat.category_key, cat.category_name) for cat in categories]
+        else:
+            self.document_category.choices = [('', 'Select Category')]

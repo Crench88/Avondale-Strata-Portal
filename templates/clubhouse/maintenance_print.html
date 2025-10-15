@@ -236,8 +236,7 @@
     
     <div class="footer">
         <div>Avondale Strata Management System | Report by {{ session.get('username', 'System') }}</div>
-        <div>{{ logs|selectattr('status', 'equalto', 'open')|list|length }} Open | 
-             {{ logs|selectattr('status', 'equalto', 'in_progress')|list|length }} In Progress | 
+        <div>{{ logs|selectattr('status', 'equalto', 'new')|list|length }} New | 
              {{ logs|selectattr('status', 'equalto', 'completed')|list|length }} Completed</div>
     </div>
 </body>

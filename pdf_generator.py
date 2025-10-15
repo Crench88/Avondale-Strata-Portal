@@ -173,16 +173,12 @@ def generate_clubhouse_rental_agreement(booking, user, renter_info=None, terms=N
             ]
         
         for i, term in enumerate(terms, 1):
-            # Create a more flexible layout for each term
-            # First, add the term text as a paragraph
+            # Add the term text as a paragraph
             term_para = Paragraph(term, normal_style)
             story.append(term_para)
             
-            # Then add the initials line below, right-aligned
-            initials_para = Paragraph(f"<para align='right'><b>Initials: ________</b></para>", normal_style)
-            story.append(initials_para)
-            
-            # No space between terms - completely eliminate spacing
+            # Small space between terms
+            story.append(Spacer(1, 2))
         
         story.append(Spacer(1, 8))
         
@@ -371,11 +367,7 @@ def generate_simple_rental_form(booking, user, renter_info=None, terms=None):
         for term in terms:
             # Draw the term text
             c.drawString(70, y_position, term)
-            y_position -= 5
-            
-            # Add initials line on a new line, right-aligned
-            c.drawString(450, y_position, "Initials: ________")
-            y_position -= 5  # Minimal space between terms
+            y_position -= 12  # Space between terms
         
         # Signature section
         y_position -= 20

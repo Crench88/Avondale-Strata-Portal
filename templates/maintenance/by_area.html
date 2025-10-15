@@ -15,11 +15,11 @@
                     <p class="text-muted mb-0">Select an area to view and sort maintenance requests</p>
                 </div>
                 <div class="d-flex gap-2">
-                    <a href="{{ url_for('maintenance.index') }}" class="btn btn-outline-secondary">
+                    <a href="{{ url_for('maintenance.categories') }}" class="btn btn-outline-secondary">
                         <i class="bi bi-arrow-left"></i> Back to Maintenance
                     </a>
-                    <a href="{{ url_for('maintenance.request_maintenance') }}" class="btn btn-success">
-                        <i class="bi bi-plus-circle"></i> Historical Maintenance
+                    <a href="{{ url_for('maintenance.report') }}" class="btn btn-warning">
+                        <i class="bi bi-plus-circle"></i> Add Record
                     </a>
                 </div>
             </div>

@@ -18,7 +18,7 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True
     
     # File upload settings
-    MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16MB max file size
+    MAX_CONTENT_LENGTH = 500 * 1024 * 1024  # 500MB max file size (very large)
     UPLOAD_FOLDER = 'uploads'
     
     # Pagination settings

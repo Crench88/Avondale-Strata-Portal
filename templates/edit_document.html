@@ -8,8 +8,8 @@
         <div class="col-12">
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <h2><i class="bi bi-pencil-square"></i> Edit Document</h2>
-                <a href="{{ url_for('bylaws') }}" class="btn btn-outline-secondary">
-                    <i class="bi bi-arrow-left"></i> Back to Documents
+                <a href="{% if document.category == 'forms' %}{{ url_for('forms_index') }}{% elif document.category == 'minutes' %}{{ url_for('minutes_index') }}{% elif document.category == 'finance' %}{{ url_for('finance_index') }}{% else %}{{ url_for('bylaws') }}{% endif %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i> Back to {% if document.category == 'forms' %}Forms{% elif document.category == 'minutes' %}Minutes{% elif document.category == 'finance' %}Finance{% else %}Documents{% endif %}
                 </a>
             </div>
 
@@ -26,7 +26,7 @@
                             </div>
                             <div class="col-md-4 mb-3">
                                 <label class="form-label">Category *</label>
-                                <select class="form-select" name="category" required>
+                                <select class="form-select" name="category" id="documentCategory" required onchange="toggleFormSubcategory()">
                                     <option value="">Select Category</option>
                                     <option value="bylaws" {% if document.category == 'bylaws' %}selected{% endif %}>Bylaws</option>
                                     <option value="rules" {% if document.category == 'rules' %}selected{% endif %}>Rules</option>
@@ -34,6 +34,20 @@
                                     <option value="forms" {% if document.category == 'forms' %}selected{% endif %}>Forms</option>
                                     <option value="finance" {% if document.category == 'finance' %}selected{% endif %}>Finance</option>
                                     <option value="other" {% if document.category == 'other' %}selected{% endif %}>Other</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row" id="formSubcategoryRow" style="display: {% if document.category == 'forms' %}block{% else %}none{% endif %};">
+                            <div class="col-12 mb-3">
+                                <label class="form-label">Form Type *</label>
+                                <select class="form-select" name="form_subcategory" id="formSubcategory">
+                                    <option value="">Select Form Type</option>
+                                    <option value="clubhouse" {% if document.form_subcategory == 'clubhouse' %}selected{% endif %}>Clubhouse Forms</option>
+                                    <option value="rv_rental" {% if document.form_subcategory == 'rv_rental' %}selected{% endif %}>RV Parking Forms</option>
+                                    <option value="request_forms" {% if document.form_subcategory == 'request_forms' %}selected{% endif %}>Request Forms</option>
+                                    <option value="utility_info" {% if document.form_subcategory == 'utility_info' %}selected{% endif %}>Utility Information</option>
+                                    <option value="strata_info" {% if document.form_subcategory == 'strata_info' %}selected{% endif %}>Strata Information</option>
+                                    <option value="general" {% if document.form_subcategory == 'general' %}selected{% endif %}>General</option>
                                 </select>
                             </div>
                         </div>
@@ -57,7 +71,7 @@
                         <div class="mb-3">
                             <label class="form-label">Upload New File (Optional)</label>
                             <input type="file" class="form-control" name="file" accept=".txt,.pdf,.png,.jpg,.jpeg,.gif,.bmp,.tiff,.tif,.svg,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.rtf,.odt,.ods,.odp,.csv,.zip,.rar,.7z">
-                            <div class="form-text">Upload a new file to replace the current one. Allowed types: PDF, Word, Excel, PowerPoint, Images, Text files, Archives (Max 16MB)</div>
+                            <div class="form-text">Upload a new file to replace the current one. Allowed types: PDF, Word, Excel, PowerPoint, Images, Text files, Archives (Max 200MB)</div>
                         </div>
                         <div class="row">
                             <div class="col-md-6 mb-3">
@@ -67,7 +81,7 @@
                             </div>
                         </div>
                         <div class="text-end">
-                            <a href="{{ url_for('bylaws') }}" class="btn btn-secondary me-2">Cancel</a>
+                            <a href="{% if document.category == 'forms' %}{{ url_for('forms_index') }}{% elif document.category == 'minutes' %}{{ url_for('minutes_index') }}{% elif document.category == 'finance' %}{{ url_for('finance_index') }}{% else %}{{ url_for('bylaws') }}{% endif %}" class="btn btn-secondary me-2">Cancel</a>
                             <button type="submit" class="btn btn-primary">Update Document</button>
                         </div>
                     </form>
@@ -76,4 +90,26 @@
         </div>
     </div>
 </div>
+
+<script>
+function toggleFormSubcategory() {
+    const categorySelect = document.getElementById('documentCategory');
+    const formSubcategoryRow = document.getElementById('formSubcategoryRow');
+    const formSubcategorySelect = document.getElementById('formSubcategory');
+    
+    if (categorySelect.value === 'forms') {
+        formSubcategoryRow.style.display = 'block';
+        formSubcategorySelect.required = true;
+    } else {
+        formSubcategoryRow.style.display = 'none';
+        formSubcategorySelect.required = false;
+        formSubcategorySelect.value = '';
+    }
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    toggleFormSubcategory();
+});
+</script>
 {% endblock %}
