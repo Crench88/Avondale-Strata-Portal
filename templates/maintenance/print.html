@@ -202,7 +202,7 @@
             <div class="image-grid">
                 {% for image in log.images %}
                 <div class="print-image">
-                    <img src="{{ url_for('serve_file', filename=image.filename) }}" 
+                    <img src="{{ url_for('serve_maintenance_image', image_id=image.id) }}" 
                          alt="Maintenance image {{ loop.index }}">
                     <div class="caption">
                         Image {{ loop.index }} - {{ image.original_filename }}

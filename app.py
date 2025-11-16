@@ -642,6 +642,21 @@ class ContractorContract(db.Model):
     contact = db.relationship('Contact', backref=db.backref('contracts', lazy=True))
     uploader = db.relationship('User', backref=db.backref('uploaded_contracts', lazy=True))
 
+class ResidentContract(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    contact_id = db.Column(db.Integer, db.ForeignKey('contact.id'), nullable=False)
+    contract_name = db.Column(db.String(200), nullable=False)
+    original_filename = db.Column(db.String(255), nullable=False)
+    file_size = db.Column(db.Integer)
+    file_type = db.Column(db.String(100))  # MIME type (e.g., 'application/pdf')
+    file_data = db.Column(db.LargeBinary)  # Actual file content stored as binary data
+    uploaded_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    uploaded_at = db.Column(db.DateTime, default=datetime.now)
+    
+    # Relationships
+    contact = db.relationship('Contact', backref=db.backref('resident_contracts', lazy=True))
+    uploader = db.relationship('User', backref=db.backref('uploaded_resident_contracts', lazy=True))
+
 # Maintenance model
 class Maintenance(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -1227,8 +1242,19 @@ def contacts():
     # Get business contacts sorted by company name alphabetically
     business_contacts = Contact.query.filter_by(contact_type='business').order_by(Contact.company_name.asc().nullslast()).all()
     
+    # Get contract counts for business contacts
+    from sqlalchemy import func
+    contract_counts = db.session.query(
+        ContractorContract.contact_id,
+        func.count(ContractorContract.id).label('count')
+    ).group_by(ContractorContract.contact_id).all()
+    contract_count_dict = {contact_id: count for contact_id, count in contract_counts}
+    
     # Get legacy contacts (without contact_type set) sorted by name
     legacy_contacts = Contact.query.filter(Contact.contact_type.is_(None)).order_by(Contact.name).all()
+    
+    # Get emergency contacts (all contacts marked as emergency, regardless of type)
+    emergency_contacts = Contact.query.filter_by(is_emergency_contact=True).order_by(Contact.name).all()
     
     # Get active categories, trades, and ref codes for dropdowns
     categories = ContactCategory.query.filter_by(is_active=True).order_by(ContactCategory.name).all()
@@ -1239,9 +1265,11 @@ def contacts():
                          residents=residents, 
                          business_contacts=business_contacts,
                          legacy_contacts=legacy_contacts,
+                         emergency_contacts=emergency_contacts,
                          categories=categories,
                          trades=trades,
-                         refs=refs)
+                         refs=refs,
+                         contract_count_dict=contract_count_dict)
 
 @app.route('/add_contact', methods=['POST'])
 @login_required
@@ -1387,7 +1415,7 @@ def edit_contact(contact_id):
         
         db.session.commit()
         
-        # Handle contract upload if ref is 'P' and file is provided
+        # Handle contract/assumption letter upload if ref is 'P' or 'A' and file is provided
         if ref == 'P':
             contract_file = request.files.get('contract_file')
             contract_name = request.form.get('contract_name', '')
@@ -1418,6 +1446,39 @@ def edit_contact(contact_id):
                 except Exception as e:
                     print(f"Error uploading contract: {e}")
                     flash(f'Contact updated, but error uploading contract: {str(e)}', 'warning')
+            else:
+                flash('Contact updated successfully!', 'success')
+        elif ref == 'A':
+            # Handle assumption letter upload for residents
+            contract_file = request.files.get('contract_file')
+            contract_name = request.form.get('contract_name', '')
+            
+            if contract_file and contract_file.filename:
+                try:
+                    # Read file data
+                    file_data = contract_file.read()
+                    
+                    # Create database record
+                    if not contract_name:
+                        contract_name = f"Assumption Letter for {contact.name}"
+                    
+                    contract = ResidentContract(
+                        contact_id=contact.id,
+                        contract_name=contract_name,
+                        original_filename=contract_file.filename,
+                        file_size=len(file_data),
+                        file_type=contract_file.content_type or 'application/octet-stream',
+                        file_data=file_data,
+                        uploaded_by=current_user.id
+                    )
+                    
+                    db.session.add(contract)
+                    db.session.commit()
+                    
+                    flash('Contact and assumption letter updated successfully!', 'success')
+                except Exception as e:
+                    print(f"Error uploading assumption letter: {e}")
+                    flash(f'Contact updated, but error uploading assumption letter: {str(e)}', 'warning')
             else:
                 flash('Contact updated successfully!', 'success')
         else:
@@ -1936,52 +1997,66 @@ def site_drawings():
 @app.route('/download_drawing/<drawing_type>')
 @login_required
 def download_drawing(drawing_type):
-    # Define the drawing files mapping
-    drawing_files = {
-        'water_shutoff': 'water_shutoff_valves.pdf',
-        'bc_hydro': 'bc_hydro_site_plan.pdf',
-        'bc_gas': 'bc_gas_site_plan.pdf'
+    # Define the drawing titles mapping
+    drawing_titles = {
+        'water_shutoff': 'Water Shut Off Valve Locations',
+        'bc_hydro': 'BC Hydro Site Plan',
+        'bc_gas': 'BC Gas Site Plan'
     }
     
-    if drawing_type not in drawing_files:
+    if drawing_type not in drawing_titles:
         flash('Invalid drawing type.', 'danger')
         return redirect(url_for('site_drawings'))
     
-    filename = drawing_files[drawing_type]
-    file_path = os.path.join('Uploads', filename)
+    # Find the site drawing in the database
+    drawing = UtilityDocument.query.filter_by(
+        document_category='site_drawing',
+        document_title=drawing_titles[drawing_type]
+    ).first()
     
-    # Check if file exists
-    if not os.path.exists(file_path):
-        flash(f'Drawing file not found: {filename}', 'danger')
+    if not drawing or not drawing.file_data:
+        flash(f'Drawing file not found: {drawing_titles[drawing_type]}', 'danger')
         return redirect(url_for('site_drawings'))
     
+    # Create a temporary file to serve the blob data
+    temp_file = tempfile.NamedTemporaryFile(delete=False)
+    temp_file.write(drawing.file_data)
+    temp_file.close()
+    
     # Return file for download
-    return send_file(file_path, as_attachment=True, download_name=filename)
+    return send_file(temp_file.name, as_attachment=True, download_name=drawing.file_name or f'{drawing_type}.pdf', mimetype=drawing.file_type or 'application/pdf')
 
 @app.route('/preview_drawing/<drawing_type>')
 @login_required
 def preview_drawing(drawing_type):
-    # Define the drawing files mapping
-    drawing_files = {
-        'water_shutoff': 'water_shutoff_valves.pdf',
-        'bc_hydro': 'bc_hydro_site_plan.pdf',
-        'bc_gas': 'bc_gas_site_plan.pdf'
+    # Define the drawing titles mapping
+    drawing_titles = {
+        'water_shutoff': 'Water Shut Off Valve Locations',
+        'bc_hydro': 'BC Hydro Site Plan',
+        'bc_gas': 'BC Gas Site Plan'
     }
     
-    if drawing_type not in drawing_files:
+    if drawing_type not in drawing_titles:
         flash('Invalid drawing type.', 'danger')
         return redirect(url_for('site_drawings'))
     
-    filename = drawing_files[drawing_type]
-    file_path = os.path.join('Uploads', filename)
+    # Find the site drawing in the database
+    drawing = UtilityDocument.query.filter_by(
+        document_category='site_drawing',
+        document_title=drawing_titles[drawing_type]
+    ).first()
     
-    # Check if file exists
-    if not os.path.exists(file_path):
-        flash(f'Drawing file not found: {filename}', 'danger')
+    if not drawing or not drawing.file_data:
+        flash(f'Drawing file not found: {drawing_titles[drawing_type]}', 'danger')
         return redirect(url_for('site_drawings'))
     
+    # Create a temporary file to serve the blob data
+    temp_file = tempfile.NamedTemporaryFile(delete=False)
+    temp_file.write(drawing.file_data)
+    temp_file.close()
+    
     # Return file for inline viewing (not as attachment)
-    return send_file(file_path, as_attachment=False, download_name=filename, mimetype='application/pdf')
+    return send_file(temp_file.name, as_attachment=False, download_name=drawing.file_name or f'{drawing_type}.pdf', mimetype=drawing.file_type or 'application/pdf')
 
 @app.route('/upload_drawing', methods=['POST'])
 @login_required
@@ -2009,46 +2084,84 @@ def upload_drawing():
         if not file.filename.lower().endswith('.pdf'):
             return {'success': False, 'message': 'Only PDF files are allowed'}
         
-        # Validate file size (10MB limit)
-        file.seek(0, 2)  # Seek to end
-        file_size = file.tell()
-        file.seek(0)  # Reset to beginning
+        # Read file data
+        file_data = file.read()
+        file_size = len(file_data)
         
+        # Validate file size (10MB limit)
         if file_size > 10 * 1024 * 1024:  # 10MB
             return {'success': False, 'message': 'File size exceeds 10MB limit'}
         
-        # Define target filename based on drawing type
-        drawing_files = {
-            'water_shutoff': 'water_shutoff_valves.pdf',
-            'bc_hydro': 'bc_hydro_site_plan.pdf',
-            'bc_gas': 'bc_gas_site_plan.pdf'
+        # Define drawing titles and categories
+        drawing_info = {
+            'water_shutoff': {
+                'title': 'Water Shut Off Valve Locations',
+                'category': 'site_drawing',
+                'filename': 'water_shutoff_valves.pdf'
+            },
+            'bc_hydro': {
+                'title': 'BC Hydro Site Plan',
+                'category': 'site_drawing',
+                'filename': 'bc_hydro_site_plan.pdf'
+            },
+            'bc_gas': {
+                'title': 'BC Gas Site Plan',
+                'category': 'site_drawing',
+                'filename': 'bc_gas_site_plan.pdf'
+            }
         }
         
-        if drawing_type not in drawing_files:
+        if drawing_type not in drawing_info:
             return {'success': False, 'message': 'Invalid drawing type'}
         
-        filename = drawing_files[drawing_type]
-        file_path = os.path.join('Uploads', filename)
+        info = drawing_info[drawing_type]
         
-        # Create Uploads directory if it doesn't exist
-        os.makedirs('Uploads', exist_ok=True)
+        # Check if a site drawing of this type already exists
+        existing_drawing = UtilityDocument.query.filter_by(
+            document_category='site_drawing',
+            document_title=info['title']
+        ).first()
         
-        # Save the file (this will overwrite existing file)
-        file.save(file_path)
+        if existing_drawing:
+            # Update existing drawing
+            existing_drawing.file_data = file_data
+            existing_drawing.file_name = secure_filename(file.filename)
+            existing_drawing.file_size = file_size
+            existing_drawing.file_type = file.content_type or 'application/pdf'
+            existing_drawing.document_description = file_description or existing_drawing.document_description
+            existing_drawing.updated_at = datetime.now()
+            db.session.commit()
+            
+            print(f"Site drawing updated: {info['title']} by {current_user.username} ({current_user.role})")
+        else:
+            # Create new drawing record
+            new_drawing = UtilityDocument(
+                document_title=info['title'],
+                document_category='site_drawing',
+                document_description=file_description,
+                file_name=secure_filename(file.filename),
+                file_size=file_size,
+                file_type=file.content_type or 'application/pdf',
+                file_data=file_data,
+                is_active=True
+            )
+            db.session.add(new_drawing)
+            db.session.commit()
+            
+            print(f"Site drawing uploaded: {info['title']} by {current_user.username} ({current_user.role})")
         
-        # Log the upload
-        print(f"Drawing uploaded: {filename} by {current_user.username} ({current_user.role})")
         if file_description:
             print(f"Description: {file_description}")
         
         return {
             'success': True, 
-            'message': f'Drawing uploaded successfully as {filename}',
-            'filename': filename,
+            'message': f'Drawing uploaded successfully as {info["filename"]}',
+            'filename': info['filename'],
             'description': file_description
         }
         
     except Exception as e:
+        db.session.rollback()
         print(f"Error uploading drawing: {str(e)}")
         return {'success': False, 'message': f'Error uploading file: {str(e)}'}
 
@@ -2762,13 +2875,27 @@ def view_contractor_contract(contract_id):
     
     # Create a temporary file to serve the blob data
     import tempfile
-    import io
     
-    temp_file = tempfile.NamedTemporaryFile(delete=False)
+    temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
     temp_file.write(contract.file_data)
     temp_file.close()
     
-    return send_file(temp_file.name, as_attachment=False, mimetype=contract.file_type or 'application/octet-stream')
+    # Determine MIME type - default to PDF if not set
+    mimetype = contract.file_type or 'application/pdf'
+    if not mimetype or mimetype == 'application/octet-stream':
+        mimetype = 'application/pdf'
+    
+    # Send file with proper headers for inline viewing in iframe
+    response = send_file(temp_file.name, as_attachment=False, mimetype=mimetype)
+    
+    # Add headers to allow PDF viewing in iframe
+    response.headers['Content-Type'] = mimetype
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    # Allow iframe embedding for PDF viewer
+    response.headers['X-Frame-Options'] = 'SAMEORIGIN'
+    response.headers['Content-Disposition'] = f'inline; filename="{contract.original_filename}"'
+    
+    return response
 
 @app.route('/contractor/contract/<int:contract_id>/download')
 @login_required
@@ -2830,6 +2957,120 @@ def delete_contractor_contract(contract_id):
     except Exception as e:
         flash(f'Error deleting contract: {str(e)}', 'danger')
         return redirect(url_for('view_contractor_contracts', contact_id=contact_id))
+
+# Resident Contract Routes
+@app.route('/resident/<int:contact_id>/contracts')
+@login_required
+def view_resident_contracts(contact_id):
+    contact = Contact.query.get_or_404(contact_id)
+    contracts = ResidentContract.query.filter_by(contact_id=contact_id).order_by(ResidentContract.uploaded_at.desc()).all()
+    return render_template('resident_contracts.html', contact=contact, contracts=contracts)
+
+@app.route('/resident/<int:contact_id>/upload_contract', methods=['POST'])
+@login_required
+def upload_resident_contract(contact_id):
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied. Only admins and council members can upload contracts.', 'danger')
+        return redirect(url_for('view_resident_contracts', contact_id=contact_id))
+    
+    contact = Contact.query.get_or_404(contact_id)
+    
+    contract_name = request.form.get('contract_name')
+    file = request.files.get('contract_file')
+    
+    if not contract_name or not file:
+        flash('Contract name and file are required.', 'danger')
+        return redirect(url_for('view_resident_contracts', contact_id=contact_id))
+    
+    if file.filename == '':
+        flash('No file selected.', 'danger')
+        return redirect(url_for('view_resident_contracts', contact_id=contact_id))
+    
+    try:
+        # Read file data
+        file_data = file.read()
+        
+        # Create database record
+        contract = ResidentContract(
+            contact_id=contact_id,
+            contract_name=contract_name,
+            original_filename=file.filename,
+            file_size=len(file_data),
+            file_type=file.content_type or 'application/octet-stream',
+            file_data=file_data,
+            uploaded_by=current_user.id
+        )
+        
+        db.session.add(contract)
+        db.session.commit()
+        
+        flash('Contract uploaded successfully!', 'success')
+        return redirect(url_for('view_resident_contracts', contact_id=contact_id))
+        
+    except Exception as e:
+        flash(f'Error uploading contract: {str(e)}', 'danger')
+        return redirect(url_for('view_resident_contracts', contact_id=contact_id))
+
+@app.route('/view_resident_contract/<int:contract_id>')
+@login_required
+def view_resident_contract(contract_id):
+    contract = ResidentContract.query.get_or_404(contract_id)
+    
+    # Return the file data directly from memory
+    from io import BytesIO
+    
+    file_data = BytesIO(contract.file_data)
+    response = send_file(file_data, as_attachment=False, mimetype=contract.file_type or 'application/octet-stream')
+    response.headers['Content-Disposition'] = f'inline; filename="{contract.original_filename}"'
+    return response
+
+@app.route('/download_resident_contract/<int:contract_id>')
+@login_required
+def download_resident_contract(contract_id):
+    contract = ResidentContract.query.get_or_404(contract_id)
+    
+    # Return the file data directly from memory
+    from io import BytesIO
+    
+    file_data = BytesIO(contract.file_data)
+    response = send_file(file_data, as_attachment=True, mimetype=contract.file_type or 'application/octet-stream')
+    response.headers['Content-Disposition'] = f'attachment; filename="{contract.original_filename}"'
+    return response
+
+@app.route('/print_resident_contract/<int:contract_id>')
+@login_required
+def print_resident_contract(contract_id):
+    contract = ResidentContract.query.get_or_404(contract_id)
+    
+    # Return the file data directly from memory
+    from io import BytesIO
+    
+    file_data = BytesIO(contract.file_data)
+    response = send_file(file_data, as_attachment=False, mimetype=contract.file_type or 'application/octet-stream')
+    response.headers['Content-Disposition'] = f'inline; filename="{contract.original_filename}"'
+    return response
+
+@app.route('/delete_resident_contract/<int:contract_id>', methods=['POST'])
+@login_required
+def delete_resident_contract(contract_id):
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied. Only admins and council members can delete contracts.', 'danger')
+        return redirect(url_for('contacts'))
+    
+    contract = ResidentContract.query.get_or_404(contract_id)
+    contact_id = contract.contact_id
+    
+    try:
+        # Delete database record (file data is stored in the blob, so no filesystem cleanup needed)
+        db.session.delete(contract)
+        db.session.commit()
+        
+        flash('Contract deleted successfully!', 'success')
+        return redirect(url_for('view_resident_contracts', contact_id=contact_id))
+        
+    except Exception as e:
+        flash(f'Error deleting contract: {str(e)}', 'danger')
+        return redirect(url_for('view_resident_contracts', contact_id=contact_id))
 
 # Contact Options Maintenance Routes
 @app.route('/admin/contact_options')

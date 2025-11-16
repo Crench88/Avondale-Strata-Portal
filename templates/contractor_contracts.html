@@ -2,8 +2,90 @@
 
 {% block title %}Contractor Contracts - {{ contact.company_name or contact.name }} - Avondale Strata Portal{% endblock %}
 
+{% block extra_css %}
+<style>
+    /* Simple page header instead of sticky nav */
+    .page-header {
+        background: #f8f9fa;
+        border-bottom: 1px solid #dee2e6;
+        padding: 15px 0;
+        margin-bottom: 20px;
+    }
+    
+    /* Simple content layout */
+    .main-content {
+        margin-top: 20px;
+    }
+    
+    /* PDF Viewer Modal Styles */
+    #pdfViewerModal .modal-dialog {
+        max-width: 95vw;
+        height: 95vh;
+        margin: 2.5vh auto;
+    }
+    
+    #pdfViewerModal .modal-content {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+    
+    #pdfViewerModal .modal-body {
+        flex: 1;
+        overflow: hidden;
+        padding: 0;
+        position: relative;
+    }
+    
+    #pdfViewerFrame {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        border: none;
+        background: #f5f5f5;
+    }
+    
+    /* Loading indicator for PDF */
+    .pdf-loading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        background: #f5f5f5;
+    }
+    
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container-fluid">
+<!-- Simple Page Header -->
+<div class="page-header">
+    <div class="container-fluid">
+        <div class="d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center">
+                <h6 class="mb-0 me-3">
+                    <i class="bi bi-file-earmark-text text-primary"></i> 
+                    {{ contact.company_name or contact.name }} - Contracts
+                </h6>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('dashboard') }}" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-house-door"></i> Main Menu
+                </a>
+                <a href="{{ url_for('contacts') }}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-arrow-left"></i> Back to Contacts
+                </a>
+                <button onclick="openPrintWindow()" class="btn btn-outline-success btn-sm">
+                    <i class="bi bi-printer"></i> Print Friendly
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container-fluid main-content">
     <!-- Page Header -->
     <div class="row mb-4">
         <div class="col-12">
@@ -17,6 +99,9 @@
                     </p>
                 </div>
                 <div class="d-flex gap-2">
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-house-door"></i> Main Menu
+                    </a>
                     <a href="{{ url_for('contacts') }}" class="btn btn-outline-secondary">
                         <i class="bi bi-arrow-left"></i> Back to Contacts
                     </a>
@@ -118,14 +203,17 @@
                                     <td>{{ contract.uploader.first_name }} {{ contract.uploader.last_name }}</td>
                                     <td>
                                         <div class="btn-group btn-group-sm" role="group">
-                                            <a href="{{ url_for('view_contractor_contract', contract_id=contract.id) }}" class="btn btn-outline-info" target="_blank" title="View">
+                                            <button 
+                                                class="btn btn-outline-info view-contract-btn" 
+                                                title="View"
+                                                data-view-url="{{ url_for('view_contractor_contract', contract_id=contract.id) }}"
+                                                data-download-url="{{ url_for('download_contractor_contract', contract_id=contract.id) }}"
+                                                data-print-url="{{ url_for('print_contractor_contract', contract_id=contract.id) }}"
+                                                data-contract-name="{{ contract.contract_name }}">
                                                 <i class="bi bi-eye"></i> View
-                                            </a>
+                                            </button>
                                             <a href="{{ url_for('download_contractor_contract', contract_id=contract.id) }}" class="btn btn-outline-primary" title="Download">
                                                 <i class="bi bi-download"></i> Download
-                                            </a>
-                                            <a href="{{ url_for('print_contractor_contract', contract_id=contract.id) }}" class="btn btn-outline-secondary" target="_blank" title="Print">
-                                                <i class="bi bi-printer"></i> Print
                                             </a>
                                             {% if current_user.role in ['admin', 'council'] %}
                                             <button class="btn btn-outline-danger" onclick="deleteContract({{ contract.id }})" title="Delete">
@@ -151,6 +239,43 @@
                         {% endif %}
                     </div>
                     {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PDF Viewer Section (Hidden by default) -->
+    <div class="row mt-4 d-none" id="pdfViewerSection">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0 py-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h6 class="card-title mb-0 text-muted" id="pdfViewerSectionTitle">
+                            <i class="bi bi-file-earmark-pdf text-danger"></i> PDF Viewer
+                        </h6>
+                        <button type="button" class="btn btn-light btn-sm" id="closeViewerBtn">
+                            <i class="bi bi-x-lg"></i> Close Viewer
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="embed-responsive embed-responsive-16by9" style="height: 90vh;">
+                        <iframe 
+                            id="contractPdfViewer" 
+                            src="" 
+                            class="embed-responsive-item w-100 h-100 border-0"
+                            style="min-height: 800px;"
+                            title="Contract PDF Viewer">
+                        </iframe>
+                    </div>
+                </div>
+                <div class="card-footer bg-transparent border-0 d-flex justify-content-end gap-2">
+                    <a href="#" id="viewerDownloadLink" class="btn btn-primary" target="_blank">
+                        <i class="bi bi-download"></i> Download
+                    </a>
+                    <a href="#" id="viewerPrintLink" class="btn btn-secondary" target="_blank">
+                        <i class="bi bi-printer"></i> Print
+                    </a>
                 </div>
             </div>
         </div>
@@ -210,6 +335,7 @@
 <script>
 let deleteContractId = null;
 
+
 function deleteContract(contractId) {
     deleteContractId = contractId;
     const modal = new bootstrap.Modal(document.getElementById('deleteContractModal'));
@@ -223,6 +349,117 @@ document.getElementById('confirmDeleteBtn').addEventListener('click', function()
         form.action = `/delete_contractor_contract/${deleteContractId}`;
         document.body.appendChild(form);
         form.submit();
+    }
+});
+
+// Prevent main header from being affected by print events
+document.addEventListener('DOMContentLoaded', function() {
+    // Ensure main navbar stays visible
+    const mainNavbar = document.querySelector('.navbar.sticky-top');
+    if (mainNavbar) {
+        mainNavbar.style.display = 'block';
+        mainNavbar.style.visibility = 'visible';
+        mainNavbar.style.opacity = '1';
+    }
+});
+
+// Handle print events to preserve main header
+window.addEventListener('beforeprint', function() {
+    // Force main navbar to stay visible
+    const mainNavbar = document.querySelector('.navbar.sticky-top');
+    if (mainNavbar) {
+        mainNavbar.style.display = 'block !important';
+        mainNavbar.style.visibility = 'visible !important';
+        mainNavbar.style.opacity = '1 !important';
+    }
+});
+
+window.addEventListener('afterprint', function() {
+    // Restore main navbar after print
+    const mainNavbar = document.querySelector('.navbar.sticky-top');
+    if (mainNavbar) {
+        mainNavbar.style.display = 'block !important';
+        mainNavbar.style.visibility = 'visible !important';
+        mainNavbar.style.opacity = '1 !important';
+    }
+});
+
+// Continuous monitoring to ensure main header stays visible
+setInterval(function() {
+    const mainNavbar = document.querySelector('.navbar.sticky-top');
+    if (mainNavbar) {
+        const computedStyle = window.getComputedStyle(mainNavbar);
+        if (computedStyle.display === 'none' || computedStyle.visibility === 'hidden') {
+            mainNavbar.style.display = 'block !important';
+            mainNavbar.style.visibility = 'visible !important';
+            mainNavbar.style.opacity = '1 !important';
+        }
+    }
+}, 1000);
+        
+// Function to open print-friendly window - simplified
+        function openPrintWindow() {
+    window.print();
+}
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const viewerSection = document.getElementById('pdfViewerSection');
+    const iframe = document.getElementById('contractPdfViewer');
+    const titleElement = document.getElementById('pdfViewerSectionTitle');
+    const downloadLink = document.getElementById('viewerDownloadLink');
+    const printLink = document.getElementById('viewerPrintLink');
+    const closeBtn = document.getElementById('closeViewerBtn');
+    
+    // Handle View button clicks
+    document.querySelectorAll('.view-contract-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const viewUrl = this.getAttribute('data-view-url');
+            const downloadUrl = this.getAttribute('data-download-url');
+            const printUrl = this.getAttribute('data-print-url');
+            const contractName = this.getAttribute('data-contract-name');
+            
+            // Update title
+            if (titleElement) {
+                titleElement.innerHTML = '<i class="bi bi-file-earmark-pdf text-danger"></i> ' + contractName;
+            }
+            
+            // Update links
+            if (downloadLink) {
+                downloadLink.href = downloadUrl;
+            }
+            if (printLink) {
+                printLink.href = printUrl;
+            }
+            
+            // Set iframe source (exactly like view_document.html)
+            if (iframe) {
+                iframe.src = viewUrl + '#toolbar=1&navpanes=1&scrollbar=1';
+            }
+            
+            // Show viewer section
+            if (viewerSection) {
+                viewerSection.classList.remove('d-none');
+                viewerSection.classList.add('d-block');
+                viewerSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+    });
+    
+    // Handle Close button
+    if (closeBtn) {
+        closeBtn.addEventListener('click', function() {
+            if (viewerSection) {
+                viewerSection.classList.remove('d-block');
+                viewerSection.classList.add('d-none');
+            }
+            if (iframe) {
+                iframe.src = '';
+            }
+        });
     }
 });
 </script>

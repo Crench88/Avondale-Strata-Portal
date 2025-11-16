@@ -85,10 +85,10 @@
                             <div class="row g-2">
                                 {% for image in log.images %}
                                 <div class="col-md-3">
-                                    <img src="{{ url_for('serve_file', filename=image.filename) }}" 
+                                    <img src="{{ url_for('serve_maintenance_image', image_id=image.id) }}" 
                                          class="img-fluid rounded shadow-sm" 
                                          style="cursor: pointer;" 
-                                         onclick="showImageModal('{{ url_for('serve_file', filename=image.filename) }}', '{{ image.filename }}')"
+                                         onclick="showImageModal('{{ url_for('serve_maintenance_image', image_id=image.id) }}', '{{ image.original_filename }}')"
                                          alt="Maintenance image">
                                 </div>
                                 {% endfor %}

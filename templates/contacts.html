@@ -1,139 +1,12 @@
-{% extends "base-fullwidth.html" %}
+{% extends "base.html" %}
 
 {% block title %}Community Contacts - Avondale Strata Portal{% endblock %}
 
 {% block extra_css %}
-<style>
-    /* Compact table styling with better spacing */
-    .table-compact th,
-    .table-compact td {
-        padding: 0.5rem 0.6rem !important;
-        font-size: 0.9rem !important;
-        vertical-align: middle !important;
-    }
-    
-    /* Specific column widths with balanced spacing */
-    .table-compact th:nth-child(1), /* Company */
-    .table-compact td:nth-child(1) {
-        width: 160px;
-        max-width: 160px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    
-    .table-compact th:nth-child(2), /* Contact */
-    .table-compact td:nth-child(2) {
-        width: 140px;
-        max-width: 140px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    
-    .table-compact th:nth-child(3), /* Ref */
-    .table-compact td:nth-child(3) {
-        width: 50px;
-        max-width: 50px;
-        text-align: center;
-        font-size: 0.85rem !important;
-    }
-    
-    .table-compact th:nth-child(4), /* Trade */
-    .table-compact td:nth-child(4) {
-        width: 110px;
-        max-width: 110px;
-        font-size: 0.9rem !important;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    
-    .table-compact th:nth-child(5), /* Contact Info */
-    .table-compact td:nth-child(5) {
-        width: 200px;
-        max-width: 200px;
-    }
-    
-    .table-compact th:nth-child(6), /* Category */
-    .table-compact td:nth-child(6) {
-        width: 160px;
-        min-width: 160px;
-        max-width: 160px;
-    }
-    
-    /* Insurance group - wider for company names */
-    .table-compact th:nth-child(7), /* Insurance Provider */
-    .table-compact td:nth-child(7) {
-        width: 180px;
-        max-width: 180px;
-        font-size: 0.85rem !important;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    
-    .table-compact th:nth-child(8), /* Policy # */
-    .table-compact td:nth-child(8) {
-        width: 80px;
-        min-width: 80px;
-        max-width: 80px;
-        font-size: 0.85rem !important;
-    }
-    
-    .table-compact th:nth-child(9), /* WorkSafe # */
-    .table-compact td:nth-child(9) {
-        width: 70px;
-        min-width: 70px;
-        max-width: 70px;
-        font-size: 0.85rem !important;
-    }
-    
-    .table-compact th:nth-child(10), /* Notes */
-    .table-compact td:nth-child(10) {
-        width: 220px;
-        max-width: 220px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    
-    .table-compact th:nth-child(11), /* Actions */
-    .table-compact td:nth-child(11) {
-        width: 100px;
-        min-width: 100px;
-        max-width: 100px;
-    }
-    
-    /* Make badges smaller */
-    .table-compact .badge {
-        font-size: 0.75rem !important;
-        padding: 0.2rem 0.4rem !important;
-    }
-    
-    /* Compact button groups */
-    .table-compact .btn-group-sm .btn {
-        padding: 0.2rem 0.4rem !important;
-        font-size: 0.8rem !important;
-    }
-    
-    /* Ensure table fits within viewport */
-    .table-responsive {
-        overflow-x: auto;
-        max-width: 100%;
-    }
-    
-    /* Make table fit screen width */
-    .table-compact {
-        table-layout: fixed;
-        width: 100%;
-        max-width: 100%;
-    }
-</style>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid">
+<div class="container">
     <!-- Page Header -->
     <div class="row mb-4">
         <div class="col-12">
@@ -219,7 +92,7 @@
                     <h5 class="card-title mb-0" style="cursor: pointer;" onclick="toggleSection('emergencyContactsSection')">
                         <span>
                             <i class="bi bi-exclamation-triangle"></i> Emergency Contacts
-                            <span class="badge bg-light text-danger ms-2" id="emergencyContactsCount">0</span>
+                            <span class="badge bg-light text-danger ms-2" id="emergencyContactsCount">{{ emergency_contacts|length }}</span>
                         </span>
                     </h5>
                     <div class="d-flex align-items-center gap-2">
@@ -231,12 +104,124 @@
                 </div>
                 <div class="card-body" id="emergencyContactsSection">
                     <div class="row mb-2 p-2 fw-bold text-muted border-bottom">
-                        <div class="col-md-3">Name</div>
-                        <div class="col-md-6">Company</div>
-                        <div class="col-md-3">Phone</div>
+                        <div class="col-md-3">Contact Name</div>
+                        <div class="col-md-5">Company & Information</div>
+                        <div class="col-md-3">Contact Details</div>
+                        <div class="col-md-1">Actions</div>
                     </div>
                     <div id="emergencyContacts">
-                        <!-- Emergency contacts will be populated here -->
+                        {% if emergency_contacts %}
+                            {% for contact in emergency_contacts %}
+                            <div class="row mb-2 p-2 border-bottom border-danger border-opacity-25 emergency-contact-row">
+                                <div class="col-md-3">
+                                    {% if contact.company_name and contact.name == contact.company_name %}
+                                        <!-- If name and company are the same, show company name -->
+                                        <div class="fw-bold">{{ contact.company_name }}</div>
+                                        {% if contact.role %}
+                                        <small class="text-muted">{{ contact.role }}</small>
+                                        {% endif %}
+                                    {% else %}
+                                        <!-- Show name and role separately -->
+                                        <div class="fw-bold">{{ contact.name }}</div>
+                                        {% if contact.role %}
+                                        <small class="text-muted">{{ contact.role }}</small>
+                                        {% endif %}
+                                    {% endif %}
+                                </div>
+                                <div class="col-md-5">
+                                    {% if contact.company_name and contact.name != contact.company_name %}
+                                    <div class="fw-bold">{{ contact.company_name }}</div>
+                                    {% endif %}
+                                    {% if contact.emergency_contact_info and contact.emergency_contact_info.strip() %}
+                                    <div class="text-muted mb-2">
+                                        <i class="bi bi-info-circle text-info"></i> {{ contact.emergency_contact_info }}
+                                    </div>
+                                    {% endif %}
+                                    {% if contact.notes and contact.notes.strip() %}
+                                    <div class="text-muted">
+                                        {% if 'http' in contact.notes %}
+                                        <!-- If notes contain URLs, format them nicely -->
+                                        <div class="small">
+                                            {% for line in contact.notes.split('\n') %}
+                                                {% if 'http' in line %}
+                                                <div class="mb-1">
+                                                    <i class="bi bi-link-45deg text-primary"></i> 
+                                                    <a href="{{ line.strip() }}" target="_blank" class="text-decoration-none">{{ line.strip() }}</a>
+                                                </div>
+                                                {% else %}
+                                                <div class="mb-1">{{ line.strip() }}</div>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </div>
+                                        {% else %}
+                                        <div class="small">
+                                            <i class="bi bi-sticky text-warning"></i> {{ contact.notes }}
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                <div class="col-md-3">
+                                    {% if contact.phone and contact.phone != '-' and contact.phone.strip() %}
+                                    <div class="mb-1">
+                                        {% if contact.phone == '911' %}
+                                        <span class="text-danger fw-bold">
+                                            <i class="bi bi-telephone-fill"></i> 911
+                                        </span>
+                                        {% else %}
+                                        <a href="tel:{{ contact.phone }}" class="text-decoration-none">
+                                            <i class="bi bi-telephone-fill text-success"></i> {{ contact.phone }}
+                                        </a>
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
+                                    {% if contact.secondary_phone and contact.secondary_phone != '-' and contact.secondary_phone.strip() %}
+                                    <div class="mb-1">
+                                        {% if contact.secondary_phone == '911' %}
+                                        <span class="text-danger fw-bold">
+                                            <i class="bi bi-telephone"></i> 911
+                                        </span>
+                                        {% else %}
+                                        <a href="tel:{{ contact.secondary_phone }}" class="text-decoration-none">
+                                            <i class="bi bi-telephone text-primary"></i> {{ contact.secondary_phone }}
+                                        </a>
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
+                                    {% if contact.email and contact.email.strip() %}
+                                    <div class="mb-1">
+                                        <a href="mailto:{{ contact.email }}" class="text-decoration-none">
+                                            <i class="bi bi-envelope"></i> {{ contact.email }}
+                                        </a>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                <div class="col-md-1">
+                                    {% if current_user.role in ['council', 'admin'] %}
+                                    <div class="btn-group-vertical btn-group-sm">
+                                        <button class="btn btn-outline-primary btn-sm" onclick="editContact({{ contact.id }})" title="Edit Contact">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button class="btn btn-outline-info btn-sm" onclick="viewContact({{ contact.id }})" title="View Details">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                    </div>
+                                    {% else %}
+                                    <div class="btn-group-vertical btn-group-sm">
+                                        <button class="btn btn-outline-info btn-sm" onclick="viewContact({{ contact.id }})" title="View Details">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="text-center text-muted py-4">
+                                <i class="bi bi-exclamation-triangle"></i>
+                                <p>No emergency contacts found. Add contacts and mark them as emergency contacts to see them here.</p>
+                            </div>
+                        {% endif %}
                     </div>
                 </div>
             </div>
@@ -285,6 +270,7 @@
                                     <th>Unit</th>
                                     <th>Name</th>
                                     <th>Contact Info</th>
+                                    <th>Ref</th>
                                     <th>Notes</th>
                                     <th>Actions</th>
                                 </tr>
@@ -299,45 +285,45 @@
                                         <span class="text-muted">N/A</span>
                                         {% endif %}
                                     </td>
-                                    <td>
-                                        <div>
-                                            <div class="fw-bold" style="cursor: pointer;" onclick="editContact({{ resident.id }})" title="Click to edit">{{ resident.name }}</div>
+                                    <td style="vertical-align: top;">
+                                        <div class="d-flex align-items-start gap-2 flex-wrap">
+                                            <div class="fw-bold" style="cursor: pointer; line-height: 1.3; min-width: 0; flex: 1 1 auto;" onclick="editContact({{ resident.id }})" title="Click to edit">{{ resident.name }}</div>
                                             {% if resident.is_emergency_contact %}
-                                            <small class="text-danger">
+                                            <small class="text-danger" style="flex-shrink: 0; white-space: nowrap;">
                                                 <i class="bi bi-exclamation-triangle"></i> Emergency Contact
                                             </small>
                                             {% endif %}
                                         </div>
                                     </td>
                                     <td>
-                                        <div class="d-flex flex-column gap-2">
+                                        <div class="d-flex flex-column">
                                             <!-- First line: Phone numbers, email, and gate codes -->
-                                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                            <div class="d-flex flex-wrap align-items-center gap-3">
                                                 {% if resident.phone %}
                                                 <div class="d-flex align-items-center">
-                                                    <span class="text-muted me-1">Main:</span>
-                                                    <a href="tel:{{ resident.phone }}" class="text-decoration-none">{{ resident.phone|format_phone }}</a>
+                                                    <span class="text-muted me-1 fw-medium">Main:</span>
+                                                    <a href="tel:{{ resident.phone }}" class="text-decoration-none fw-medium">{{ resident.phone|format_phone }}</a>
                                                 </div>
                                                 {% endif %}
                                                 
                                                 {% if resident.secondary_phone %}
                                                 <div class="d-flex align-items-center">
-                                                    <span class="text-muted me-1">Secondary:</span>
-                                                    <a href="tel:{{ resident.secondary_phone }}" class="text-decoration-none">{{ resident.secondary_phone|format_phone }}</a>
+                                                    <span class="text-muted me-1 fw-medium">Secondary:</span>
+                                                    <a href="tel:{{ resident.secondary_phone }}" class="text-decoration-none fw-medium">{{ resident.secondary_phone|format_phone }}</a>
                                                 </div>
                                                 {% endif %}
                                                 
                                                 {% if resident.email %}
                                                 <div class="d-flex align-items-center">
                                                     <i class="bi bi-envelope text-muted me-1"></i>
-                                                    <a href="mailto:{{ resident.email }}" class="text-decoration-none">{{ resident.email }}</a>
+                                                    <a href="mailto:{{ resident.email }}" class="text-decoration-none fw-medium">{{ resident.email }}</a>
                                                 </div>
                                                 {% endif %}
                                                 
                                                 {% if resident.gate_code or resident.emergency_gate_code %}
                                                 <div class="d-flex align-items-center">
                                                     <i class="bi bi-key text-muted me-1"></i>
-                                                    <span class="text-muted">
+                                                    <span class="text-muted fw-medium">
                                                         {% if resident.gate_code %}Gate: {{ resident.gate_code }}{% endif %}
                                                         {% if resident.gate_code and resident.emergency_gate_code %} - {% endif %}
                                                         {% if resident.emergency_gate_code %}Emergency Gate Code: {{ resident.emergency_gate_code }}{% endif %}
@@ -348,13 +334,28 @@
                                             
                                             <!-- Second line: Emergency contact information -->
                                             {% if resident.emergency_contact_info %}
-                                            <div class="d-flex align-items-center" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                                <i class="bi bi-exclamation-triangle text-danger me-1"></i>
-                                                <span class="text-danger">Emergency:</span>
-                                                <span class="ms-1">{{ resident.emergency_contact_info }}</span>
+                                            <div class="d-flex align-items-start mt-2" style="flex-wrap: wrap;">
+                                                <i class="bi bi-exclamation-triangle text-danger me-1 mt-1"></i>
+                                                <div class="flex-grow-1">
+                                                    <span class="text-danger fw-bold">Emergency Contact:</span>
+                                                    <div class="text-dark mt-1" style="word-wrap: break-word; white-space: normal;">{{ resident.emergency_contact_info }}</div>
+                                                </div>
                                             </div>
                                             {% endif %}
                                         </div>
+                                    </td>
+                                    <td>
+                                        {% if resident.ref %}
+                                            {% if resident.ref == 'A' %}
+                                            <a href="{{ url_for('view_resident_contracts', contact_id=resident.id) }}" class="badge bg-primary" title="View Assumption Letters">
+                                                {{ resident.ref }}
+                                            </a>
+                                            {% else %}
+                                            <span class="badge bg-secondary">{{ resident.ref }}</span>
+                                            {% endif %}
+                                        {% else %}
+                                        <span class="text-muted">-</span>
+                                        {% endif %}
                                     </td>
                                     <td>
                                         {% if resident.notes %}
@@ -365,6 +366,9 @@
                                     </td>
                                     <td>
                                         <div class="btn-group btn-group-sm" role="group">
+                                            <button class="btn btn-outline-info" onclick="viewContact({{ resident.id }})" title="View">
+                                                <i class="bi bi-eye"></i>
+                                            </button>
                                             {% if resident.unit_number %}
                                             <a href="{{ url_for('view_unit_assumptions', unit_number=resident.unit_number) }}" class="btn btn-outline-success" title="Assumptions">
                                                 <i class="bi bi-file-earmark-ruled"></i>
@@ -432,15 +436,15 @@
                                  <tr>
                                      <th>Company</th>
                                      <th>Contact</th>
-                                     <th>Ref</th>
                                      <th>Trade</th>
                                      <th>Contact Info</th>
                                      <th>Cat.</th>
+                                     <th>C</th>
                                      <th>Insurance<br>Provider</th>
                                      <th>Policy#</th>
                                      <th>WS#</th>
                                      <th>Notes</th>
-                                     <th>Actions</th>
+                                     <th style="min-width: 150px; max-width: 150px; width: 150px; display: table-cell !important; visibility: visible !important; position: sticky; right: 0; background-color: #f8f9fa; z-index: 11; box-shadow: -2px 0 5px rgba(0,0,0,0.1); padding-left: 8px; padding-right: 8px;">Actions</th>
                                  </tr>
                              </thead>
                             <tbody id="businessContactsTableBody">
@@ -463,19 +467,6 @@
                                             {% endif %}
                                         </div>
                                     </td>
-                                     <td>
-                                        {% if contact.ref %}
-                                            {% if contact.ref == 'P' %}
-                                            <a href="{{ url_for('view_contractor_contracts', contact_id=contact.id) }}" class="badge bg-success" title="View Contracts">
-                                                P
-                                            </a>
-                                            {% else %}
-                                            <span class="badge bg-secondary">{{ contact.ref }}</span>
-                                            {% endif %}
-                                        {% else %}
-                                        <span class="text-muted">-</span>
-                                        {% endif %}
-                                     </td>
                                      <td>
                                          {% if contact.trade %}
                                          <span class="badge bg-success">{{ contact.trade }}</span>
@@ -502,6 +493,15 @@
                                         <span class="badge bg-primary">{{ contact.category.title() }}</span>
                                         {% else %}
                                         <span class="text-muted">N/A</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if contract_count_dict.get(contact.id, 0) > 0 %}
+                                        <a href="{{ url_for('view_contractor_contracts', contact_id=contact.id) }}" class="badge bg-primary" title="View Contracts ({{ contract_count_dict.get(contact.id, 0) }})">
+                                            C
+                                        </a>
+                                        {% else %}
+                                        <span class="text-muted">-</span>
                                         {% endif %}
                                     </td>
                                     <td>
@@ -532,16 +532,16 @@
                                         <span class="text-muted">N/A</span>
                                         {% endif %}
                                     </td>
-                                    <td>
-                                        <div class="btn-group btn-group-sm" role="group">
-                                            <button class="btn btn-outline-info" onclick="viewContact({{ contact.id }})" title="View">
+                                    <td style="min-width: 150px; max-width: 150px; width: 150px; white-space: nowrap; display: table-cell !important; visibility: visible !important; position: sticky; right: 0; background-color: white; z-index: 10; box-shadow: -2px 0 5px rgba(0,0,0,0.1); padding-left: 8px; padding-right: 8px;">
+                                        <div class="btn-group btn-group-sm" role="group" style="display: inline-flex !important; visibility: visible !important;">
+                                            <button class="btn btn-outline-info btn-sm" onclick="viewContact({{ contact.id }})" title="View">
                                                 <i class="bi bi-eye"></i>
                                             </button>
                                             {% if current_user.role in ['council', 'admin'] %}
-                                            <button class="btn btn-outline-primary" onclick="editContact({{ contact.id }})" title="Edit">
+                                            <button class="btn btn-outline-primary btn-sm" onclick="editContact({{ contact.id }})" title="Edit">
                                                 <i class="bi bi-pencil"></i>
                                             </button>
-                                            <button class="btn btn-outline-danger" onclick="deleteContact({{ contact.id }})" title="Delete">
+                                            <button class="btn btn-outline-danger btn-sm" onclick="deleteContact({{ contact.id }})" title="Delete">
                                                 <i class="bi bi-trash"></i>
                                             </button>
                                             {% endif %}
@@ -780,7 +780,7 @@
                                 <option value="{{ ref.code }}">{{ ref.code }} - {{ ref.name }}</option>
                                 {% endfor %}
                             </select>
-                            <div class="form-text">Select 'P' for contractors with contracts</div>
+                            <div class="form-text">Select 'A' for residents with assumption letters</div>
                          </div>
                          <div class="col-md-6 mb-3">
                             <label class="form-label">Unit Number</label>
@@ -1076,6 +1076,7 @@
 
 .table td {
     vertical-align: middle;
+    padding: 0.5rem 0.75rem !important;
 }
 
 .emergency-contact-row {
@@ -1160,11 +1161,61 @@
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
 }
 
-/* FIX: Reduce Contact Information width so Actions show on screen */
+/* Expanded Contact Information width for better visibility */
 #residentsTable td:nth-child(3) {
-    max-width: 200px !important;
-    font-size: 0.85rem !important;
+    max-width: 350px !important;
+    min-width: 280px !important;
+    width: 320px !important;
+    font-size: 0.9rem !important;
     overflow-wrap: break-word !important;
+    line-height: 1.5 !important;
+    white-space: normal !important;
+}
+
+/* Set specific widths for residents table columns */
+#residentsTable td:first-child {
+    width: 80px !important;
+    min-width: 80px !important;
+    max-width: 80px !important;
+    padding-right: 8px !important;
+}
+
+#residentsTable th:first-child {
+    width: 80px !important;
+    min-width: 80px !important;
+    max-width: 80px !important;
+    padding-right: 8px !important;
+}
+
+#residentsTable td:nth-child(2) {
+    width: 280px !important;
+    min-width: 280px !important;
+    max-width: 280px !important;
+    padding-left: 8px !important;
+    padding-right: 12px !important;
+}
+
+#residentsTable th:nth-child(2) {
+    width: 280px !important;
+    min-width: 280px !important;
+    max-width: 280px !important;
+    padding-left: 8px !important;
+}
+
+#residentsTable td:nth-child(4) {
+    width: 60px !important;
+    min-width: 60px !important;
+    max-width: 60px !important;
+    text-align: center !important;
+}
+
+#residentsTable td:nth-child(5) {
+    max-width: 160px !important;
+    min-width: 130px !important;
+    width: 140px !important;
+    font-size: 0.85rem !important;
+    white-space: normal !important;
+    word-wrap: break-word !important;
 }
 
 #residentsTable td:last-child {
@@ -1172,17 +1223,40 @@
     width: 150px !important;
 }
 
-#residentsTable td:nth-child(4) {
-    max-width: 120px !important;
-    font-size: 0.85rem !important;
+/* Make residents table more compact */
+#residentsTable.table-compact td {
+    padding: 0.4rem 0.6rem !important;
 }
 
-#businessContactsTable td:nth-child(5) {
+#residentsTable.table-compact th {
+    padding: 0.6rem 0.6rem !important;
+    font-size: 0.9rem !important;
+}
+
+/* Darker borders and alternating row colors for residents table */
+#residentsTable tbody tr {
+    border-bottom: 2px solid #dee2e6 !important;
+}
+
+#residentsTable tbody tr:nth-child(even) {
+    background-color: #f0f9f0 !important;
+}
+
+#residentsTable tbody tr:nth-child(odd) {
+    background-color: #ffffff !important;
+}
+
+#residentsTable tbody tr:hover {
+    background-color: #e8f5e9 !important;
+}
+
+
+#businessContactsTable td:nth-child(4) {
     max-width: 200px !important;
     font-size: 0.85rem !important;
 }
 
-#businessContactsTable td:nth-child(8) {
+#businessContactsTable td:nth-child(10) {
     min-width: 350px !important;
     width: auto !important;
     max-width: none !important;
@@ -1196,15 +1270,153 @@
     vertical-align: top !important;
 }
 
-#businessContactsTable td:nth-child(8) div {
+#businessContactsTable td:nth-child(10) div {
     white-space: pre-wrap !important;
     overflow: visible !important;
     text-overflow: clip !important;
     max-width: none !important;
 }
 
-#businessContactsTable td:last-child {
+#businessContactsTable td:last-child,
+#businessContactsTable td:nth-child(11) {
     min-width: 150px !important;
+    max-width: 150px !important;
+    width: 150px !important;
+    white-space: nowrap !important;
+    display: table-cell !important;
+    visibility: visible !important;
+    position: sticky !important;
+    right: 0 !important;
+    background-color: white !important;
+    z-index: 10 !important;
+    box-shadow: -2px 0 5px rgba(0,0,0,0.1) !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+}
+
+#businessContactsTable th:last-child,
+#businessContactsTable th:nth-child(11) {
+    min-width: 150px !important;
+    max-width: 150px !important;
+    width: 150px !important;
+    display: table-cell !important;
+    visibility: visible !important;
+    position: sticky !important;
+    right: 0 !important;
+    background-color: #f8f9fa !important;
+    z-index: 11 !important;
+    box-shadow: -2px 0 5px rgba(0,0,0,0.1) !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+}
+
+#businessContactsTable .btn-group {
+    display: inline-flex !important;
+    visibility: visible !important;
+}
+
+/* Make Company and Contact columns wider so most names fit on one line */
+#businessContactsTable td:first-child,
+#businessContactsTable th:first-child {
+    min-width: 200px !important;
+    width: 235px !important;
+    max-width: 280px !important;
+    white-space: nowrap !important;
+}
+
+#businessContactsTable td:nth-child(2),
+#businessContactsTable th:nth-child(2) {
+    min-width: 140px !important;
+    width: 150px !important;  /* ~3/4 of previous 200px */
+    max-width: 200px !important;
+    white-space: normal !important;  /* allow wrapping */
+    word-wrap: break-word !important;
+    overflow-wrap: anywhere !important;
+}
+
+/* Ensure Notes column leaves space for sticky Actions column to avoid overlap */
+#businessContactsTable td:nth-child(10),
+#businessContactsTable th:nth-child(10) {
+    padding-right: 170px !important; /* width of sticky Actions (150) + padding */
+}
+
+/* Reduce overall column spacing/padding on business table */
+#businessContactsTable.table-compact td {
+    padding: 0.4rem 0.5rem !important;
+}
+#businessContactsTable.table-compact th {
+    padding: 0.55rem 0.5rem !important;
+}
+
+/* Trade column (3) narrower and allow wrapping */
+#businessContactsTable td:nth-child(3),
+#businessContactsTable th:nth-child(3) {
+    min-width: 100px !important;
+    width: 120px !important;
+    max-width: 150px !important;
+}
+#businessContactsTable td:nth-child(3) .badge {
+    white-space: normal !important;
+    line-height: 1.2 !important;
+    display: inline-block !important;
+}
+
+/* Contact Info column already sized via nth-child(4) above */
+
+/* C column (6) compact and centered */
+#businessContactsTable td:nth-child(6),
+#businessContactsTable th:nth-child(6) {
+    min-width: 48px !important;
+    width: 56px !important;
+    max-width: 64px !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+    white-space: nowrap !important;
+    padding-left: 0.35rem !important;
+    padding-right: 0.35rem !important;
+}
+
+/* Insurance Provider column (7) visible but allowed to wrap */
+#businessContactsTable td:nth-child(7),
+#businessContactsTable th:nth-child(7) {
+    min-width: 160px !important;
+    width: 200px !important;
+    max-width: 260px !important;
+    white-space: normal !important; /* allow wrap to keep table within viewport */
+}
+
+/* Alternating row colors for business contacts table - slightly darker grey */
+#businessContactsTable thead tr {
+    background-color: #e9ecef !important;
+}
+
+#businessContactsTable tbody tr:nth-child(even) {
+    background-color: #e9ecef !important;
+}
+
+#businessContactsTable tbody tr:nth-child(odd) {
+    background-color: #ffffff !important;
+}
+
+#businessContactsTable tbody tr:hover {
+    background-color: #dee2e6 !important;
+}
+
+/* Ensure sticky Actions column background matches row color */
+#businessContactsTable thead th:last-child {
+    background-color: #e9ecef !important;
+}
+
+#businessContactsTable tbody tr:nth-child(even) td:last-child {
+    background-color: #e9ecef !important;
+}
+
+#businessContactsTable tbody tr:nth-child(odd) td:last-child {
+    background-color: #ffffff !important;
+}
+
+#businessContactsTable tbody tr:hover td:last-child {
+    background-color: #dee2e6 !important;
 }
 
 #legacyContactsTable td:nth-child(5) {
@@ -1269,7 +1481,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     // Initialize emergency contacts
-    initializeEmergencyContacts();
+    // initializeEmergencyContacts(); // Disabled - emergency contacts now handled by template
     
     // Set collapsible sections to their default state on page load
     const collapsedSections = ['emergencyContactsSection', 'residentsSection', 'businessContactsSection', 'legacyContactsSection'];

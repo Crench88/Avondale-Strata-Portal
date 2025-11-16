@@ -77,11 +77,6 @@ def report():
         uploaded_files = request.files.getlist('images')
         for file in uploaded_files:
             if file and file.filename != '' and allowed_file(file.filename):
-                # Generate unique filename
-                file_extension = file.filename.rsplit('.', 1)[1].lower()
-                unique_filename = f"{uuid.uuid4().hex}.{file_extension}"
-                file_path = os.path.join(UPLOAD_FOLDER, unique_filename)
-                
                 # Read file data
                 file_data = file.read()
                 
@@ -160,11 +155,6 @@ def edit(log_id):
             uploaded_files = request.files.getlist('images')
             for file in uploaded_files:
                 if file and file.filename != '' and allowed_file(file.filename):
-                    # Generate unique filename
-                    file_extension = file.filename.rsplit('.', 1)[1].lower()
-                    unique_filename = f"{uuid.uuid4().hex}.{file_extension}"
-                    file_path = os.path.join(UPLOAD_FOLDER, unique_filename)
-                    
                     # Read file data
                     file_data = file.read()
                     

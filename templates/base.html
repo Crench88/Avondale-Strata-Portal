@@ -93,18 +93,142 @@
             font-size: 1rem;
             line-height: 1.5;
         }
+        
+        /* Ensure navbar back button is always visible and functional */
+        #navbarBackButton {
+            position: relative;
+            z-index: 9999 !important;
+            display: inline-block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+        
+        /* Ensure back button is visible even after print */
+        @media screen {
+            #navbarBackButton {
+                display: inline-block !important;
+            }
+        }
+        
+        /* Make sure sticky navbar stays on top of everything */
+        .navbar.sticky-top {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 1030 !important;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1) !important;
+        }
+        
+        /* Ensure navbar is always visible, even after print */
+        @media screen {
+            .navbar.sticky-top {
+                display: block !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                position: sticky !important;
+            }
+        }
+        
+        /* Print layout - use @page to restrict printable area */
+        @page {
+            margin-top: 100px;
+            margin-bottom: 20px;
+            margin-left: 20px;
+            margin-right: 20px;
+        }
+        
+        /* Print layout - keep navbar visible and restrict print area */
+        @media print {
+            /* Force navbar to always be visible */
+            .navbar.sticky-top {
+                display: block !important;
+                position: fixed !important;
+                top: 0 !important;
+                left: 0 !important;
+                right: 0 !important;
+                z-index: 9999 !important;
+                background: white !important;
+                border-bottom: 2px solid #000 !important;
+                height: 80px !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            
+            /* Create print-safe area below navbar */
+            body {
+                margin-top: 100px !important;
+                padding-top: 0 !important;
+            }
+            
+            /* Ensure main content starts below navbar */
+            .container-fluid {
+                margin-top: 100px !important;
+                padding-top: 0 !important;
+            }
+            
+            /* Hide emergency nav during print */
+            .emergency-nav {
+                display: none !important;
+            }
+            
+            /* Ensure print content doesn't overlap navbar */
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+        
+        /* Emergency navigation fallback */
+        .emergency-nav {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 10px;
+            padding: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            border: 2px solid #dc3545;
+        }
+        
+        .emergency-nav .btn {
+            margin-bottom: 5px;
+            min-width: 60px;
+            font-size: 1.2rem;
+        }
+        
+        /* Hide emergency nav when printing */
+        @media print {
+            .emergency-nav {
+                display: none !important;
+            }
+        }
     </style>
     
     {% block extra_css %}{% endblock %}
 </head>
 <body>
     <!-- Navigation -->
-    <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm">
+    <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm sticky-top">
         <div class="container-fluid">
             <a class="navbar-brand d-flex align-items-center" href="{{ url_for('index') }}">
                 <img src="{{ url_for('static', filename='images/Avondale Sign.png') }}" alt="Avondale Strata" height="40" class="me-2">
                 <span>Avondale Strata Portal</span>
             </a>
+            
+            <!-- Back Button (always visible for logged in users) -->
+            {% if current_user.is_authenticated %}
+            <div class="btn-group me-3" role="group">
+                <a href="#" id="navbarBackButton" class="btn btn-outline-secondary btn-sm" title="Go Back" onclick="smartBack()">
+                    <i class="bi bi-arrow-left"></i> Back
+                </a>
+                <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-sm" title="Main Menu">
+                    <i class="bi bi-house-door"></i> Menu
+                </a>
+                <a href="{{ url_for('contacts') }}" class="btn btn-outline-success btn-sm" title="Contacts">
+                    <i class="bi bi-people"></i> Contacts
+                </a>
+            </div>
+            {% endif %}
             
             <div class="navbar-nav ms-auto d-flex align-items-center">
                 {% if current_user.is_authenticated %}
@@ -133,6 +257,21 @@
             </div>
         </div>
     </nav>
+    
+    <!-- Emergency Navigation Fallback (floating button) -->
+    <div id="emergencyNav" class="emergency-nav" style="display: none;">
+        <div class="btn-group-vertical">
+            <button onclick="smartBack()" class="btn btn-warning btn-lg" title="Back">
+                <i class="bi bi-arrow-left"></i>
+            </button>
+            <a href="{{ url_for('index') }}" class="btn btn-primary btn-lg" title="Main Menu">
+                <i class="bi bi-house-door"></i>
+            </a>
+            <a href="{{ url_for('contacts') }}" class="btn btn-success btn-lg" title="Contacts">
+                <i class="bi bi-people"></i>
+            </a>
+        </div>
+    </div>
 
     <div class="container-fluid">
         <div class="row">
@@ -202,6 +341,179 @@
 
     <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // Smart back function that handles different scenarios
+        function smartBack() {
+            try {
+                // First try the normal history.back()
+                if (window.history.length > 1) {
+                    window.history.back();
+                } else {
+                    // If no history, go to contacts page (most likely where you came from)
+                    window.location.href = "{{ url_for('contacts') }}";
+                }
+            } catch (e) {
+                // If history.back() fails, go to contacts page
+                window.location.href = "{{ url_for('contacts') }}";
+            }
+        }
+        
+        // Simple script to ensure back button is always visible
+        document.addEventListener('DOMContentLoaded', function() {
+            const backButton = document.getElementById('navbarBackButton');
+            const navbar = document.querySelector('.navbar.sticky-top');
+            
+            if (backButton) {
+                // Make sure it's always visible
+                backButton.style.display = 'inline-block';
+                backButton.style.visibility = 'visible';
+                backButton.style.opacity = '1';
+            }
+            
+            // Force navbar to be visible after print
+            window.addEventListener('afterprint', function() {
+                setTimeout(function() {
+                    // Force navbar to be visible
+                    if (navbar) {
+                        navbar.style.display = 'block';
+                        navbar.style.visibility = 'visible';
+                        navbar.style.opacity = '1';
+                        navbar.style.position = 'sticky';
+                        navbar.style.top = '0';
+                        navbar.style.zIndex = '1030';
+                    }
+                    
+                    // Ensure back button works
+                    if (backButton) {
+                        backButton.style.display = 'inline-block';
+                        backButton.style.visibility = 'visible';
+                        backButton.style.opacity = '1';
+                        backButton.style.pointerEvents = 'auto';
+                        backButton.onclick = function() { smartBack(); };
+                    }
+                }, 100);
+            });
+            
+            // Handle before print - create print-safe overlay
+            window.addEventListener('beforeprint', function() {
+                // Store that we're about to print
+                sessionStorage.setItem('printing', 'true');
+                
+                // Create a print-safe overlay to protect navbar area
+                const overlay = document.createElement('div');
+                overlay.id = 'printSafeOverlay';
+                overlay.style.cssText = `
+                    position: fixed !important;
+                    top: 0 !important;
+                    left: 0 !important;
+                    right: 0 !important;
+                    height: 80px !important;
+                    background: white !important;
+                    z-index: 10000 !important;
+                    border-bottom: 2px solid #000 !important;
+                    pointer-events: none !important;
+                `;
+                document.body.appendChild(overlay);
+                
+                // Force navbar to be visible
+                if (navbar) {
+                    navbar.style.display = 'block !important';
+                    navbar.style.visibility = 'visible !important';
+                    navbar.style.opacity = '1 !important';
+                    navbar.style.position = 'fixed !important';
+                    navbar.style.top = '0 !important';
+                    navbar.style.left = '0 !important';
+                    navbar.style.right = '0 !important';
+                    navbar.style.zIndex = '10001 !important';
+                    navbar.style.background = 'white !important';
+                }
+            });
+            
+            // Multiple ways to detect when print is done
+            window.addEventListener('afterprint', function() {
+                sessionStorage.removeItem('printing');
+                
+                // Remove print overlay
+                const overlay = document.getElementById('printSafeOverlay');
+                if (overlay) {
+                    overlay.remove();
+                }
+                
+                forceNavbarVisible();
+            });
+            
+            // Also listen for window focus (when print dialog closes)
+            window.addEventListener('focus', function() {
+                if (sessionStorage.getItem('printing')) {
+                    setTimeout(function() {
+                        forceNavbarVisible();
+                        sessionStorage.removeItem('printing');
+                    }, 500);
+                }
+            });
+            
+            // Function to force navbar visible
+            function forceNavbarVisible() {
+                const emergencyNav = document.getElementById('emergencyNav');
+                
+                if (navbar) {
+                    navbar.style.display = 'block !important';
+                    navbar.style.visibility = 'visible !important';
+                    navbar.style.opacity = '1 !important';
+                    navbar.style.position = 'sticky !important';
+                    navbar.style.top = '0 !important';
+                    navbar.style.zIndex = '1030 !important';
+                    navbar.classList.add('sticky-top');
+                    
+                    // Hide emergency nav if main navbar is visible
+                    if (emergencyNav) {
+                        emergencyNav.style.display = 'none';
+                    }
+                } else {
+                    // Show emergency nav if main navbar is not available
+                    if (emergencyNav) {
+                        emergencyNav.style.display = 'block';
+                    }
+                }
+                
+                if (backButton) {
+                    backButton.style.display = 'inline-block !important';
+                    backButton.style.visibility = 'visible !important';
+                    backButton.style.opacity = '1 !important';
+                }
+            }
+            
+            // Also check every 1 second to ensure navbar stays visible
+            setInterval(function() {
+                if (navbar && window.getComputedStyle(navbar).display === 'none') {
+                    forceNavbarVisible();
+                }
+            }, 1000);
+            
+            // Additional monitoring for print preview scenarios
+            setInterval(function() {
+                // Check if we're not in print mode and navbar should be visible
+                if (!window.matchMedia('print').matches) {
+                    if (navbar) {
+                        const computedStyle = window.getComputedStyle(navbar);
+                        if (computedStyle.display === 'none' || computedStyle.visibility === 'hidden') {
+                            forceNavbarVisible();
+                        }
+                    }
+                }
+            }, 500);
+            
+            // Listen for visibility changes (when tab becomes active again)
+            document.addEventListener('visibilitychange', function() {
+                if (!document.hidden) {
+                    setTimeout(function() {
+                        forceNavbarVisible();
+                    }, 200);
+                }
+            });
+        });
+    </script>
     
     {% block extra_js %}{% endblock %}
 </body>

@@ -37,7 +37,7 @@
                                     <option value="{{ ref.code }}" {% if contact.ref == ref.code %}selected{% endif %}>{{ ref.code }} - {{ ref.name }}</option>
                                     {% endfor %}
                                 </select>
-                                <div class="form-text">Select 'P' for contractors with contracts</div>
+                                <div class="form-text">Select 'A' for residents with assumption letters, 'P' for contractors with contracts</div>
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Unit Number</label>
@@ -135,27 +135,54 @@
                             </div>
                         </div>
                         
-                        <!-- Contract Information Section (appears when Ref = "P") -->
+                        <!-- Contract/Assumption Letter Information Section (appears when Ref = "P" or "A") -->
                         <div id="contractSection" style="display: none;" class="border-top pt-3 mt-3">
-                            <div class="alert alert-success">
-                                <h6 class="mb-2"><i class="bi bi-file-earmark-text"></i> Contractor with Contract</h6>
-                                <p class="mb-2 small">This contractor is marked as having a contract (Ref: P).</p>
-                                {% if contact.ref == 'P' %}
-                                <a href="{{ url_for('view_contractor_contracts', contact_id=contact.id) }}" class="btn btn-sm btn-success mb-3">
-                                    <i class="bi bi-file-earmark-text"></i> View/Manage Contracts
-                                </a>
-                                {% endif %}
+                            <!-- Contractor Contract Section -->
+                            <div id="contractorSection" style="display: none;">
+                                <div class="alert alert-success">
+                                    <h6 class="mb-2"><i class="bi bi-file-earmark-text"></i> Contractor with Contract</h6>
+                                    <p class="mb-2 small">This contractor is marked as having a contract (Ref: P).</p>
+                                    {% if contact.ref == 'P' %}
+                                    <a href="{{ url_for('view_contractor_contracts', contact_id=contact.id) }}" class="btn btn-sm btn-success mb-3">
+                                        <i class="bi bi-file-earmark-text"></i> View/Manage Contracts
+                                    </a>
+                                    {% endif %}
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="contractName" class="form-label">Contract Name (Optional)</label>
+                                    <input type="text" class="form-control" id="contractName" name="contract_name" placeholder="e.g., Annual Maintenance Contract 2025">
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="contractFile" class="form-label">Upload New Contract (Optional)</label>
+                                    <input type="file" class="form-control" id="contractFile" name="contract_file" accept=".pdf,.doc,.docx">
+                                    <div class="form-text">Upload a contract PDF or document.</div>
+                                </div>
                             </div>
                             
-                            <div class="mb-3">
-                                <label for="contractName" class="form-label">Contract Name (Optional)</label>
-                                <input type="text" class="form-control" id="contractName" name="contract_name" placeholder="e.g., Annual Maintenance Contract 2025">
-                            </div>
-                            
-                            <div class="mb-3">
-                                <label for="contractFile" class="form-label">Upload New Contract (Optional)</label>
-                                <input type="file" class="form-control" id="contractFile" name="contract_file" accept=".pdf,.doc,.docx">
-                                <div class="form-text">Upload a contract PDF or document.</div>
+                            <!-- Resident Assumption Letter Section -->
+                            <div id="residentSection" style="display: none;">
+                                <div class="alert alert-primary">
+                                    <h6 class="mb-2"><i class="bi bi-file-earmark-text"></i> Resident with Assumption Letters</h6>
+                                    <p class="mb-2 small">This resident is marked as having assumption letters (Ref: A).</p>
+                                    {% if contact.ref == 'A' %}
+                                    <a href="{{ url_for('view_resident_contracts', contact_id=contact.id) }}" class="btn btn-sm btn-primary mb-3">
+                                        <i class="bi bi-file-earmark-text"></i> View/Manage Assumption Letters
+                                    </a>
+                                    {% endif %}
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="assumptionLetterName" class="form-label">Assumption Letter Name (Optional)</label>
+                                    <input type="text" class="form-control" id="assumptionLetterName" name="contract_name" placeholder="e.g., Assumption Letter - Unit 101">
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="assumptionLetterFile" class="form-label">Upload New Assumption Letter (Optional)</label>
+                                    <input type="file" class="form-control" id="assumptionLetterFile" name="contract_file" accept=".pdf,.doc,.docx">
+                                    <div class="form-text">Upload an assumption letter PDF or document.</div>
+                                </div>
                             </div>
                         </div>
                         
@@ -251,13 +278,24 @@ function formatEmergencyGateCode() {
 function toggleContractSection() {
     const refSelect = document.getElementById('contactRef');
     const contractSection = document.getElementById('contractSection');
+    const contractorSection = document.getElementById('contractorSection');
+    const residentSection = document.getElementById('residentSection');
+    const contactType = document.querySelector('select[name="contact_type"]').value;
     
-    if (refSelect && contractSection) {
-        // Show contract section if Ref is 'P' (Preferred Contractor)
+    if (refSelect && contractSection && contractorSection && residentSection) {
+        // Show contract section if Ref is 'P' (Preferred Contractor) or 'A' (Assumption Letters)
         if (refSelect.value === 'P') {
             contractSection.style.display = 'block';
+            contractorSection.style.display = 'block';
+            residentSection.style.display = 'none';
+        } else if (refSelect.value === 'A') {
+            contractSection.style.display = 'block';
+            contractorSection.style.display = 'none';
+            residentSection.style.display = 'block';
         } else {
             contractSection.style.display = 'none';
+            contractorSection.style.display = 'none';
+            residentSection.style.display = 'none';
         }
     }
 }

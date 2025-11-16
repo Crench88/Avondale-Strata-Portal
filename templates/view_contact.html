@@ -15,6 +15,9 @@
                     <p class="text-muted mb-0">Viewing contact information</p>
                 </div>
                 <div class="d-flex gap-2">
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-house-door"></i> Main Menu
+                    </a>
                     <a href="{{ url_for('contacts') }}" class="btn btn-outline-secondary">
                         <i class="bi bi-arrow-left"></i> Back to Contacts
                     </a>
@@ -197,6 +200,7 @@
 }
 </style>
 {% endblock %}
+
 
 
 
