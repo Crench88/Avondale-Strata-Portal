@@ -632,6 +632,7 @@ class ContractorContract(db.Model):
     contact_id = db.Column(db.Integer, db.ForeignKey('contact.id'), nullable=False)
     contract_name = db.Column(db.String(200), nullable=False)
     original_filename = db.Column(db.String(255), nullable=False)
+    filename = db.Column(db.String(255), nullable=False)  # Legacy field, kept for database compatibility
     file_size = db.Column(db.Integer)
     file_type = db.Column(db.String(100))  # MIME type (e.g., 'application/pdf')
     file_data = db.Column(db.LargeBinary)  # Actual file content stored as binary data
@@ -1348,6 +1349,7 @@ def add_contact():
                         contact_id=contact.id,
                         contract_name=contract_name,
                         original_filename=contract_file.filename,
+                        filename=contract_file.filename,  # Legacy field
                         file_size=len(file_data),
                         file_type=contract_file.content_type or 'application/octet-stream',
                         file_data=file_data,
@@ -1433,6 +1435,7 @@ def edit_contact(contact_id):
                         contact_id=contact.id,
                         contract_name=contract_name,
                         original_filename=contract_file.filename,
+                        filename=contract_file.filename,  # Legacy field
                         file_size=len(file_data),
                         file_type=contract_file.content_type or 'application/octet-stream',
                         file_data=file_data,
@@ -2848,6 +2851,7 @@ def upload_contractor_contract(contact_id):
             contact_id=contact_id,
             contract_name=contract_name,
             original_filename=file.filename,
+            filename=file.filename,  # Legacy field
             file_size=len(file_data),
             file_type=file.content_type or 'application/octet-stream',
             file_data=file_data,
@@ -3925,15 +3929,23 @@ def download_assumption_letter(letter_id):
         try:
             from flask import Response
             
-            # Serve inline for PDF viewing
-            return Response(
+            # Ensure mimetype defaults to PDF if not set
+            mimetype = letter.file_type or 'application/pdf'
+            if not mimetype or mimetype == 'application/octet-stream':
+                mimetype = 'application/pdf'
+            
+            # Serve inline for PDF viewing with iframe support
+            response = Response(
                 letter.file_data,
-                mimetype=letter.file_type,
-                headers={
-                    'Content-Disposition': f'inline; filename="{letter.file_name}"',
-                    'Content-Length': str(len(letter.file_data))
-                }
+                mimetype=mimetype
             )
+            response.headers['Content-Type'] = mimetype
+            response.headers['X-Content-Type-Options'] = 'nosniff'
+            response.headers['X-Frame-Options'] = 'SAMEORIGIN'
+            response.headers['Content-Disposition'] = f'inline; filename="{letter.file_name}"'
+            response.headers['Content-Length'] = str(len(letter.file_data))
+            
+            return response
         except Exception as e:
             flash(f'Error accessing file: {str(e)}', 'danger')
             return redirect(url_for('view_assumption_letter', letter_id=letter_id))

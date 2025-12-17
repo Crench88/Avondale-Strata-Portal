@@ -135,13 +135,13 @@
                             </div>
                         </div>
                         
-                        <!-- Contract/Assumption Letter Information Section (appears when Ref = "P" or "A") -->
-                        <div id="contractSection" style="display: none;" class="border-top pt-3 mt-3">
+                        <!-- Contract/Assumption Letter Information Section -->
+                        <div id="contractSection" style="display: {% if contact.contact_type == 'business' or contact.contact_type == 'resident' %}block{% else %}none{% endif %};" class="border-top pt-3 mt-3">
                             <!-- Contractor Contract Section -->
-                            <div id="contractorSection" style="display: none;">
+                            <div id="contractorSection" style="display: {% if contact.contact_type == 'business' %}block{% else %}none{% endif %};">
                                 <div class="alert alert-success">
-                                    <h6 class="mb-2"><i class="bi bi-file-earmark-text"></i> Contractor with Contract</h6>
-                                    <p class="mb-2 small">This contractor is marked as having a contract (Ref: P).</p>
+                                    <h6 class="mb-2"><i class="bi bi-file-earmark-text"></i> Contractor Contract</h6>
+                                    <p class="mb-2 small">Upload a contract for this business contact. Set Ref to 'P' to mark as a preferred contractor.</p>
                                     {% if contact.ref == 'P' %}
                                     <a href="{{ url_for('view_contractor_contracts', contact_id=contact.id) }}" class="btn btn-sm btn-success mb-3">
                                         <i class="bi bi-file-earmark-text"></i> View/Manage Contracts
@@ -162,10 +162,10 @@
                             </div>
                             
                             <!-- Resident Assumption Letter Section -->
-                            <div id="residentSection" style="display: none;">
+                            <div id="residentSection" style="display: {% if contact.contact_type == 'resident' %}block{% else %}none{% endif %};">
                                 <div class="alert alert-primary">
-                                    <h6 class="mb-2"><i class="bi bi-file-earmark-text"></i> Resident with Assumption Letters</h6>
-                                    <p class="mb-2 small">This resident is marked as having assumption letters (Ref: A).</p>
+                                    <h6 class="mb-2"><i class="bi bi-file-earmark-text"></i> Resident Assumption Letter</h6>
+                                    <p class="mb-2 small">Upload an assumption letter for this resident. Set Ref to 'A' to mark as having assumption letters.</p>
                                     {% if contact.ref == 'A' %}
                                     <a href="{{ url_for('view_resident_contracts', contact_id=contact.id) }}" class="btn btn-sm btn-primary mb-3">
                                         <i class="bi bi-file-earmark-text"></i> View/Manage Assumption Letters
@@ -255,6 +255,9 @@ function toggleRoleField() {
         categoryField.style.display = 'block';
         tradeField.style.display = 'block';
     }
+    
+    // Also update the contract section when contact type changes
+    toggleContractSection();
 }
 
 // Format emergency gate code from main phone number
@@ -274,25 +277,26 @@ function formatEmergencyGateCode() {
     }
 }
 
-// Toggle contract section based on Ref field value
+// Toggle contract section based on contact type
 function toggleContractSection() {
-    const refSelect = document.getElementById('contactRef');
     const contractSection = document.getElementById('contractSection');
     const contractorSection = document.getElementById('contractorSection');
     const residentSection = document.getElementById('residentSection');
-    const contactType = document.querySelector('select[name="contact_type"]').value;
+    const contactTypeSelect = document.querySelector('select[name="contact_type"]');
+    const contactType = contactTypeSelect ? contactTypeSelect.value : '';
     
-    if (refSelect && contractSection && contractorSection && residentSection) {
-        // Show contract section if Ref is 'P' (Preferred Contractor) or 'A' (Assumption Letters)
-        if (refSelect.value === 'P') {
+    if (contractSection && contractorSection && residentSection) {
+        // Show contract section based on contact type
+        if (contactType === 'business') {
             contractSection.style.display = 'block';
             contractorSection.style.display = 'block';
             residentSection.style.display = 'none';
-        } else if (refSelect.value === 'A') {
+        } else if (contactType === 'resident') {
             contractSection.style.display = 'block';
             contractorSection.style.display = 'none';
             residentSection.style.display = 'block';
         } else {
+            // Hide if no contact type selected
             contractSection.style.display = 'none';
             contractorSection.style.display = 'none';
             residentSection.style.display = 'none';

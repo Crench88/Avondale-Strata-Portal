@@ -1,1 +1,171 @@
+{% extends "base.html" %}
 
+{% block title %}{{ letter.letter_title }} - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Navigation Header -->
+    <div class="row mb-2">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-0">
+                            <li class="breadcrumb-item">
+                                <a href="{{ url_for('contacts') }}">
+                                    <i class="bi bi-people"></i> Contacts
+                                </a>
+                            </li>
+                            {% if letter.unit_number %}
+                            <li class="breadcrumb-item">
+                                <a href="{{ url_for('view_unit_assumptions', unit_number=letter.unit_number) }}">
+                                    Unit {{ letter.unit_number }} Assumptions
+                                </a>
+                            </li>
+                            {% endif %}
+                            <li class="breadcrumb-item active" aria-current="page">{{ letter.letter_title }}</li>
+                        </ol>
+                    </nav>
+                </div>
+                <div class="d-flex gap-2">
+                    {% if letter.unit_number %}
+                    <a href="{{ url_for('view_unit_assumptions', unit_number=letter.unit_number) }}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-arrow-left"></i> Back to Assumptions
+                    </a>
+                    {% else %}
+                    <a href="{{ url_for('contacts') }}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-arrow-left"></i> Back to Contacts
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Letter Header -->
+    <div class="row mb-2">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <h4 class="mb-0 text-primary">
+                        <i class="bi bi-file-earmark-ruled"></i> {{ letter.letter_title }}
+                    </h4>
+                    {% if letter.letter_category %}
+                    <span class="badge bg-info badge-sm">
+                        {{ letter.letter_category }}
+                    </span>
+                    {% endif %}
+                    {% if letter.unit_number %}
+                    <span class="badge bg-secondary badge-sm">
+                        Unit {{ letter.unit_number }}
+                    </span>
+                    {% endif %}
+                    {% if letter.file_name %}
+                    <small class="text-muted">{{ letter.file_name }} ({{ format_file_size(letter.file_size) if letter.file_size else 'Unknown size' }})</small>
+                    {% endif %}
+                </div>
+                <div class="d-flex gap-1">
+                    {% if letter.file_name %}
+                    <a href="{{ url_for('download_assumption_letter', letter_id=letter.id) }}" class="btn btn-primary btn-sm" target="_blank">
+                        <i class="bi bi-download"></i> Download
+                    </a>
+                    <a href="{{ url_for('view_assumption_letter', letter_id=letter.id) }}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-arrow-clockwise"></i> Refresh
+                    </a>
+                    {% endif %}
+                    {% if current_user.role in ['council', 'admin'] %}
+                    <a href="{{ url_for('edit_assumption_letter', letter_id=letter.id) }}" class="btn btn-warning btn-sm">
+                        <i class="bi bi-pencil"></i> Edit
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Description -->
+    {% if letter.description %}
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <p class="mb-0">{{ letter.description }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- PDF Viewer -->
+    {% if letter.file_name and letter.file_type == 'application/pdf' %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0 py-2">
+                    <h6 class="card-title mb-0 text-muted">
+                        <i class="bi bi-file-earmark-pdf text-danger"></i> PDF Viewer
+                    </h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="embed-responsive embed-responsive-16by9" style="height: 90vh;">
+                        <iframe 
+                            src="{{ url_for('download_assumption_letter', letter_id=letter.id) }}#toolbar=1&navpanes=1&scrollbar=1" 
+                            class="embed-responsive-item w-100 h-100 border-0"
+                            style="min-height: 800px;"
+                            title="{{ letter.letter_title }}">
+                        </iframe>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% elif letter.file_name %}
+    <!-- Non-PDF File Display -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-file-earmark text-secondary"></i> File Preview
+                    </h5>
+                </div>
+                <div class="card-body text-center py-5">
+                    {% if 'image' in letter.file_type %}
+                        <img src="{{ url_for('download_assumption_letter', letter_id=letter.id) }}" 
+                             class="img-fluid" 
+                             alt="{{ letter.letter_title }}"
+                             style="max-height: 500px;">
+                    {% else %}
+                        <i class="bi bi-file-earmark display-1 text-muted mb-3"></i>
+                        <h5>{{ letter.file_name }}</h5>
+                        <p class="text-muted">{{ format_file_size(letter.file_size) if letter.file_size else 'Unknown size' }}</p>
+                        <p class="text-muted">This file type cannot be previewed. Please download to view.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Letter Content -->
+    {% if letter.letter_content %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent border-0">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-file-earmark-text text-primary"></i> Letter Content
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="border rounded p-4 bg-light" style="font-size: 1.1rem; line-height: 1.8; white-space: pre-wrap; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+                        {{ letter.letter_content }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}
