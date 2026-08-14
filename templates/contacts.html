@@ -48,7 +48,7 @@
                     <div class="row g-3">
                         <div class="col-md-4">
                             <label class="form-label">Search</label>
-                            <input type="text" class="form-control" id="searchContacts" placeholder="Search by name, company, unit, phone, role, or trade...">
+                            <input type="text" class="form-control" id="searchContacts" placeholder="Search by name, company, unit, phone, role, or trade… (3 digits, e.g. 181 = unit only)">
                         </div>
                         <div class="col-md-3">
                             <label class="form-label">Category</label>
@@ -232,7 +232,7 @@
     {% if residents %}
     <div class="row mb-4">
         <div class="col-12">
-            <div class="card border-success border-2">
+            <div class="card border-success border-2" id="residentsCard">
                 <div class="card-header bg-success text-white">
                     <div class="d-flex justify-content-between align-items-center">
                         <h5 class="card-title mb-0" style="cursor: pointer;" onclick="toggleSection('residentsSection')">
@@ -253,6 +253,14 @@
                                 </button>
                             </div>
                             {% endif %}
+                            <button type="button" class="btn btn-outline-light btn-sm" onclick="printResidentsDirectory()" title="Print unit, name, phone, and email (sorted by unit)">
+                                <i class="bi bi-printer"></i> Print directory
+                            </button>
+                            {% if current_user.role in ['council', 'admin'] %}
+                            <button type="button" class="btn btn-outline-light btn-sm" onclick="goToResidentEmailCompose()" title="Open the email screen for selected residents">
+                                <i class="bi bi-envelope"></i> Email selected
+                            </button>
+                            {% endif %}
                         </div>
                     </div>
                 </div>
@@ -263,13 +271,81 @@
                             <i class="bi bi-chevron-up"></i> Collapse Residents
                         </button>
                     </div>
+                    {% if current_user.role in ['council', 'admin'] %}
+                    <div class="card border-info shadow-sm mb-3" id="residentEmailPickerCard">
+                        <div class="card-header bg-info bg-opacity-10 py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div class="fw-semibold text-dark mb-0">
+                                <i class="bi bi-envelope-check text-info me-1"></i> Choose who receives bulk email
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="badge bg-secondary" id="residentEmailPickerCount">0 selected</span>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="residentPickerClearBtn">Clear all</button>
+                                <button type="button" class="btn btn-sm btn-primary" id="residentPickerSelectAllBtn">Select all with email</button>
+                                <button type="button" class="btn btn-sm btn-outline-primary" id="residentEmailPickerListToggleBtn" data-bs-toggle="collapse" data-bs-target="#residentEmailPickerListCollapse" aria-expanded="false" aria-controls="residentEmailPickerListCollapse" title="Show or hide the pick-by-name list">
+                                    <i class="bi bi-chevron-down resident-email-picker-list-chevron" aria-hidden="true"></i> Recipient list
+                                </button>
+                            </div>
+                        </div>
+                        <div class="collapse" id="residentEmailPickerListCollapse">
+                            <div class="card-body p-0 border-top border-info border-opacity-25">
+                                <div class="resident-email-picker-scroll border-bottom" style="max-height: 280px; overflow-y: auto;">
+                                    <ul class="list-group list-group-flush mb-0">
+                                        {% for resident in residents %}
+                                        <li class="list-group-item py-2 px-3 d-flex align-items-start gap-3">
+                                            {% if resident.email and resident.email.strip() %}
+                                            <input type="checkbox" class="form-check-input flex-shrink-0 mt-1 resident-email-cb-paired"
+                                                data-contact-id="{{ resident.id }}"
+                                                data-email="{{ resident.email.strip()|e }}"
+                                                aria-label="Email {{ resident.name }}">
+                                            {% else %}
+                                            <input type="checkbox" class="form-check-input flex-shrink-0 mt-1" disabled title="No email on file" aria-label="No email for {{ resident.name }}">
+                                            {% endif %}
+                                            <div class="flex-grow-1 min-w-0">
+                                                <div class="d-flex flex-wrap align-items-baseline gap-2">
+                                                    {% if resident.unit_number %}
+                                                    <span class="badge bg-success">{{ resident.unit_number }}</span>
+                                                    {% else %}
+                                                    <span class="badge bg-secondary">No unit</span>
+                                                    {% endif %}
+                                                    <strong>{{ resident.name }}</strong>
+                                                </div>
+                                                {% if resident.email and resident.email.strip() %}
+                                                <div class="small text-muted text-break">{{ resident.email.strip() }}</div>
+                                                {% else %}
+                                                <div class="small text-warning"><i class="bi bi-exclamation-circle"></i> No email on file — add one in Edit to include in bulk email</div>
+                                                {% endif %}
+                                            </div>
+                                        </li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                                <div class="px-3 py-2 bg-light small text-muted">
+                                    <i class="bi bi-link-45deg"></i> These checkboxes stay in sync with the first column in the table below (or use <strong>Select all with email</strong> above without opening this list). When you are ready, use <strong>Email selected</strong> in the green header to open a separate compose screen.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
                     <div class="table-responsive">
                         <table class="table table-hover table-compact" id="residentsTable">
                             <thead>
                                 <tr>
+                                    <th class="text-center residents-select-col" style="width: 44px;" title="Select for email">
+                                        {% if current_user.role in ['council', 'admin'] %}
+                                        <input type="checkbox" class="form-check-input m-0" id="residentSelectAll" aria-label="Select all residents with email">
+                                        {% else %}
+                                        <span class="text-white-50 small"></span>
+                                        {% endif %}
+                                    </th>
                                     <th>Unit</th>
                                     <th>Name</th>
-                                    <th>Contact Info</th>
+                                    <th>
+                                        <span class="residents-th-full">Contact Info</span>
+                                        <span class="residents-th-print-dir residents-print-contact-cols">
+                                            <span>Phone</span>
+                                            <span>Email</span>
+                                        </span>
+                                    </th>
                                     <th>Ref</th>
                                     <th>Notes</th>
                                     <th>Actions</th>
@@ -278,6 +354,14 @@
                             <tbody id="residentsTableBody">
                                 {% for resident in residents %}
                                 <tr data-contact-id="{{ resident.id }}" data-emergency="{% if resident.is_emergency_contact %}true{% else %}false{% endif %}">
+                                    <td class="text-center residents-select-col align-middle">
+                                        {% if current_user.role in ['council', 'admin'] %}
+                                        <input type="checkbox" class="form-check-input m-0 resident-email-cb" name="resident_email_cb"
+                                            data-contact-id="{{ resident.id }}"
+                                            data-email="{{ (resident.email or '')|e }}"
+                                            {% if not resident.email or not resident.email.strip() %}disabled title="No email on file"{% endif %}>
+                                        {% endif %}
+                                    </td>
                                     <td>
                                         {% if resident.unit_number %}
                                         <span class="badge bg-success" style="cursor: pointer;" onclick="editContact({{ resident.id }})" title="Click to edit">{{ resident.unit_number }}</span>
@@ -296,7 +380,28 @@
                                         </div>
                                     </td>
                                     <td>
-                                        <div class="d-flex flex-column">
+                                        <div class="residents-directory-email-print residents-print-contact-cols text-muted small">
+                                            <span class="residents-print-phone">
+                                                {% if resident.phone and resident.phone != '-' and resident.phone.strip() %}
+                                                {{ resident.phone|format_phone }}
+                                                {% if resident.secondary_phone and resident.secondary_phone != '-' and resident.secondary_phone.strip() %}
+                                                <span class="d-block">{{ resident.secondary_phone|format_phone }}</span>
+                                                {% endif %}
+                                                {% elif resident.secondary_phone and resident.secondary_phone != '-' and resident.secondary_phone.strip() %}
+                                                {{ resident.secondary_phone|format_phone }}
+                                                {% else %}
+                                                —
+                                                {% endif %}
+                                            </span>
+                                            <span class="residents-print-email">
+                                                {% if resident.email and resident.email.strip() %}
+                                                {{ resident.email.strip() }}
+                                                {% else %}
+                                                —
+                                                {% endif %}
+                                            </span>
+                                        </div>
+                                        <div class="d-flex flex-column residents-contact-details-screen">
                                             <!-- First line: Phone numbers, email, and gate codes -->
                                             <div class="d-flex flex-wrap align-items-center gap-3">
                                                 {% if resident.phone %}
@@ -399,7 +504,7 @@
     {% if business_contacts %}
     <div class="row mb-4">
         <div class="col-12">
-            <div class="card border-primary border-2">
+            <div class="card border-primary border-2" id="businessContactsCard">
                 <div class="card-header bg-primary text-white">
                     <div class="d-flex justify-content-between align-items-center">
                         <h5 class="card-title mb-0" style="cursor: pointer;" onclick="toggleSection('businessContactsSection')">
@@ -420,6 +525,9 @@
                                 </button>
                             </div>
                             {% endif %}
+                            <button class="btn btn-outline-light btn-sm" onclick="printBusinessContacts()" title="Print business contacts (A–Z by company)">
+                                <i class="bi bi-printer"></i> Print
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -1106,6 +1214,15 @@
     transform: scale(1.1);
 }
 
+#residentEmailPickerListToggleBtn[aria-expanded="true"] .resident-email-picker-list-chevron {
+    transform: rotate(180deg);
+}
+.resident-email-picker-list-chevron {
+    display: inline-block;
+    transition: transform 0.2s ease;
+    vertical-align: -0.125em;
+}
+
 /* Chevron icon styling for better visibility */
 #residentsSectionChevron,
 #businessContactsSectionChevron,
@@ -1161,8 +1278,8 @@
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
 }
 
-/* Expanded Contact Information width for better visibility */
-#residentsTable td:nth-child(3) {
+/* Residents table: col1 select, col2 unit, col3 name, col4 contact, col5 ref, col6 notes, col7 actions */
+#residentsTable td:nth-child(4) {
     max-width: 350px !important;
     min-width: 280px !important;
     width: 320px !important;
@@ -1172,22 +1289,29 @@
     white-space: normal !important;
 }
 
-/* Set specific widths for residents table columns */
-#residentsTable td:first-child {
-    width: 80px !important;
-    min-width: 80px !important;
-    max-width: 80px !important;
-    padding-right: 8px !important;
-}
-
-#residentsTable th:first-child {
-    width: 80px !important;
-    min-width: 80px !important;
-    max-width: 80px !important;
-    padding-right: 8px !important;
+#residentsTable td.residents-select-col,
+#residentsTable th.residents-select-col {
+    width: 44px !important;
+    min-width: 44px !important;
+    max-width: 44px !important;
+    vertical-align: middle !important;
 }
 
 #residentsTable td:nth-child(2) {
+    width: 80px !important;
+    min-width: 80px !important;
+    max-width: 80px !important;
+    padding-right: 8px !important;
+}
+
+#residentsTable th:nth-child(2) {
+    width: 80px !important;
+    min-width: 80px !important;
+    max-width: 80px !important;
+    padding-right: 8px !important;
+}
+
+#residentsTable td:nth-child(3) {
     width: 280px !important;
     min-width: 280px !important;
     max-width: 280px !important;
@@ -1195,21 +1319,21 @@
     padding-right: 12px !important;
 }
 
-#residentsTable th:nth-child(2) {
+#residentsTable th:nth-child(3) {
     width: 280px !important;
     min-width: 280px !important;
     max-width: 280px !important;
     padding-left: 8px !important;
 }
 
-#residentsTable td:nth-child(4) {
+#residentsTable td:nth-child(5) {
     width: 60px !important;
     min-width: 60px !important;
     max-width: 60px !important;
     text-align: center !important;
 }
 
-#residentsTable td:nth-child(5) {
+#residentsTable td:nth-child(6) {
     max-width: 160px !important;
     min-width: 130px !important;
     width: 140px !important;
@@ -1315,12 +1439,12 @@
     visibility: visible !important;
 }
 
-/* Make Company and Contact columns wider so most names fit on one line */
+/* Make Company column a bit narrower to give more space to other fields */
 #businessContactsTable td:first-child,
 #businessContactsTable th:first-child {
-    min-width: 200px !important;
-    width: 235px !important;
-    max-width: 280px !important;
+    min-width: 140px !important;
+    width: 170px !important;
+    max-width: 210px !important;
     white-space: nowrap !important;
 }
 
@@ -1448,6 +1572,166 @@
 #legacyContactsTable td:last-child {
     min-width: 150px !important;
 }
+
+/* Print: show only business contacts, alphabetical, no Actions column (not when printing resident directory) */
+@media print {
+    body:not(.printing-residents-directory) * {
+        visibility: hidden;
+    }
+    body:not(.printing-residents-directory) #businessContactsCard,
+    body:not(.printing-residents-directory) #businessContactsCard * {
+        visibility: visible;
+    }
+    body:not(.printing-residents-directory) #businessContactsCard {
+        position: absolute !important;
+        left: 0;
+        top: 0;
+        width: 100% !important;
+        max-width: none !important;
+        border: 1px solid #333 !important;
+        box-shadow: none !important;
+    }
+    body:not(.printing-residents-directory) #businessContactsCard .card-header {
+        background: #0d6efd !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    /* Hide Actions column and all buttons (must use multiple selectors so they stay hidden) */
+    body:not(.printing-residents-directory) #businessContactsTable th:last-child,
+    body:not(.printing-residents-directory) #businessContactsTable td:last-child,
+    body:not(.printing-residents-directory) #businessContactsTable th:nth-child(11),
+    body:not(.printing-residents-directory) #businessContactsTable td:nth-child(11) {
+        display: none !important;
+        visibility: hidden !important;
+        width: 0 !important;
+        min-width: 0 !important;
+        max-width: 0 !important;
+        overflow: hidden !important;
+        padding: 0 !important;
+        border: none !important;
+    }
+    body:not(.printing-residents-directory) #businessContactsCard .floating-collapse-btn,
+    body:not(.printing-residents-directory) #businessContactsCard .btn-group,
+    body:not(.printing-residents-directory) #businessContactsCard .card-header button,
+    body:not(.printing-residents-directory) #businessContactsCard .card-header .d-flex.gap-2,
+    body:not(.printing-residents-directory) #businessContactsCard .card-header .d-flex.align-items-center.gap-2,
+    body:not(.printing-residents-directory) #businessContactsCard button,
+    body:not(.printing-residents-directory) #businessContactsCard .btn,
+    .no-print {
+        display: none !important;
+        visibility: hidden !important;
+    }
+    /* Widen Contact Info column so phone and email are fully visible */
+    body:not(.printing-residents-directory) #businessContactsTable th:nth-child(4),
+    body:not(.printing-residents-directory) #businessContactsTable td:nth-child(4) {
+        max-width: none !important;
+        min-width: 280px !important;
+        width: auto !important;
+        white-space: normal !important;
+        overflow: visible !important;
+        font-size: 1rem !important;
+    }
+    body:not(.printing-residents-directory) #businessContactsTable td:nth-child(4) div {
+        white-space: normal !important;
+        overflow: visible !important;
+    }
+}
+
+/* Screen: hide print-only resident directory email line and alternate column header */
+.residents-directory-email-print,
+.residents-th-print-dir {
+    display: none !important;
+}
+
+.residents-print-contact-cols {
+    display: none;
+}
+
+/* Print: resident directory (unit, name, phone, email) by unit — triggered via printResidentsDirectory() */
+@media print {
+    body.printing-residents-directory * {
+        visibility: hidden;
+    }
+    body.printing-residents-directory #residentsCard,
+    body.printing-residents-directory #residentsCard * {
+        visibility: visible;
+    }
+    body.printing-residents-directory #residentsCard {
+        position: absolute !important;
+        left: 0;
+        top: 0;
+        width: 100% !important;
+        max-width: none !important;
+        border: 1px solid #333 !important;
+        box-shadow: none !important;
+    }
+    body.printing-residents-directory #residentsCard .card-header {
+        background: #198754 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    body.printing-residents-directory .residents-th-full {
+        display: none !important;
+    }
+    body.printing-residents-directory .residents-th-print-dir {
+        display: grid !important;
+        width: 100%;
+    }
+    body.printing-residents-directory .residents-print-contact-cols {
+        display: grid !important;
+        grid-template-columns: minmax(7.5rem, 34%) minmax(0, 1fr);
+        column-gap: 0.75rem;
+        align-items: start;
+    }
+    body.printing-residents-directory .residents-directory-email-print {
+        display: grid !important;
+        font-size: 1rem !important;
+        color: #000 !important;
+        line-height: 1.3 !important;
+    }
+    body.printing-residents-directory .residents-contact-details-screen {
+        display: none !important;
+    }
+    body.printing-residents-directory #residentsTable th:nth-child(1),
+    body.printing-residents-directory #residentsTable td:nth-child(1),
+    body.printing-residents-directory #residentsTable th:nth-child(5),
+    body.printing-residents-directory #residentsTable td:nth-child(5),
+    body.printing-residents-directory #residentsTable th:nth-child(6),
+    body.printing-residents-directory #residentsTable td:nth-child(6),
+    body.printing-residents-directory #residentsTable th:nth-child(7),
+    body.printing-residents-directory #residentsTable td:nth-child(7) {
+        display: none !important;
+        visibility: hidden !important;
+        width: 0 !important;
+        min-width: 0 !important;
+        max-width: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+    }
+    body.printing-residents-directory #residentsCard .floating-collapse-btn,
+    body.printing-residents-directory #residentsCard .btn-group,
+    body.printing-residents-directory #residentsCard .card-header button,
+    body.printing-residents-directory #residentsCard .card-header .d-flex.gap-2,
+    body.printing-residents-directory #residentsCard .card-header .d-flex.align-items-center.gap-2,
+    body.printing-residents-directory #residentsCard button,
+    body.printing-residents-directory #residentsCard .btn {
+        display: none !important;
+        visibility: hidden !important;
+    }
+    body.printing-residents-directory #residentEmailPickerCard {
+        display: none !important;
+    }
+    body.printing-residents-directory #residentsTable th:nth-child(4),
+    body.printing-residents-directory #residentsTable td:nth-child(4) {
+        max-width: none !important;
+        min-width: 220px !important;
+        white-space: normal !important;
+    }
+    /* Include every resident row even if the on-page search filter hid some */
+    body.printing-residents-directory #residentsTableBody tr {
+        display: table-row !important;
+    }
+}
 </style>
 
 <script>
@@ -1522,12 +1806,130 @@ document.addEventListener('DOMContentLoaded', function() {
     } else {
         console.error('Import residents button not found');
     }
+
+    const residentSelectAll = document.getElementById('residentSelectAll');
+    if (residentSelectAll) {
+        residentSelectAll.addEventListener('change', function() {
+            const on = this.checked;
+            document.querySelectorAll('#residentsTableBody .resident-email-cb:not([disabled])').forEach(cb => {
+                cb.checked = on;
+                const id = cb.getAttribute('data-contact-id');
+                if (id) {
+                    document.querySelectorAll('.resident-email-cb-paired[data-contact-id="' + id + '"]').forEach(pc => {
+                        if (!pc.disabled) pc.checked = on;
+                    });
+                }
+            });
+            updateResidentEmailPickerCount();
+        });
+    }
+
+    const residentsTbody = document.getElementById('residentsTableBody');
+    if (residentsTbody) {
+        residentsTbody.addEventListener('change', function(e) {
+            if (e.target.classList && e.target.classList.contains('resident-email-cb')) {
+                const id = e.target.getAttribute('data-contact-id');
+                if (id) {
+                    const on = e.target.checked;
+                    document.querySelectorAll('.resident-email-cb-paired[data-contact-id="' + id + '"]').forEach(pc => {
+                        if (!pc.disabled) pc.checked = on;
+                    });
+                }
+                updateResidentEmailPickerCount();
+                syncResidentSelectAllHeaderState();
+            }
+        });
+    }
+
+    const pickerCard = document.getElementById('residentEmailPickerCard');
+    if (pickerCard) {
+        pickerCard.addEventListener('change', function(e) {
+            if (e.target.classList && e.target.classList.contains('resident-email-cb-paired')) {
+                const id = e.target.getAttribute('data-contact-id');
+                if (id) {
+                    const on = e.target.checked;
+                    document.querySelectorAll('#residentsTableBody .resident-email-cb[data-contact-id="' + id + '"]').forEach(cb => {
+                        if (!cb.disabled) cb.checked = on;
+                    });
+                }
+                updateResidentEmailPickerCount();
+                syncResidentSelectAllHeaderState();
+            }
+        });
+    }
+
+    const residentPickerSelectAllBtn = document.getElementById('residentPickerSelectAllBtn');
+    if (residentPickerSelectAllBtn) {
+        residentPickerSelectAllBtn.addEventListener('click', function() {
+            document.querySelectorAll('.resident-email-cb-paired:not([disabled])').forEach(pc => {
+                pc.checked = true;
+                const id = pc.getAttribute('data-contact-id');
+                if (id) {
+                    document.querySelectorAll('#residentsTableBody .resident-email-cb[data-contact-id="' + id + '"]').forEach(cb => {
+                        if (!cb.disabled) cb.checked = true;
+                    });
+                }
+            });
+            if (residentSelectAll) residentSelectAll.checked = true;
+            updateResidentEmailPickerCount();
+        });
+    }
+
+    const residentPickerClearBtn = document.getElementById('residentPickerClearBtn');
+    if (residentPickerClearBtn) {
+        residentPickerClearBtn.addEventListener('click', function() {
+            document.querySelectorAll('#residentsTableBody .resident-email-cb').forEach(cb => { cb.checked = false; });
+            document.querySelectorAll('.resident-email-cb-paired').forEach(pc => { pc.checked = false; });
+            if (residentSelectAll) residentSelectAll.checked = false;
+            updateResidentEmailPickerCount();
+        });
+    }
+
+    updateResidentEmailPickerCount();
     
     console.log('Initialization complete');
 });
 
+function updateResidentEmailPickerCount() {
+    const el = document.getElementById('residentEmailPickerCount');
+    if (!el) return;
+    const n = document.querySelectorAll('#residentsTableBody .resident-email-cb:checked').length;
+    el.textContent = n + ' selected';
+}
+
+function syncResidentSelectAllHeaderState() {
+    const header = document.getElementById('residentSelectAll');
+    if (!header) return;
+    const enabled = document.querySelectorAll('#residentsTableBody .resident-email-cb:not([disabled])');
+    if (!enabled.length) {
+        header.checked = false;
+        header.indeterminate = false;
+        return;
+    }
+    let checked = 0;
+    enabled.forEach(cb => { if (cb.checked) checked++; });
+    header.checked = checked === enabled.length;
+    header.indeterminate = checked > 0 && checked < enabled.length;
+}
+
+function isThreeDigitUnitSearch(rawTerm) {
+    return /^\d{3}$/.test((rawTerm || '').trim());
+}
+
+function residentUnitMatchesSearch(unitCellText, unitSearchTerm) {
+    const term = unitSearchTerm.trim();
+    const unitText = (unitCellText || '').trim().toLowerCase();
+    if (unitText === term) {
+        return true;
+    }
+    const unitDigits = unitText.replace(/\D/g, '');
+    return unitDigits === term;
+}
+
 function filterContacts() {
-    const searchTerm = document.getElementById('searchContacts').value.toLowerCase();
+    const searchRaw = document.getElementById('searchContacts').value;
+    const searchTerm = searchRaw.toLowerCase();
+    const unitOnlySearch = isThreeDigitUnitSearch(searchRaw);
     const categoryFilter = document.getElementById('categoryFilter').value;
     const sortFilter = document.getElementById('sortFilter').value;
     
@@ -1540,20 +1942,25 @@ function filterContacts() {
     console.log('Found resident rows:', residentRows.length);
         let residentsVisible = 0;
     residentRows.forEach(row => {
-        const unit = row.querySelector('td:first-child').textContent.toLowerCase();
-            const name = row.querySelector('td:nth-child(2)').textContent.toLowerCase();
-        const contactInfo = row.querySelector('td:nth-child(3)').textContent.toLowerCase();
+        const unit = row.querySelector('td:nth-child(2)').textContent.toLowerCase();
+        const name = row.querySelector('td:nth-child(3)').textContent.toLowerCase();
+        const contactInfo = row.querySelector('td:nth-child(4)').textContent.toLowerCase();
         
         let showRow = true;
         
-        // Search filter - search by name, unit number, or phone number
+        // Search filter — 3-digit query (e.g. 181) matches unit number only
         if (searchTerm) {
-            const phoneMatch = contactInfo.includes(searchTerm);
-            const nameMatch = name.includes(searchTerm);
-            const unitMatch = unit.includes(searchTerm);
-            
-            if (!nameMatch && !unitMatch && !phoneMatch) {
-            showRow = false;
+            if (unitOnlySearch) {
+                if (!residentUnitMatchesSearch(unit, searchTerm)) {
+                    showRow = false;
+                }
+            } else {
+                const phoneMatch = contactInfo.includes(searchTerm);
+                const nameMatch = name.includes(searchTerm);
+                const unitMatch = unit.includes(searchTerm);
+                if (!nameMatch && !unitMatch && !phoneMatch) {
+                    showRow = false;
+                }
             }
         }
         
@@ -1606,16 +2013,19 @@ function filterContacts() {
         
         let showRow = true;
         
-        // Search filter - search by company, name, role, trade, or phone number
+        // Search filter — 3-digit unit shortcut applies to residents only; hide other tables
         if (searchTerm) {
-            const phoneMatch = contactInfo.includes(searchTerm);
-            const nameMatch = name.includes(searchTerm);
-            const roleMatch = role.includes(searchTerm);
-            const companyMatch = company.includes(searchTerm);
-            const tradeMatch = trade.includes(searchTerm);
-            
-            if (!nameMatch && !roleMatch && !phoneMatch && !companyMatch && !tradeMatch) {
+            if (unitOnlySearch) {
                 showRow = false;
+            } else {
+                const phoneMatch = contactInfo.includes(searchTerm);
+                const nameMatch = name.includes(searchTerm);
+                const roleMatch = role.includes(searchTerm);
+                const companyMatch = company.includes(searchTerm);
+                const tradeMatch = trade.includes(searchTerm);
+                if (!nameMatch && !roleMatch && !phoneMatch && !companyMatch && !tradeMatch) {
+                    showRow = false;
+                }
             }
         }
         
@@ -1668,16 +2078,19 @@ function filterContacts() {
         
         let showRow = true;
         
-        // Search filter - search by company, name, role, trade, or phone number
+        // Search filter — 3-digit unit shortcut applies to residents only; hide other tables
         if (searchTerm) {
-            const phoneMatch = contactInfo.includes(searchTerm);
-            const nameMatch = name.includes(searchTerm);
-            const roleMatch = role.includes(searchTerm);
-            const companyMatch = company.includes(searchTerm);
-            const tradeMatch = trade.includes(searchTerm);
-            
-            if (!nameMatch && !roleMatch && !phoneMatch && !companyMatch && !tradeMatch) {
+            if (unitOnlySearch) {
                 showRow = false;
+            } else {
+                const phoneMatch = contactInfo.includes(searchTerm);
+                const nameMatch = name.includes(searchTerm);
+                const roleMatch = role.includes(searchTerm);
+                const companyMatch = company.includes(searchTerm);
+                const tradeMatch = trade.includes(searchTerm);
+                if (!nameMatch && !roleMatch && !phoneMatch && !companyMatch && !tradeMatch) {
+                    showRow = false;
+                }
             }
         }
         
@@ -1733,32 +2146,40 @@ function filterContacts() {
     sortContacts(sortFilter);
 }
 
+function parseResidentUnitSortKey(unitText) {
+    const m = String(unitText || '').match(/\d+/);
+    return m ? parseInt(m[0], 10) : null;
+}
+
 function sortContacts(sortBy) {
     // Sort residents table
     const residentsTbody = document.getElementById('residentsTableBody');
     if (residentsTbody) {
         const residentRows = Array.from(residentsTbody.querySelectorAll('tr'));
         residentRows.sort((a, b) => {
-        let aValue, bValue;
-        
-        switch(sortBy) {
-            case 'name':
-                    aValue = a.querySelector('td:nth-child(2)').textContent;
-                bValue = b.querySelector('td:nth-child(2)').textContent;
-                break;
-                case 'unit':
-                    aValue = a.querySelector('td:first-child').textContent;
-                    bValue = b.querySelector('td:first-child').textContent;
+            let aValue, bValue;
+
+            switch(sortBy) {
+                case 'name':
+                    aValue = a.querySelector('td:nth-child(3)').textContent;
+                    bValue = b.querySelector('td:nth-child(3)').textContent;
                     break;
+                case 'unit':
+                    aValue = parseResidentUnitSortKey(a.querySelector('td:nth-child(2)').textContent);
+                    bValue = parseResidentUnitSortKey(b.querySelector('td:nth-child(2)').textContent);
+                    if (aValue === null && bValue === null) return 0;
+                    if (aValue === null) return 1;
+                    if (bValue === null) return -1;
+                    return aValue - bValue;
                 default:
                     return 0;
             }
-            
+
             if (aValue < bValue) return -1;
             if (aValue > bValue) return 1;
             return 0;
         });
-        
+
         residentRows.forEach(row => residentsTbody.appendChild(row));
     }
     
@@ -1873,8 +2294,8 @@ function deleteContact(contactId) {
     
     let contactName;
     if (tableId === 'residentsTable') {
-        // Residents table: Unit, Name, Contact Info, Notes, Actions
-        contactName = contactRow.querySelector('td:nth-child(2) .fw-bold').textContent;
+        // Residents table: Select, Unit, Name, Contact Info, Ref, Notes, Actions
+        contactName = contactRow.querySelector('td:nth-child(3) .fw-bold').textContent;
     } else {
         // Business/Legacy table: Company, Contact, Role, Trade, Contact Info, Category, Unit, Actions
         contactName = contactRow.querySelector('td:nth-child(2) .fw-bold').textContent;
@@ -1965,6 +2386,93 @@ function exportContacts() {
     window.location.href = '/export_contacts';
 }
 
+function printBusinessContacts() {
+    const section = document.getElementById('businessContactsSection');
+    const chevron = document.getElementById('businessContactsSectionChevron');
+    const tbody = document.getElementById('businessContactsTableBody');
+    if (!tbody) return;
+    // Ensure section is visible
+    if (section) section.style.display = 'block';
+    if (chevron) {
+        chevron.classList.remove('bi-chevron-right');
+        chevron.classList.add('bi-chevron-down');
+    }
+    // Sort rows alphabetically by company name (first column)
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    rows.sort((a, b) => {
+        const aVal = (a.querySelector('td:first-child') || {}).textContent || '';
+        const bVal = (b.querySelector('td:first-child') || {}).textContent || '';
+        return aVal.trim().localeCompare(bVal.trim(), undefined, { sensitivity: 'base' });
+    });
+    rows.forEach(row => tbody.appendChild(row));
+    window.print();
+}
+
+function printResidentsDirectory() {
+    const section = document.getElementById('residentsSection');
+    const chevron = document.getElementById('residentsSectionChevron');
+    const tbody = document.getElementById('residentsTableBody');
+    if (!tbody) return;
+    if (section) section.style.display = 'block';
+    if (chevron) {
+        chevron.classList.remove('bi-chevron-right');
+        chevron.classList.add('bi-chevron-down');
+    }
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    rows.sort((a, b) => {
+        const aUnit = ((a.querySelector('td:nth-child(2)') || {}).textContent || '').trim();
+        const bUnit = ((b.querySelector('td:nth-child(2)') || {}).textContent || '').trim();
+        return aUnit.localeCompare(bUnit, undefined, { numeric: true, sensitivity: 'base' });
+    });
+    rows.forEach(row => tbody.appendChild(row));
+
+    document.body.classList.add('printing-residents-directory');
+    const clearPrintMode = () => {
+        document.body.classList.remove('printing-residents-directory');
+    };
+    window.addEventListener('afterprint', clearPrintMode, { once: true });
+    window.print();
+    setTimeout(clearPrintMode, 2000);
+}
+
+{% if current_user.role in ['council', 'admin'] %}
+function goToResidentEmailCompose() {
+    const selected = Array.from(document.querySelectorAll('#residentsTableBody .resident-email-cb:checked'));
+    selected.sort(function(a, b) {
+        const rowA = a.closest('tr');
+        const rowB = b.closest('tr');
+        const unitA = rowA ? parseResidentUnitSortKey(rowA.querySelector('td:nth-child(2)').textContent) : null;
+        const unitB = rowB ? parseResidentUnitSortKey(rowB.querySelector('td:nth-child(2)').textContent) : null;
+        if (unitA === null && unitB === null) return 0;
+        if (unitA === null) return 1;
+        if (unitB === null) return -1;
+        return unitA - unitB;
+    });
+    const ids = selected.map(cb => parseInt(cb.getAttribute('data-contact-id'), 10)).filter(id => !isNaN(id));
+    if (!ids.length) {
+        alert('Select at least one resident who has an email on file (or use “Select all with email” in the card above).');
+        return;
+    }
+    const composeUrl = {{ url_for('compose_resident_email')|tojson }};
+    const qs = 'ids=' + encodeURIComponent(ids.join(','));
+    const full = composeUrl + (composeUrl.indexOf('?') >= 0 ? '&' : '?') + qs;
+    if (full.length >= 1800) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = composeUrl;
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'ids';
+        input.value = ids.join(',');
+        form.appendChild(input);
+        document.body.appendChild(form);
+        form.submit();
+        return;
+    }
+    window.location.href = full;
+}
+{% endif %}
+
 function downloadTemplate() {
     // Create a simple CSV template and download it
     const csvContent = 'Name,Role,Company,Email,Phone,Unit,Category,Emergency,Notes\nJohn Smith,Property Manager,ABC Property Management,john@example.com,(555) 123-4567,,management,No,Main property manager\nJane Doe,Maintenance,XYZ Maintenance Services,jane@example.com,(555) 987-6543,,maintenance,Yes,Emergency maintenance contact';
@@ -1998,12 +2506,12 @@ function initializeEmergencyContacts() {
             let name, role, company, phone, notes;
             
             if (tableId === 'residentsTable') {
-                // Residents table structure: Unit, Name, Contact Info, Notes, Actions
-                name = contact.querySelector('td:nth-child(2) .fw-bold').textContent;
+                // Residents: Select, Unit, Name, Contact Info, Ref, Notes, Actions
+                name = contact.querySelector('td:nth-child(3) .fw-bold').textContent;
                 role = 'Resident';
                 company = 'N/A';
-                phone = contact.querySelector('td:nth-child(3) a[href^="tel:"]')?.textContent || 'N/A';
-                notes = contact.querySelector('td:nth-child(4)')?.textContent.trim() || 'N/A';
+                phone = contact.querySelector('td:nth-child(4) a[href^="tel:"]')?.textContent || 'N/A';
+                notes = contact.querySelector('td:nth-child(6)')?.textContent.trim() || 'N/A';
             } else {
                 // Business/Legacy table structure: Company, Contact, Role, Ref, Trade, Contact Info, Category, Notes, Actions
                 name = contact.querySelector('td:nth-child(2) .fw-bold').textContent;

@@ -1,0 +1,675 @@
+{% extends "base.html" %}
+
+{% block title %}Email residents - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h1 class="h2 mb-1"><i class="bi bi-envelope text-primary"></i> Email residents</h1>
+            <p class="text-muted mb-0">Compose here; use <a href="{{ url_for('contacts') }}">Community Contacts</a> to look people up.</p>
+        </div>
+        <a href="{{ url_for('contacts') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Back to Contacts</a>
+    </div>
+
+    {% if ids_requested_count and not email_contact_ids %}
+    <div class="alert alert-warning">
+        None of the selected contacts have an email on file. Add emails in Contacts (Edit), or go back and choose different people.
+    </div>
+    {% elif not email_contact_ids and not extra_prefill %}
+    <div class="alert alert-info">
+        Open this page from <strong>Community Contacts</strong> after selecting residents and clicking <strong>Email selected</strong>.
+    </div>
+    {% endif %}
+
+    <div class="card mb-4">
+        <div class="card-header bg-success text-white py-2">
+            <strong><i class="bi bi-people me-1"></i> Recipients</strong>
+            <span class="badge bg-light text-success ms-2">{{ contacts_preview|length }} with email</span>
+        </div>
+        <div class="card-body p-0">
+            {% if contacts_preview %}
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Unit</th>
+                            <th>Name</th>
+                            <th>Email</th>
+                        </tr>
+                    </thead>
+                    <tbody id="composeRecipientsTableBody">
+                        {% for c in contacts_preview %}
+                        <tr data-unit="{{ (c.unit_number or '')|e }}" data-email="{{ c.email.strip()|e }}">
+                            <td>{% if c.unit_number %}<span class="badge bg-success">{{ c.unit_number }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                            <td>{{ c.name }}</td>
+                            <td class="text-break"><a href="mailto:{{ c.email.strip() }}" class="text-decoration-none">{{ c.email.strip() }}</a></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted mb-0 px-3 py-3">No resident rows to show.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <p class="text-muted small mb-3">
+                <strong>Send from portal:</strong> one separate email per person (each sees only their own address).
+                Messages are sent from <strong>{{ mail_from_name }}</strong>
+                {% if mail_from_address %}({{ mail_from_address }}){% endif %}
+                when SMTP is configured in <code>.env</code>.
+                <strong>Reply-To</strong> for answers: <strong>{{ resident_bulk_reply_email or 'robertbow100@hotmail.com' }}</strong> (set <code>BULK_EMAIL_REPLY_TO</code> in <code>.env</code>).
+                <strong>Open in email app:</strong> selected addresses go on <strong>Bcc</strong> only, sorted by <strong>unit number</strong> (1, 2, 3 … not A–Z).
+                Outlook allows about <strong>{{ mailto_bcc_limit }}</strong> Bcc per draft (fewer if the message is long).
+                Larger sends are split into batches of up to {{ mailto_bcc_limit }}; send each draft from Outlook, then return here for the next batch.
+                A long subject or message may split batches below that limit so the mail link still opens in Outlook.
+                Your subject and message are saved in this browser until all batches are done.
+            </p>
+            {% if not mail_server_configured %}
+            <div class="alert alert-info py-2 small mb-3">
+                Portal SMTP is not configured. Use <strong>Open in email app</strong> or set <code>MAIL_SERVER</code>, <code>MAIL_USERNAME</code>, <code>MAIL_PASSWORD</code>, and optionally <code>MAIL_DEFAULT_SENDER</code>.
+            </div>
+            {% endif %}
+
+            <div class="mb-3">
+                <label class="form-label" for="composeExtraEmail">Also send to one extra address (optional)</label>
+                <input type="email" class="form-control" id="composeExtraEmail" maxlength="120" placeholder="name@example.com" autocomplete="email" value="{{ extra_prefill }}">
+                <div class="form-text">One additional address not in the list above.</div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="composeSubject">Subject</label>
+                <input type="text" class="form-control" id="composeSubject" maxlength="500" placeholder="Subject line">
+            </div>
+            <div class="mb-2">
+                <label class="form-label" for="composeBody">Message</label>
+                <textarea class="form-control" id="composeBody" rows="10" maxlength="50000" placeholder="Your message to residents"></textarea>
+            </div>
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" id="composeIncludeAnswer">
+                <label class="form-check-label" for="composeIncludeAnswer">
+                    Include <strong>answer instructions</strong> (residents use <em>Reply</em> and type below your message)
+                </label>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-primary" id="composeMailtoBtn" onclick="composeResidentMailto()">
+                    <i class="bi bi-box-arrow-up-right"></i> Open in email app
+                </button>
+                {% if mail_server_configured %}
+                <button type="button" class="btn btn-success" id="composeServerBtn" onclick="composeResidentSendFromServer()">
+                    <i class="bi bi-send"></i> Send from portal
+                </button>
+                {% endif %}
+            </div>
+            <div id="composeMailtoBatchesWrap" class="alert alert-secondary mt-3 mb-0 d-none" role="region" aria-live="polite">
+                <p class="mb-2" id="composeMailtoBatchesIntro">
+                    <strong>Send each batch from Outlook</strong>, then return to this page for the next (max {{ mailto_bcc_limit }} Bcc per draft).
+                    Recipients are listed in unit-number order.
+                </p>
+                <p class="mb-2 small text-muted" id="composeMailtoProgressText"></p>
+                <ul class="list-unstyled mb-3" id="composeMailtoBatchesList"></ul>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-primary btn-sm" id="composeMailtoNextBtn"></button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="composeMailtoResetBtn">Start batches over</button>
+                    <a href="{{ url_for('contacts') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Back to Contacts</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const RESIDENT_BULK_EMAIL_URL = {{ url_for('send_residents_bulk_email')|tojson }};
+const RESIDENT_BULK_REPLY_EMAIL = {{ resident_bulk_reply_email|tojson }};
+const RESIDENT_BULK_REPLY_SIGNOFF = {{ resident_bulk_reply_signoff|tojson }};
+const COMPOSE_CONTACT_IDS = {{ email_contact_ids|tojson }};
+const CONTACTS_URL = {{ url_for('contacts')|tojson }};
+const MAILTO_BCC_LIMIT = {{ mailto_bcc_limit|tojson }};
+const MAILTO_MAX_URL_LENGTH = {{ mailto_max_url_length|tojson }};
+const COMPOSE_SESSION_KEY = 'residentEmailCompose_v2';
+
+function openMailtoLink(href) {
+    const link = document.createElement('a');
+    link.href = href;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+}
+
+function sortRecipientsByUnit(recipients) {
+    return recipients.slice().sort(function(a, b) {
+        const au = a.unit;
+        const bu = b.unit;
+        if (au === null && bu === null) return a.email.localeCompare(b.email);
+        if (au === null) return 1;
+        if (bu === null) return -1;
+        if (au !== bu) return au - bu;
+        return a.email.localeCompare(b.email);
+    });
+}
+
+function readComposeFormState() {
+    const subjectEl = document.getElementById('composeSubject');
+    const bodyEl = document.getElementById('composeBody');
+    const extraEl = document.getElementById('composeExtraEmail');
+    const answerEl = document.getElementById('composeIncludeAnswer');
+    return {
+        subject: subjectEl ? subjectEl.value.trim() : '',
+        body: bodyEl ? bodyEl.value : '',
+        extraEmail: extraEl ? extraEl.value.trim() : '',
+        includeAnswer: !!(answerEl && answerEl.checked),
+    };
+}
+
+function writeComposeFormState(state) {
+    if (!state) return;
+    const subjectEl = document.getElementById('composeSubject');
+    const bodyEl = document.getElementById('composeBody');
+    const extraEl = document.getElementById('composeExtraEmail');
+    const answerEl = document.getElementById('composeIncludeAnswer');
+    if (subjectEl && typeof state.subject === 'string') subjectEl.value = state.subject;
+    if (bodyEl && typeof state.body === 'string') bodyEl.value = state.body;
+    if (extraEl && typeof state.extraEmail === 'string') extraEl.value = state.extraEmail;
+    if (answerEl && typeof state.includeAnswer === 'boolean') answerEl.checked = state.includeAnswer;
+}
+
+function contactIdsFingerprint(ids) {
+    const sorted = (Array.isArray(ids) ? ids.slice() : []).map(Number).filter(function(n) { return !isNaN(n); }).sort(function(a, b) { return a - b; });
+    return sorted.join(',');
+}
+
+function loadComposeSession() {
+    try {
+        const raw = sessionStorage.getItem(COMPOSE_SESSION_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        if (!data || typeof data !== 'object') return null;
+        if (contactIdsFingerprint(data.contactIds) !== contactIdsFingerprint(COMPOSE_CONTACT_IDS)) return null;
+        return data;
+    } catch (e) {
+        return null;
+    }
+}
+
+function saveComposeSession(data) {
+    try {
+        sessionStorage.setItem(COMPOSE_SESSION_KEY, JSON.stringify(data));
+    } catch (e) { /* ignore quota errors */ }
+}
+
+function clearComposeSession() {
+    try {
+        sessionStorage.removeItem(COMPOSE_SESSION_KEY);
+    } catch (e) { /* ignore */ }
+}
+
+function persistComposeFormToSession() {
+    const existing = loadComposeSession() || {};
+    const form = readComposeFormState();
+    saveComposeSession(Object.assign({}, existing, {
+        contactIds: Array.isArray(COMPOSE_CONTACT_IDS) ? COMPOSE_CONTACT_IDS.slice() : [],
+        subject: form.subject,
+        body: form.body,
+        extraEmail: form.extraEmail,
+        includeAnswer: form.includeAnswer,
+    }));
+}
+
+function batchUnitRangeLabel(emails, recipientsByEmail) {
+    const units = [];
+    emails.forEach(function(email) {
+        const r = recipientsByEmail[email.toLowerCase()];
+        if (r && r.unit !== null) units.push(r.unit);
+    });
+    if (!units.length) return '';
+    units.sort(function(a, b) { return a - b; });
+    if (units.length === 1) return 'unit ' + units[0];
+    return 'units ' + units[0] + '–' + units[units.length - 1];
+}
+
+function renderMailtoBatchPanel(session) {
+    const wrap = document.getElementById('composeMailtoBatchesWrap');
+    const list = document.getElementById('composeMailtoBatchesList');
+    const progress = document.getElementById('composeMailtoProgressText');
+    const nextBtn = document.getElementById('composeMailtoNextBtn');
+    const resetBtn = document.getElementById('composeMailtoResetBtn');
+    if (!wrap || !list || !session || !Array.isArray(session.batches)) return;
+
+    const opened = Array.isArray(session.openedBatchIndices) ? session.openedBatchIndices : [];
+    const total = session.batches.length;
+    const done = opened.length;
+    const remaining = total - done;
+
+    list.innerHTML = '';
+    session.batches.forEach(function(batch, index) {
+        const li = document.createElement('li');
+        li.className = 'mb-1 small';
+        const isOpened = opened.indexOf(index) >= 0;
+        const range = batch.unitRange ? ' (' + batch.unitRange + ')' : '';
+        li.innerHTML = (isOpened
+            ? '<i class="bi bi-check-circle text-success me-1"></i>'
+            : '<i class="bi bi-circle text-muted me-1"></i>')
+            + (batch.label || ('Batch ' + (index + 1)))
+            + range
+            + ' — ' + batch.emails.length + ' on Bcc';
+        list.appendChild(li);
+    });
+
+    if (progress) {
+        if (remaining > 0) {
+            progress.textContent = done
+                ? (done + ' of ' + total + ' batch(es) opened. ' + remaining + ' remaining — send the open draft from Outlook, then open the next batch here.')
+                : (total + ' batch(es) ready (up to ' + MAILTO_BCC_LIMIT + ' Bcc each, unit-number order).');
+        } else {
+            progress.textContent = 'All ' + total + ' batch(es) opened. Send the last draft from Outlook, then use Back to Contacts.';
+        }
+    }
+
+    if (nextBtn) {
+        if (remaining > 0) {
+            const nextIndex = session.batches.findIndex(function(_, i) { return opened.indexOf(i) < 0; });
+            const nextBatch = session.batches[nextIndex];
+            const range = nextBatch && nextBatch.unitRange ? ' (' + nextBatch.unitRange + ')' : '';
+            nextBtn.classList.remove('d-none');
+            nextBtn.disabled = false;
+            nextBtn.innerHTML = '<i class="bi bi-envelope-open"></i> Open batch '
+                + (nextIndex + 1) + ' of ' + total
+                + (nextBatch ? ' — ' + (nextBatch.label || '') + range + ' (' + nextBatch.emails.length + ' Bcc)' : '');
+            nextBtn.onclick = function() { openComposeMailtoBatch(nextIndex); };
+        } else {
+            nextBtn.classList.add('d-none');
+        }
+    }
+
+    if (resetBtn) {
+        resetBtn.classList.toggle('d-none', total <= 1);
+        resetBtn.onclick = function() {
+            if (!window.confirm('Clear batch progress and rebuild from the current message?')) return;
+            clearComposeSession();
+            const wrapEl = document.getElementById('composeMailtoBatchesWrap');
+            if (wrapEl) wrapEl.classList.add('d-none');
+        };
+    }
+
+    wrap.classList.remove('d-none');
+    wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function openComposeMailtoBatch(batchIndex) {
+    const session = loadComposeSession();
+    if (!session || !Array.isArray(session.batches) || !session.batches[batchIndex]) return;
+    const batch = session.batches[batchIndex];
+    openMailtoLink(batch.href);
+    if (!Array.isArray(session.openedBatchIndices)) session.openedBatchIndices = [];
+    if (session.openedBatchIndices.indexOf(batchIndex) < 0) {
+        session.openedBatchIndices.push(batchIndex);
+        session.openedBatchIndices.sort(function(a, b) { return a - b; });
+    }
+    saveComposeSession(session);
+    renderMailtoBatchPanel(session);
+}
+
+function showMailtoBatchPanel(batches) {
+    const form = readComposeFormState();
+    const recipientsByEmail = {};
+    collectComposeRecipients().forEach(function(r) {
+        recipientsByEmail[r.email.toLowerCase()] = r;
+    });
+    const session = {
+        contactIds: Array.isArray(COMPOSE_CONTACT_IDS) ? COMPOSE_CONTACT_IDS.slice() : [],
+        subject: form.subject,
+        body: form.body,
+        extraEmail: form.extraEmail,
+        includeAnswer: form.includeAnswer,
+        batches: batches.map(function(b) {
+            return {
+                label: b.label,
+                emails: b.emails,
+                href: b.href,
+                unitRange: batchUnitRangeLabel(b.emails, recipientsByEmail),
+            };
+        }),
+        openedBatchIndices: [],
+    };
+    saveComposeSession(session);
+    renderMailtoBatchPanel(session);
+}
+
+function parseComposeUnitNumber(raw) {
+    const m = String(raw || '').match(/\d+/);
+    return m ? parseInt(m[0], 10) : null;
+}
+
+function collectComposeRecipients() {
+    const out = [];
+    const seen = new Set();
+    document.querySelectorAll('#composeRecipientsTableBody tr[data-email]').forEach(function(tr) {
+        const email = (tr.getAttribute('data-email') || '').trim();
+        if (!email) return;
+        const key = email.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({
+            email: email,
+            unit: parseComposeUnitNumber(tr.getAttribute('data-unit')),
+        });
+    });
+    return sortRecipientsByUnit(out);
+}
+
+function chunkEmailList(emails, size) {
+    const chunks = [];
+    for (let i = 0; i < emails.length; i += size) {
+        chunks.push(emails.slice(i, i + size));
+    }
+    return chunks;
+}
+
+function assignRecipientUnitBucket(unit) {
+    if (unit !== null && unit >= 1 && unit <= 40) {
+        return 'Units 1–40';
+    }
+    if (unit !== null && unit >= 101 && unit <= 140) {
+        return 'Units 101–140';
+    }
+    if (unit !== null && unit >= 141 && unit <= 180) {
+        return 'Units 141–180';
+    }
+    return 'Other units';
+}
+
+function splitRecipientsForMailto(recipients) {
+    const limit = typeof MAILTO_BCC_LIMIT === 'number' ? MAILTO_BCC_LIMIT : 15;
+    const sorted = sortRecipientsByUnit(recipients);
+    if (sorted.length <= limit) {
+        return [{ label: 'All selected', emails: sorted.map(function(r) { return r.email; }) }];
+    }
+
+    const bucketOrder = ['Units 1–40', 'Units 101–140', 'Units 141–180', 'Other units'];
+    const bucketMap = {};
+    bucketOrder.forEach(function(name) { bucketMap[name] = []; });
+
+    sorted.forEach(function(r) {
+        bucketMap[assignRecipientUnitBucket(r.unit)].push(r.email);
+    });
+
+    const batches = [];
+    bucketOrder.forEach(function(name) {
+        const emails = bucketMap[name];
+        if (!emails.length) return;
+        const parts = chunkEmailList(emails, limit);
+        parts.forEach(function(part, index) {
+            let label = name;
+            if (parts.length > 1) {
+                label += ' (part ' + (index + 1) + ')';
+            }
+            batches.push({ label: label, emails: part });
+        });
+    });
+
+    if (!batches.length) {
+        return chunkEmailList(sorted.map(function(r) { return r.email; }), limit).map(function(part, index) {
+            return { label: 'Batch ' + (index + 1), emails: part };
+        });
+    }
+    return batches;
+}
+
+function largestMailtoChunkSize(emails, subject, body, batchLabel, maxHrefLen, cap) {
+    const limit = Math.min(emails.length, cap);
+    if (limit < 1) return 0;
+    let lo = 1;
+    let hi = limit;
+    let best = 0;
+    while (lo <= hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        const href = buildComposeMailtoHref(emails.slice(0, mid), subject, body, batchLabel);
+        if (href.length <= maxHrefLen) {
+            best = mid;
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return best;
+}
+
+function buildAdaptiveMailtoFinalized(batches, subject, body) {
+    const maxHrefLen = typeof MAILTO_MAX_URL_LENGTH === 'number' ? MAILTO_MAX_URL_LENGTH : 8000;
+    const startCap = typeof MAILTO_BCC_LIMIT === 'number' ? MAILTO_BCC_LIMIT : 15;
+    const finalized = [];
+
+    for (let b = 0; b < batches.length; b++) {
+        const batch = batches[b];
+        let remaining = batch.emails.slice();
+        let subPart = 1;
+        const baseLabel = batch.label;
+
+        while (remaining.length) {
+            let label = baseLabel;
+            if (remaining.length <= startCap && subPart === 1) {
+                label = baseLabel;
+            } else if (baseLabel) {
+                label = baseLabel + (baseLabel.indexOf('(part ') >= 0 ? '' : ' (part ' + subPart + ')');
+            } else {
+                label = 'Batch ' + (finalized.length + 1);
+            }
+            const take = largestMailtoChunkSize(remaining, subject, body, label, maxHrefLen, startCap);
+            if (take < 1) {
+                return { error: 'This message is too long for a mailto link even for one recipient. Shorten the body or use “Send from portal”.' };
+            }
+            const chunk = remaining.slice(0, take);
+            finalized.push({
+                label: label,
+                emails: chunk,
+                href: buildComposeMailtoHref(chunk, subject, body, label),
+            });
+            remaining = remaining.slice(take);
+            subPart++;
+        }
+    }
+    return { batches: finalized };
+}
+
+function buildComposeMailtoHref(emails, subject, body, batchLabel) {
+    const reply = RESIDENT_BULK_REPLY_EMAIL || '';
+    let subj = subject;
+    if (batchLabel) {
+        subj = subject + ' — ' + batchLabel;
+    }
+    const footer = '\n\n---\n' + bulkReplyFooterLine(reply) + '\n'
+        + '\n(Recipients are on Bcc so each person only sees their own address and the sender.)\n';
+    const fullBody = body + footer;
+    const qs = 'bcc=' + encodeURIComponent(emails.join(','))
+        + '&subject=' + encodeURIComponent(subj)
+        + '&body=' + encodeURIComponent(fullBody);
+    return 'mailto:?' + qs;
+}
+
+function getComposeExtraEmail() {
+    const el = document.getElementById('composeExtraEmail');
+    return el ? el.value.trim() : '';
+}
+
+function collectComposeEmailsFromPreview() {
+    return collectComposeRecipients().map(function(r) { return r.email; });
+}
+
+function bulkReplyFooterLine(email) {
+    const reply = (email || '').trim();
+    const signoff = (typeof RESIDENT_BULK_REPLY_SIGNOFF === 'string' && RESIDENT_BULK_REPLY_SIGNOFF)
+        ? RESIDENT_BULK_REPLY_SIGNOFF
+        : 'your Avondale Strata President.';
+    if (!reply) {
+        return 'Please reply to: (return address not configured)';
+    }
+    return 'Please reply to: ' + reply + ' ' + signoff;
+}
+
+function composeAnswerAppendPlain() {
+    return '\n\n============================================================\n'
+        + 'YOUR ANSWER (please read)\n'
+        + '------------------------------------------------------------\n'
+        + 'Use Reply in your email program. Leave the message above (our question or notice), '
+        + 'then type your answer below this line before you send. Your reply will return to the council address on file.\n'
+        + '\n'
+        + '--- Type your answer below ---\n\n';
+}
+
+function composeResidentMailto() {
+    let recipients = collectComposeRecipients();
+    const subject = document.getElementById('composeSubject').value.trim();
+    let body = '\n\n' + document.getElementById('composeBody').value;
+    const includeAnswerCb = document.getElementById('composeIncludeAnswer');
+    if (includeAnswerCb && includeAnswerCb.checked) {
+        body += composeAnswerAppendPlain();
+    }
+    const extraAddr = getComposeExtraEmail();
+    if (extraAddr) {
+        if (!extraAddr.includes('@') || extraAddr.split('@').length !== 2 || !extraAddr.split('@')[1].includes('.')) {
+            alert('Extra email address does not look valid. Use one address like name@example.com.');
+            return;
+        }
+        const exl = extraAddr.toLowerCase();
+        if (!recipients.some(function(r) { return r.email.toLowerCase() === exl; })) {
+            recipients.push({ email: extraAddr, unit: null });
+        }
+    }
+    if (!recipients.length) {
+        alert('No email addresses: add residents with email on Contacts, or enter one extra address.');
+        return;
+    }
+    if (!subject) {
+        alert('Please enter a subject.');
+        return;
+    }
+
+    const batches = splitRecipientsForMailto(recipients);
+    const built = buildAdaptiveMailtoFinalized(batches, subject, body);
+    if (built.error) {
+        alert(built.error);
+        return;
+    }
+    const finalized = built.batches;
+
+    if (!finalized.length) {
+        return;
+    }
+
+    if (finalized.length > 1) {
+        const summary = finalized.map(function(b) {
+            return (b.label || 'Email') + ': ' + b.emails.length + ' on Bcc';
+        }).join('\n');
+        if (!window.confirm(
+            'Outlook allows about ' + MAILTO_BCC_LIMIT + ' Bcc per draft (fewer if the message is long).\n'
+            + finalized.length + ' batches in unit-number order:\n\n'
+            + summary + '\n\nThe first batch will open now. Send it from Outlook, then return here for the next. Continue?'
+        )) {
+            return;
+        }
+    }
+
+    persistComposeFormToSession();
+    showMailtoBatchPanel(finalized);
+
+    const session = loadComposeSession();
+    const firstPending = session && Array.isArray(session.batches)
+        ? session.batches.findIndex(function(_, i) {
+            return !session.openedBatchIndices || session.openedBatchIndices.indexOf(i) < 0;
+        })
+        : 0;
+    if (firstPending >= 0) {
+        openComposeMailtoBatch(firstPending);
+    }
+}
+
+function composeResidentSendFromServer() {
+    const btn = document.getElementById('composeServerBtn');
+    const ids = Array.isArray(COMPOSE_CONTACT_IDS) ? COMPOSE_CONTACT_IDS.slice() : [];
+    const extraAddr = getComposeExtraEmail();
+    const subject = document.getElementById('composeSubject').value.trim();
+    const body = document.getElementById('composeBody').value;
+    const includeAnswerEl = document.getElementById('composeIncludeAnswer');
+    const include_answer_instructions = !!(includeAnswerEl && includeAnswerEl.checked);
+    if (!ids.length && !extraAddr) {
+        alert('No recipients: select people on Contacts or enter one extra email address.');
+        return;
+    }
+    if (!subject || !body) {
+        alert('Subject and message are required.');
+        return;
+    }
+    if (btn) {
+        btn.disabled = true;
+        btn.dataset.prevHtml = btn.innerHTML;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Sending…';
+    }
+    fetch(RESIDENT_BULK_EMAIL_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            contact_ids: ids,
+            subject: subject,
+            body: body,
+            include_answer_instructions: include_answer_instructions,
+            extra_email: extraAddr || null,
+        }),
+    })
+        .then(r => r.json().then(data => ({ ok: r.ok, data })))
+        .then(({ ok, data }) => {
+            if (ok && data.ok) {
+                const n = typeof data.sent === 'number' ? data.sent : 0;
+                const planned = typeof data.planned_recipients === 'number' ? data.planned_recipients : n;
+                let msg = 'Sent to ' + n + ' recipient inbox(es).';
+                if (planned !== n) {
+                    msg += ' (' + planned + ' unique address(es) were queued; fewer may arrive if some SMTP sends failed.)';
+                }
+                msg += '\n\nReply-To for answers: ' + (RESIDENT_BULK_REPLY_EMAIL || 'configured return address') + '.';
+                if (data.info) {
+                    msg += '\n\n' + data.info;
+                }
+                if (data.warning) {
+                    msg += '\n\n' + data.warning;
+                }
+                alert(msg);
+            } else {
+                let err = (data && data.error) ? data.error : 'Could not send email.';
+                if (data && data.warning) {
+                    err += '\n\n' + data.warning;
+                }
+                alert(err);
+            }
+        })
+        .catch(() => alert('Network error while sending email.'))
+        .finally(() => {
+            if (btn) {
+                btn.disabled = false;
+                if (btn.dataset.prevHtml) btn.innerHTML = btn.dataset.prevHtml;
+            }
+        });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    ['composeSubject', 'composeBody', 'composeExtraEmail'].forEach(function(id) {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', persistComposeFormToSession);
+    });
+    const answerEl = document.getElementById('composeIncludeAnswer');
+    if (answerEl) answerEl.addEventListener('change', persistComposeFormToSession);
+
+    const session = loadComposeSession();
+    if (session) {
+        writeComposeFormState(session);
+        if (Array.isArray(session.batches) && session.batches.length) {
+            renderMailtoBatchPanel(session);
+        }
+    }
+});
+</script>
+{% endblock %}

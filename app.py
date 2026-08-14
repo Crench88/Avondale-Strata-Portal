@@ -23,11 +23,25 @@ For new developers:
 # IMPORTS - External libraries and modules needed for the application
 # ============================================================================
 
-from flask import Flask, render_template, redirect, url_for, flash, request, session, send_file, abort, send_from_directory
+from flask import Flask, render_template, redirect, url_for, flash, request, session, send_file, abort, send_from_directory, jsonify
 from flask_sqlalchemy import SQLAlchemy  # Database management
 from flask_login import LoginManager, login_user, login_required, logout_user, current_user, UserMixin  # User session management
 from datetime import datetime  # Date and time handling
 import os  # Operating system functions (file paths, etc.)
+import re
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
+import smtplib
+import ssl
+from email.message import EmailMessage
+from email.utils import formataddr
+from html import escape as html_escape
+from urllib.parse import quote as url_quote, urlencode
 from forms import AssumptionLetterForm, UtilityDocumentForm  # Form classes
 import tempfile  # Temporary file creation
 import uuid  # Unique identifier generation
@@ -105,6 +119,240 @@ def add_community_activity(activity_type, title, description=None, user_id=None,
         print(f"Error adding community activity: {e}")
         return False
 
+
+def _mail_server_configured():
+    """True when environment variables allow sending mail through SMTP."""
+    return bool(
+        app.config.get('MAIL_SERVER')
+        and app.config.get('MAIL_USERNAME')
+        and app.config.get('MAIL_PASSWORD') is not None
+        and str(app.config.get('MAIL_PASSWORD') or '').strip() != ''
+    )
+
+
+def _mail_from_address():
+    """Formatted From header, e.g. Avondale Strata <avondalestrata@gmail.com>."""
+    name = (app.config.get('MAIL_FROM_NAME') or 'Avondale Strata').strip()
+    addr = (app.config.get('MAIL_DEFAULT_SENDER') or app.config.get('MAIL_USERNAME') or '').strip()
+    if not addr:
+        return ''
+    if name:
+        return formataddr((name, addr))
+    return addr
+
+
+def _resident_bulk_reply_to_email():
+    """
+    Return / Reply-To for resident bulk email: BULK_EMAIL_REPLY_TO env, then
+    Property Manager (community_info), then MAIL_DEFAULT_SENDER / MAIL_USERNAME,
+    then DEFAULT_RESIDENT_BULK_REPLY_EMAIL, then logged-in user's email.
+    """
+    env_addr = (os.environ.get('BULK_EMAIL_REPLY_TO') or '').strip()
+    if env_addr:
+        return env_addr
+    try:
+        ci = CommunityInfo.query.first()
+        if ci and (ci.property_manager_email or '').strip():
+            return (ci.property_manager_email or '').strip()
+    except Exception:
+        pass
+    for fallback in (
+        os.environ.get('DEFAULT_RESIDENT_BULK_REPLY_EMAIL') or 'robertbow100@hotmail.com',
+        os.environ.get('MAIL_DEFAULT_SENDER'),
+        os.environ.get('MAIL_USERNAME'),
+    ):
+        s = (fallback or '').strip()
+        if s:
+            return s
+    return (current_user.email or '').strip()
+
+
+def _bulk_reply_signoff():
+    return (os.environ.get('BULK_EMAIL_REPLY_SIGNOFF') or 'your Avondale Strata President.').strip()
+
+
+def _bulk_reply_footer_line(reply_to_addr):
+    """Plain-text footer, e.g. Please reply to: x@y.com your Avondale Strata President."""
+    safe_reply = (reply_to_addr or '').strip()
+    signoff = _bulk_reply_signoff()
+    if not safe_reply:
+        return 'Please reply to: (return address not configured)'
+    return f'Please reply to: {safe_reply} {signoff}'
+
+
+def _bulk_answer_request_append_plain():
+    return (
+        '\n\n'
+        '============================================================\n'
+        'YOUR ANSWER (please read)\n'
+        '------------------------------------------------------------\n'
+        'Use Reply in your email program. Leave the message above (our question or notice), '
+        'then type your answer below this line before you send. Your reply will return to the council address on file.\n'
+        '\n'
+        '--- Type your answer below ---\n'
+        '\n\n'
+    )
+
+
+def _bulk_answer_request_append_html():
+    return (
+        '<div style="margin-top:22px;padding:16px;border:2px solid #0d6efd;border-radius:10px;background:#f0f6ff;">'
+        '<p style="margin:0 0 8px 0;font-size:16px;"><strong>Your answer</strong></p>'
+        '<p style="margin:0 0 12px 0;font-size:14px;color:#333;line-height:1.45;">'
+        'Use <strong>Reply</strong> in your email app. Keep our message above for reference, then '
+        '<strong>type your answer below our text</strong> before sending. Your reply goes back to the return address for council.'
+        '</p>'
+        '<p style="margin:0;font-size:13px;color:#555;font-style:italic;">--- Type your answer under your quoted message (or at the top if your app clears the quote) ---</p>'
+        '</div>'
+    )
+
+
+def _bulk_resident_email_parts(text_body, reply_to_addr, subject, include_answer_instructions=False):
+    """
+    Plain text + HTML (with reply button) for resident notices. reply_to_addr
+    receives replies (mailto link matches Reply-To header).
+    If include_answer_instructions, append a block asking residents to reply with an answer below the body question.
+    """
+    safe_reply = reply_to_addr.strip()
+    qs = urlencode({'subject': 'Re: ' + subject})
+    mailto_href = 'mailto:' + url_quote(safe_reply, safe='@+.-_') + '?' + qs
+    extra_plain = _bulk_answer_request_append_plain() if include_answer_instructions else ''
+    extra_html = _bulk_answer_request_append_html() if include_answer_instructions else ''
+    # Two leading blank lines so the message clears client UI (e.g. Copilot / signatures).
+    core_plain = (text_body or '').rstrip()
+    footer_line = _bulk_reply_footer_line(safe_reply)
+    plain = '\n\n' + core_plain + extra_plain + '\n---\n' + footer_line + '\n' + mailto_href + '\n'
+    esc = html_escape(text_body or '')
+    body_html = '<br><br>' + esc.replace('\n', '<br>\n')
+    btn_label = 'Reply to council'
+    signoff_html = html_escape(_bulk_reply_signoff())
+    html = f'''<!DOCTYPE html>
+<html><body style="font-family:Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:15px;color:#222;">
+<div>{body_html}</div>
+{extra_html}
+<hr style="margin:24px 0;border:none;border-top:1px solid #dee2e6;">
+<p style="margin:0 0 8px 0;">Please reply to: <a href="{html_escape(mailto_href)}">{html_escape(safe_reply)}</a> {signoff_html}</p>
+<p style="margin:0 0 8px 0;">Or use the button below to reply in your mail app.</p>
+<p style="margin:0;"><a href="{html_escape(mailto_href)}" style="display:inline-block;padding:12px 22px;background:#0d6efd;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;">{html_escape(btn_label)}</a></p>
+</body></html>'''
+    return plain, html
+
+
+def _mailto_bcc_limit():
+    """Max Bcc per mailto draft (Outlook); configurable via MAILTO_BCC_LIMIT in .env."""
+    try:
+        return max(5, min(50, int(app.config.get('MAILTO_BCC_LIMIT') or 15)))
+    except (TypeError, ValueError):
+        return 15
+
+
+def _mailto_max_url_length():
+    """Max mailto: URL length; long messages split into smaller Bcc batches below this."""
+    try:
+        return max(1500, min(12000, int(app.config.get('MAILTO_MAX_URL_LENGTH') or 8000)))
+    except (TypeError, ValueError):
+        return 8000
+
+
+def _resident_unit_sort_key(unit_number):
+    """Numeric unit order (1, 2, … 10, 11, 101) for resident lists and bulk email."""
+    if not unit_number:
+        return (1, 0, '')
+    text = str(unit_number).strip()
+    m = re.search(r'\d+', text)
+    if m:
+        return (0, int(m.group()), text.lower())
+    return (0, 10**9, text.lower())
+
+
+def _parse_extra_resident_email(raw):
+    """Return a single trimmed address if it looks like an email, else None."""
+    s = (raw or '').strip()
+    if not s or len(s) > 120:
+        return None
+    if s.count('@') != 1:
+        return None
+    local, _, domain = s.partition('@')
+    if not local or not domain or '.' not in domain:
+        return None
+    return s
+
+
+def _send_resident_emails_via_smtp(
+    contacts_with_email,
+    subject,
+    body,
+    from_email,
+    reply_to,
+    include_answer_instructions=False,
+    extra_email=None,
+):
+    """
+    Send one message per resident Contact; optional extra_email sends the same
+    message to one additional address (deduped against contact recipients).
+    Returns (ok, err_message_or_None, messages_sent_count).
+    """
+    server_host = app.config.get('MAIL_SERVER')
+    port = int(app.config.get('MAIL_PORT') or 587)
+    user = app.config.get('MAIL_USERNAME')
+    password = app.config.get('MAIL_PASSWORD')
+    use_tls = app.config.get('MAIL_USE_TLS', True)
+    default_from = from_email or _mail_from_address()
+    if not server_host or not user or password is None or str(password).strip() == '':
+        return False, 'Email sending is not configured (missing MAIL_SERVER / MAIL_USERNAME / MAIL_PASSWORD).', 0
+    if not default_from:
+        return False, 'MAIL_DEFAULT_SENDER or MAIL_USERNAME is required for the From address.', 0
+
+    ctx = ssl.create_default_context()
+    sent = 0
+    errors = []
+    sent_lower = set()
+
+    def _send_one(smtp_conn, to_addr):
+        nonlocal sent
+        to_addr = (to_addr or '').strip()
+        if not to_addr:
+            return
+        key = to_addr.lower()
+        if key in sent_lower:
+            return
+        if not reply_to:
+            errors.append(f'{to_addr}: no reply-to address configured')
+            return
+        plain_part, html_part = _bulk_resident_email_parts(
+            body, reply_to, subject, include_answer_instructions=include_answer_instructions
+        )
+        msg = EmailMessage()
+        msg['Subject'] = subject
+        msg['From'] = default_from
+        msg['To'] = to_addr
+        msg['Reply-To'] = reply_to
+        msg.set_content(plain_part)
+        msg.add_alternative(html_part, subtype='html')
+        try:
+            smtp_conn.send_message(msg)
+            sent_lower.add(key)
+            sent += 1
+        except Exception as ex:
+            errors.append(f'{to_addr}: {ex}')
+
+    try:
+        with smtplib.SMTP(server_host, port, timeout=90) as smtp:
+            if use_tls:
+                smtp.starttls(context=ctx)
+            smtp.login(user, password)
+            for contact in contacts_with_email:
+                _send_one(smtp, (contact.email or '').strip())
+            ex = _parse_extra_resident_email(extra_email)
+            if ex:
+                _send_one(smtp, ex)
+        if errors:
+            return (sent > 0), (f'Sent {sent} message(s). Failed: {"; ".join(errors[:5])}'), sent
+        return True, None, sent
+    except Exception as e:
+        return False, str(e), sent
+
+
 def format_phone_number(phone):
     """
     Format phone number to standardized (XXX) XXX-XXXX format.
@@ -181,6 +429,16 @@ ALLOWED_EXTENSIONS = {
 # Store configuration in Flask app
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024  # Maximum file size: 500 megabytes
+
+# Optional SMTP for sending email from the portal (see /contacts residents bulk email)
+app.config['MAIL_SERVER'] = os.environ.get('MAIL_SERVER')
+app.config['MAIL_PORT'] = int(os.environ.get('MAIL_PORT') or '587')
+_mail_tls = os.environ.get('MAIL_USE_TLS', 'true').lower()
+app.config['MAIL_USE_TLS'] = _mail_tls not in ('0', 'false', 'no')
+app.config['MAIL_USERNAME'] = os.environ.get('MAIL_USERNAME')
+app.config['MAIL_PASSWORD'] = os.environ.get('MAIL_PASSWORD')
+app.config['MAIL_DEFAULT_SENDER'] = os.environ.get('MAIL_DEFAULT_SENDER') or os.environ.get('MAIL_USERNAME')
+app.config['MAIL_FROM_NAME'] = os.environ.get('MAIL_FROM_NAME', 'Avondale Strata')
 
 # Create the upload folder if it doesn't exist yet
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -1272,6 +1530,189 @@ def contacts():
                          refs=refs,
                          contract_count_dict=contract_count_dict)
 
+@app.route('/contacts/residents/compose-email', methods=['GET', 'POST'])
+@login_required
+def compose_resident_email():
+    """Separate screen to compose bulk email to selected residents (council/admin)."""
+    if current_user.role not in ('council', 'admin'):
+        flash('Council or admin access required.', 'danger')
+        return redirect(url_for('contacts'))
+
+    if request.method == 'POST':
+        ids_raw = (request.form.get('ids') or '').strip()
+        id_list = []
+        for part in ids_raw.split(','):
+            part = part.strip()
+            if part.isdigit():
+                id_list.append(int(part))
+        if len(id_list) > 5000:
+            flash('Too many recipients in one request.', 'warning')
+            return redirect(url_for('contacts'))
+        if not id_list:
+            flash('Select at least one resident on the Contacts page, then open this screen again.', 'warning')
+            return redirect(url_for('contacts'))
+        session['resident_compose_id_list'] = id_list
+        return redirect(url_for('compose_resident_email'))
+
+    id_list = []
+    extra_q = (request.args.get('extra') or '').strip()
+    ids_raw_query = (request.args.get('ids') or '').strip()
+    if ids_raw_query:
+        session.pop('resident_compose_id_list', None)
+        for part in ids_raw_query.split(','):
+            part = part.strip()
+            if part.isdigit():
+                id_list.append(int(part))
+    else:
+        sess_ids = session.pop('resident_compose_id_list', None)
+        if isinstance(sess_ids, list) and sess_ids:
+            try:
+                id_list = [int(x) for x in sess_ids]
+            except (TypeError, ValueError):
+                id_list = []
+    contacts_preview = []
+    if id_list:
+        rows = Contact.query.filter(
+            Contact.id.in_(id_list),
+            Contact.contact_type == 'resident',
+        ).all()
+        by_id = {c.id: c for c in rows}
+        for cid in id_list:
+            c = by_id.get(cid)
+            if c and (c.email or '').strip():
+                contacts_preview.append(c)
+        contacts_preview.sort(key=lambda c: (_resident_unit_sort_key(c.unit_number), (c.name or '').lower()))
+    extra_valid = _parse_extra_resident_email(extra_q) if extra_q else None
+    email_contact_ids = [c.id for c in contacts_preview]
+    ids_requested_count = len(id_list)
+    return render_template(
+        'resident_email_compose.html',
+        contacts_preview=contacts_preview,
+        email_contact_ids=email_contact_ids,
+        ids_requested_count=ids_requested_count,
+        extra_prefill=extra_valid or '',
+        mail_server_configured=_mail_server_configured(),
+        resident_bulk_reply_email=_resident_bulk_reply_to_email(),
+        resident_bulk_reply_signoff=_bulk_reply_signoff(),
+        mail_from_address=_mail_from_address(),
+        mail_from_name=app.config.get('MAIL_FROM_NAME', 'Avondale Strata'),
+        mailto_bcc_limit=_mailto_bcc_limit(),
+        mailto_max_url_length=_mailto_max_url_length(),
+    )
+
+@app.route('/contacts/residents/email', methods=['POST'])
+@login_required
+def send_residents_bulk_email():
+    """Send the same message to selected resident contacts (council/admin). Replies go to Reply-To."""
+    if current_user.role not in ('council', 'admin'):
+        return jsonify({'ok': False, 'error': 'Access denied.'}), 403
+    data = request.get_json(silent=True) or {}
+    raw_ids = data.get('contact_ids')
+    subject = (data.get('subject') or '').strip()
+    body = (data.get('body') or '').strip()
+    extra_email = _parse_extra_resident_email(data.get('extra_email'))
+    if raw_ids is None:
+        raw_ids = []
+    if not isinstance(raw_ids, list):
+        return jsonify({'ok': False, 'error': 'Invalid contact selection.'}), 400
+    try:
+        ids = [int(x) for x in raw_ids] if raw_ids else []
+    except (TypeError, ValueError):
+        return jsonify({'ok': False, 'error': 'Invalid contact selection.'}), 400
+    if not subject:
+        return jsonify({'ok': False, 'error': 'Subject is required.'}), 400
+    if not body:
+        return jsonify({'ok': False, 'error': 'Message is required.'}), 400
+    if len(subject) > 500 or len(body) > 50000:
+        return jsonify({'ok': False, 'error': 'Subject or message is too long.'}), 400
+
+    include_answer_instructions = convert_to_boolean(data.get('include_answer_instructions'))
+
+    contacts = []
+    if ids:
+        contacts = Contact.query.filter(
+            Contact.id.in_(ids),
+            Contact.contact_type == 'resident',
+        ).all()
+        if not contacts:
+            return jsonify({'ok': False, 'error': 'No matching residents found.'}), 400
+
+    seen = set()
+    contacts_out = []
+    for c in contacts:
+        e = (c.email or '').strip()
+        if not e:
+            continue
+        key = e.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        contacts_out.append(c)
+    contacts_out.sort(key=lambda c: (_resident_unit_sort_key(c.unit_number), (c.name or '').lower()))
+    if not contacts_out and not extra_email:
+        return jsonify({
+            'ok': False,
+            'error': 'Select residents from the list (with email on file) or enter one additional address in the extra box.',
+        }), 400
+    raw_extra = data.get('extra_email')
+    if isinstance(raw_extra, str) and raw_extra.strip() and not extra_email:
+        return jsonify({'ok': False, 'error': 'Extra email address does not look valid. Use one address like name@example.com.'}), 400
+
+    reply_to = _resident_bulk_reply_to_email()
+    if not reply_to:
+        return jsonify({
+            'ok': False,
+            'error': 'No reply address: set BULK_EMAIL_REPLY_TO, Property Manager email in Admin → Community Info, DEFAULT_RESIDENT_BULK_REPLY_EMAIL, or your portal account email.',
+        }), 400
+
+    if not _mail_server_configured():
+        return jsonify({
+            'ok': False,
+            'error': 'Server email is not configured. Use “Open in email app” instead, or set MAIL_SERVER, MAIL_USERNAME, and MAIL_PASSWORD.',
+        }), 400
+
+    contact_emails_lower = {(c.email or '').strip().lower() for c in contacts_out}
+    extra_parsed = _parse_extra_resident_email(extra_email) if extra_email else None
+    planned_recipients = len(contacts_out)
+    duplicate_extra_note = None
+    if extra_parsed:
+        if extra_parsed.lower() in contact_emails_lower:
+            duplicate_extra_note = (
+                'The optional extra address is the same as a selected resident. '
+                'Only one message is sent to that inbox (not two).'
+            )
+        else:
+            planned_recipients += 1
+
+    ok, err, n_sent = _send_resident_emails_via_smtp(
+        contacts_out,
+        subject,
+        body,
+        None,
+        reply_to,
+        include_answer_instructions=include_answer_instructions,
+        extra_email=extra_email,
+    )
+    response_body = {
+        'ok': ok,
+        'sent': n_sent,
+        'planned_recipients': planned_recipients,
+    }
+    if duplicate_extra_note:
+        response_body['info'] = duplicate_extra_note
+    if err:
+        response_body['warning'] = err
+    if not ok:
+        response_body['error'] = err or 'Failed to send email.'
+        return jsonify(response_body), 500
+    add_community_activity(
+        'email',
+        f'Bulk resident email: {subject[:80]}',
+        f'Sent to {n_sent} address(es) by {current_user.username}',
+        user_id=current_user.id,
+    )
+    return jsonify(response_body)
+
 @app.route('/add_contact', methods=['POST'])
 @login_required
 def add_contact():
@@ -2240,17 +2681,38 @@ def common_property_changes():
     
     return render_template('common_property_changes.html', changes=changes, years=years, units=units)
 
+def _stall_number_sort_key(stall_number):
+    """Natural sort key for alphanumeric stall numbers (e.g. 1, 2, 10, A001, B25)."""
+    if not stall_number or not str(stall_number).strip():
+        return (1, ())
+    parts = re.split(r'(\d+)', str(stall_number).strip().upper())
+    key = []
+    for part in parts:
+        if not part:
+            continue
+        if part.isdigit():
+            key.append((0, int(part)))
+        else:
+            key.append((1, part))
+    return (0, tuple(key))
+
+
+def _sorted_rv_rentals():
+    """Return RV rentals sorted by vehicle type, stall number (natural), then rental date."""
+    rentals = RVRental.query.all()
+    rentals.sort(key=lambda r: (
+        r.vehicle_type or '',
+        _stall_number_sort_key(r.stall_number),
+        -(r.rental_date.toordinal() if r.rental_date else 0),
+    ))
+    return rentals
+
+
 # RV Rentals Routes
 @app.route('/rv_rentals')
 @login_required
 def rv_rentals():
-    # Get all rentals sorted by vehicle type (RV first, then V) and stall number (lowest first)
-    # NULL stall numbers will appear last in ASC order
-    rentals = RVRental.query.order_by(
-        RVRental.vehicle_type.asc(),  # RV comes before V alphabetically
-        RVRental.stall_number.asc().nullslast(),  # Lowest stall numbers first, NULLs last
-        RVRental.rental_date.desc()   # Then by rental date for records with same stall
-    ).all()
+    rentals = _sorted_rv_rentals()
     
     # Get all users for resident name lookup
     users = User.query.filter(User.unit_number.isnot(None)).all()
@@ -2265,12 +2727,7 @@ def rv_rentals():
 @app.route('/rv_rentals/print')
 @login_required
 def rv_rentals_print():
-    # Get all rentals with the same sorting as the main page
-    rentals = RVRental.query.order_by(
-        RVRental.vehicle_type.asc(),  # RV comes before V alphabetically
-        RVRental.stall_number.asc().nullslast(),  # Lowest stall numbers first, NULLs last
-        RVRental.rental_date.desc()   # Then by rental date for records with same stall
-    ).all()
+    rentals = _sorted_rv_rentals()
     
     # Get current date for the report
     from datetime import datetime
@@ -2310,13 +2767,7 @@ def get_resident_info(unit_number):
 @login_required
 def api_rv_rentals():
     if request.method == 'GET':
-        # Get all rentals sorted by vehicle type (RV first, then V) and stall number (lowest first)
-        # NULL stall numbers will appear last in ASC order
-        rentals = RVRental.query.order_by(
-            RVRental.vehicle_type.asc(),  # RV comes before V alphabetically
-            RVRental.stall_number.asc().nullslast(),  # Lowest stall numbers first, NULLs last
-            RVRental.rental_date.desc()   # Then by rental date for records with same stall
-        ).all()
+        rentals = _sorted_rv_rentals()
         return {
             'success': True,
             'rentals': [{

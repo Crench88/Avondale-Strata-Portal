@@ -24,12 +24,18 @@ class Config:
     # Pagination settings
     POSTS_PER_PAGE = 20
     
-    # Email settings (for future use)
+    # Email settings (optional; enables “Send from portal” on Contacts → Residents bulk email)
     MAIL_SERVER = os.environ.get('MAIL_SERVER')
     MAIL_PORT = int(os.environ.get('MAIL_PORT') or 587)
     MAIL_USE_TLS = os.environ.get('MAIL_USE_TLS') is not None
     MAIL_USERNAME = os.environ.get('MAIL_USERNAME')
     MAIL_PASSWORD = os.environ.get('MAIL_PASSWORD')
+    MAIL_DEFAULT_SENDER = os.environ.get('MAIL_DEFAULT_SENDER') or os.environ.get('MAIL_USERNAME')
+    MAIL_FROM_NAME = os.environ.get('MAIL_FROM_NAME', 'Avondale Strata')
+    # Max Bcc addresses per Outlook mailto draft (default 15; try 40 if your Outlook allows)
+    MAILTO_BCC_LIMIT = max(5, min(50, int(os.environ.get('MAILTO_BCC_LIMIT') or 15)))
+    # Max mailto: URL length before splitting batches further (long messages need a higher value)
+    MAILTO_MAX_URL_LENGTH = max(1500, min(12000, int(os.environ.get('MAILTO_MAX_URL_LENGTH') or 8000)))
 
 class DevelopmentConfig(Config):
     """Development configuration"""

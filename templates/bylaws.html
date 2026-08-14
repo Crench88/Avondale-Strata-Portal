@@ -14,16 +14,21 @@
                     </h1>
                     <p class="text-muted mb-0">Access community bylaws, rules, and important documents</p>
                 </div>
-                {% if current_user.role in ['council', 'admin'] %}
                 <div class="d-flex gap-2">
+                    {% if current_user.role in ['council', 'admin'] %}
                     <button class="btn btn-info" data-bs-toggle="modal" data-bs-target="#addDocumentModal">
                         <i class="bi bi-plus-circle"></i> Add Document
                     </button>
+                    {% endif %}
+                    <a href="{{ url_for('rv_rentals') }}" class="btn btn-outline-warning">
+                        <i class="bi bi-truck"></i> RV Rentals
+                    </a>
+                    {% if current_user.role in ['council', 'admin'] %}
                     <button class="btn btn-outline-secondary">
                         <i class="bi bi-upload"></i> Upload
                     </button>
+                    {% endif %}
                 </div>
-                {% endif %}
             </div>
         </div>
     </div>
