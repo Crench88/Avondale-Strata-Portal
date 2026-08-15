@@ -156,13 +156,9 @@
                 </div>
             </div>
             <div class="info-row">
-                <div class="info-label">Year:</div>
+                <div class="info-label">Period:</div>
                 <div class="info-value">
-                    {% if log.year %}
-                        <span class="badge bg-secondary">{{ log.year }}</span>
-                    {% else %}
-                        <span class="badge bg-success">{{ log.reported_at.year }}</span>
-                    {% endif %}
+                    <span class="badge bg-secondary">{{ log.period_label }}</span>
                 </div>
             </div>
             <div class="info-row">
@@ -181,8 +177,14 @@
             {% endif %}
             {% if log.cost %}
             <div class="info-row">
-                <div class="info-label">Cost:</div>
+                <div class="info-label">Estimated Cost:</div>
                 <div class="info-value">${{ "%.2f"|format(log.cost) }}</div>
+            </div>
+            {% endif %}
+            {% if log.total_cost %}
+            <div class="info-row">
+                <div class="info-label">Total Cost:</div>
+                <div class="info-value">${{ "%.2f"|format(log.total_cost) }}</div>
             </div>
             {% endif %}
         </div>

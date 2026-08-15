@@ -18,6 +18,9 @@
                     <a href="{{ url_for('maintenance.categories') }}" class="btn btn-outline-secondary">
                         <i class="bi bi-arrow-left"></i> Back to Maintenance
                     </a>
+                    <a href="{{ url_for('maintenance.monthly_report') }}" class="btn btn-outline-success">
+                        <i class="bi bi-bar-chart-line"></i> Yearly Report
+                    </a>
                     <a href="{{ url_for('maintenance.report') }}" class="btn btn-warning">
                         <i class="bi bi-plus-circle"></i> Add Record
                     </a>
@@ -86,7 +89,7 @@
                             <thead>
                                 <tr>
                                     <th>ID</th>
-                                    <th>Year</th>
+                                    <th>Period</th>
                                     <th>Area</th>
                                     <th>Description</th>
                                     <th>Priority</th>
@@ -100,11 +103,7 @@
                                 <tr class="{% if log.priority == 'urgent' %}table-danger{% elif log.priority == 'high' %}table-warning{% elif log.priority == 'low' %}table-secondary{% endif %}">
                                     <td><strong>#{{ log.id }}</strong></td>
                                     <td>
-                                        {% if log.year %}
-                                            <span class="badge bg-secondary">{{ log.year }}</span>
-                                        {% else %}
-                                            <span class="badge bg-secondary">{{ log.reported_at.year }}</span>
-                                        {% endif %}
+                                        <span class="badge bg-secondary">{{ log.period_label }}</span>
                                     </td>
                                     <td>
                                         <span class="badge bg-info">{{ log.area.replace('_', ' ').title() }}</span>

@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Revenue vs Cost Report {{ year }} - Avondale Strata Portal{% endblock %}
+
+{% block extra_css %}
+<style>
+.year-total-row td { font-weight: 700; background: #1a4a46; color: #fff; }
+.net-positive { color: #198754; }
+.net-negative { color: #dc3545; }
+.year-total-row .net-positive,
+.year-total-row .net-negative { color: #fff; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <h1 class="h2 mb-1">
+                        <i class="bi bi-cash-stack text-primary"></i> Revenue vs Cost
+                    </h1>
+                    <p class="text-muted mb-0">Calendar year {{ year }} (January 1 – December 31)</p>
+                </div>
+                <div class="d-flex gap-2 flex-wrap">
+                    <form method="GET" class="d-flex gap-2">
+                        <select name="year" class="form-select" onchange="this.form.submit()" style="width: auto;">
+                            {% for option_year in year_options %}
+                            <option value="{{ option_year }}" {% if option_year == year %}selected{% endif %}>{{ option_year }}</option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                    <a href="{{ url_for('revenue_vs_cost_report_pdf', year=year) }}" target="_blank" class="btn btn-outline-secondary">
+                        <i class="bi bi-printer"></i> Print
+                    </a>
+                    <a href="{{ url_for('reports_index') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-arrow-left"></i> Back to Reports
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Clubhouse revenue</div>
+                    <div class="h3 mb-0 text-success">${{ '{:,.2f}'.format(year_totals.revenue) }}</div>
+                    <small class="text-muted">{{ year_totals.approved_bookings }} approved booking{{ 's' if year_totals.approved_bookings != 1 else '' }}</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Maintenance actual cost</div>
+                    <div class="h3 mb-0">${{ '{:,.2f}'.format(year_totals.actual_cost) }}</div>
+                    <small class="text-muted">{{ year_totals.jobs }} job{{ 's' if year_totals.jobs != 1 else '' }} · ${{ '{:,.2f}'.format(year_totals.estimated_cost) }} estimated</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Net (revenue − actual cost)</div>
+                    <div class="h3 mb-0 {% if year_totals.net >= 0 %}text-success{% else %}text-danger{% endif %}">${{ '{:,.2f}'.format(year_totals.net) }}</div>
+                    <small class="text-muted">Year ending December 31, {{ year }}</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Pending clubhouse revenue</div>
+                    <div class="h3 mb-0">${{ '{:,.2f}'.format(year_totals.pending_revenue) }}</div>
+                    <small class="text-muted">Not included in revenue until approved</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-0">
+            <h5 class="mb-0">Monthly comparison</h5>
+            <p class="text-muted small mb-0">Revenue is approved clubhouse bookings. Cost is maintenance actual cost from the yearly report.</p>
+        </div>
+        <div class="card-body pt-0">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th class="text-end">Approved bookings</th>
+                            <th class="text-end">Clubhouse Revenue</th>
+                            <th class="text-end">Jobs</th>
+                            <th class="text-end">Estimated Cost</th>
+                            <th class="text-end">Actual Cost</th>
+                            <th class="text-end">Net</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for month in months %}
+                        <tr>
+                            <td>{{ month.name }}</td>
+                            <td class="text-end">{{ month.approved_bookings }}</td>
+                            <td class="text-end">${{ '{:,.2f}'.format(month.revenue) }}</td>
+                            <td class="text-end">{{ month.jobs }}</td>
+                            <td class="text-end">${{ '{:,.2f}'.format(month.estimated_cost) }}</td>
+                            <td class="text-end">${{ '{:,.2f}'.format(month.actual_cost) }}</td>
+                            <td class="text-end {% if month.net >= 0 %}net-positive{% else %}net-negative{% endif %}">${{ '{:,.2f}'.format(month.net) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="year-total-row">
+                            <td>Year total (to Dec 31, {{ year }})</td>
+                            <td class="text-end">{{ year_totals.approved_bookings }}</td>
+                            <td class="text-end">${{ '{:,.2f}'.format(year_totals.revenue) }}</td>
+                            <td class="text-end">{{ year_totals.jobs }}</td>
+                            <td class="text-end">${{ '{:,.2f}'.format(year_totals.estimated_cost) }}</td>
+                            <td class="text-end">${{ '{:,.2f}'.format(year_totals.actual_cost) }}</td>
+                            <td class="text-end">${{ '{:,.2f}'.format(year_totals.net) }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

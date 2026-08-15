@@ -140,6 +140,19 @@
                 </div>
             </div>
         </div>
+
+        <div class="col-xl-3 col-md-6 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-dark bg-opacity-10 rounded-circle mb-3" style="width: 60px; height: 60px;">
+                        <i class="bi bi-shield-check text-dark" style="font-size: 1.5rem;"></i>
+                    </div>
+                    <h4 class="card-title mb-1">Security Log</h4>
+                    <p class="card-text text-muted">Sign-in and security events</p>
+                    <a href="{{ url_for('security_log') }}" class="btn btn-outline-dark btn-sm">View Log</a>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Main Content -->
@@ -163,35 +176,67 @@
                                     <th>Name</th>
                                     <th>Role</th>
                                     <th>Unit</th>
+                                    <th>2FA</th>
                                     <th>Status</th>
                                     <th>Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
+                                {% for user in users %}
                                 <tr>
                                     <td>
                                         <div class="d-flex align-items-center">
                                             <div class="avatar-sm bg-primary text-white rounded-circle me-2 d-flex align-items-center justify-content-center">
-                                                {{ current_user.first_name[0] }}{{ current_user.last_name[0] }}
+                                                {{ user.first_name[0] }}{{ user.last_name[0] }}
                                             </div>
                                             <div>
-                                                <div class="fw-bold">{{ current_user.first_name }} {{ current_user.last_name }}</div>
-                                                <small class="text-muted">{{ current_user.email }}</small>
+                                                <div class="fw-bold">{{ user.first_name }} {{ user.last_name }}</div>
+                                                <small class="text-muted">{{ user.username }} · {{ user.email }}</small>
                                             </div>
                                         </div>
                                     </td>
-                                    <td><span class="badge bg-primary">{{ current_user.role.title() }}</span></td>
-                                    <td>{{ current_user.unit_number or 'N/A' }}</td>
-                                    <td><span class="badge bg-success">Active</span></td>
+                                    <td><span class="badge bg-primary">{{ user.role.title() }}</span></td>
+                                    <td>{{ user.unit_number or '—' }}</td>
                                     <td>
-                                        <button class="btn btn-outline-primary btn-sm me-1">
+                                        {% if user.totp_enabled %}
+                                        <span class="badge bg-success">On</span>
+                                        {% elif user.totp_required %}
+                                        <span class="badge bg-warning text-dark">Required</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary">Off</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if user.is_active %}
+                                        <span class="badge bg-success">Active</span>
+                                        {% else %}
+                                        <span class="badge bg-danger">Disabled</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-outline-primary btn-sm"
+                                            data-bs-toggle="modal" data-bs-target="#editUserModal"
+                                            data-id="{{ user.id }}"
+                                            data-first-name="{{ user.first_name }}"
+                                            data-last-name="{{ user.last_name }}"
+                                            data-username="{{ user.username }}"
+                                            data-email="{{ user.email }}"
+                                            data-role="{{ user.role }}"
+                                            data-unit="{{ user.unit_number or '' }}"
+                                            data-phone="{{ user.phone or '' }}"
+                                            data-active="{{ 1 if user.is_active else 0 }}"
+                                            data-totp-required="{{ 1 if user.totp_required else 0 }}"
+                                            data-totp-enabled="{{ 1 if user.totp_enabled else 0 }}"
+                                            onclick="fillEditUser(this)">
                                             <i class="bi bi-pencil"></i>
-                                        </button>
-                                        <button class="btn btn-outline-danger btn-sm">
-                                            <i class="bi bi-trash"></i>
                                         </button>
                                     </td>
                                 </tr>
+                                {% else %}
+                                <tr>
+                                    <td colspan="6" class="text-muted">No users found.</td>
+                                </tr>
+                                {% endfor %}
                             </tbody>
                         </table>
                     </div>
@@ -410,10 +455,9 @@
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">Two-Factor Authentication</label>
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input" type="checkbox" id="twoFactorAuth">
-                                    <label class="form-check-label" for="twoFactorAuth">Require 2FA for admin</label>
-                                </div>
+                                <p class="small text-muted mb-0">
+                                    2FA is optional per account. Use the slider in User Management when adding or editing a user.
+                                </p>
                             </div>
                         </div>
                     </div>
@@ -430,34 +474,37 @@
 <div class="modal fade" id="addUserModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Add New User</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form>
+            <form method="POST" action="{{ url_for('admin_add_user') }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add New User</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label class="form-label">First Name</label>
-                            <input type="text" class="form-control" required>
+                            <input type="text" class="form-control" name="first_name" required>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Last Name</label>
-                            <input type="text" class="form-control" required>
+                            <input type="text" class="form-control" name="last_name" required>
                         </div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Email</label>
-                        <input type="email" class="form-control" required>
+                        <input type="email" class="form-control" name="email" required>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Username</label>
-                        <input type="text" class="form-control" required>
+                        <input type="text" class="form-control" name="username" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Password</label>
+                        <input type="password" class="form-control" name="password" required>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Role</label>
-                        <select class="form-select" required>
-                            <option value="">Select Role</option>
+                        <select class="form-select" name="role" required>
                             <option value="resident">Resident</option>
                             <option value="council">Council Member</option>
                             <option value="admin">Administrator</option>
@@ -465,18 +512,106 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Unit Number</label>
-                        <input type="text" class="form-control">
+                        <input type="text" class="form-control" name="unit_number">
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Phone</label>
-                        <input type="tel" class="form-control">
+                        <input type="tel" class="form-control" name="phone">
                     </div>
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary">Add User</button>
-            </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" name="totp_required" id="addUser2fa">
+                        <label class="form-check-label" for="addUser2fa">
+                            Require authenticator (2FA) on first sign-in
+                        </label>
+                    </div>
+                    <p class="small text-muted mb-0 mt-2">
+                        When this is on, the new user must finish the authenticator wizard before they can use the portal.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add User</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit User Modal -->
+<div class="modal fade" id="editUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" id="editUserForm" action="">
+                <div class="modal-header">
+                    <h5 class="modal-title">Edit User</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">First Name</label>
+                            <input type="text" class="form-control" name="first_name" id="editFirstName" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Last Name</label>
+                            <input type="text" class="form-control" name="last_name" id="editLastName" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Email</label>
+                        <input type="email" class="form-control" name="email" id="editEmail" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Username</label>
+                        <input type="text" class="form-control" name="username" id="editUsername" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">New password</label>
+                        <input type="password" class="form-control" name="password" placeholder="Leave blank to keep the current password">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Role</label>
+                        <select class="form-select" name="role" id="editRole" required>
+                            <option value="resident">Resident</option>
+                            <option value="council">Council Member</option>
+                            <option value="admin">Administrator</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Unit Number</label>
+                        <input type="text" class="form-control" name="unit_number" id="editUnit">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Phone</label>
+                        <input type="tel" class="form-control" name="phone" id="editPhone">
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" role="switch" name="is_active" id="editActive" checked>
+                        <label class="form-check-label" for="editActive">Account is active</label>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" name="totp_required" id="editUser2fa">
+                        <label class="form-check-label" for="editUser2fa">
+                            Require authenticator (2FA)
+                        </label>
+                    </div>
+                    <p class="small text-muted mt-2 mb-0" id="edit2faStatus"></p>
+                </div>
+                <div class="modal-footer justify-content-between">
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-outline-warning" form="reset2faForm">Reset authenticator</button>
+                        <button type="submit" class="btn btn-outline-danger" form="deleteUserForm" id="deleteUserBtn" onclick="return confirmDeleteUser();">
+                            Delete user
+                        </button>
+                    </div>
+                    <div>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save</button>
+                    </div>
+                </div>
+            </form>
+            <form method="POST" id="reset2faForm" action=""></form>
+            <form method="POST" id="deleteUserForm" action=""></form>
         </div>
     </div>
 </div>
@@ -587,7 +722,7 @@
 
 <style>
 .bg-gradient-danger {
-    background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+    background: linear-gradient(135deg, #8d3a30 0%, #c46a5c 100%);
 }
 
 .avatar-sm {
@@ -616,4 +751,38 @@
     vertical-align: middle;
 }
 </style>
+<script>
+function fillEditUser(btn) {
+    var id = btn.getAttribute('data-id');
+    document.getElementById('editUserForm').action = '/admin/users/' + id + '/edit';
+    document.getElementById('reset2faForm').action = '/admin/users/' + id + '/reset-2fa';
+    document.getElementById('deleteUserForm').action = '/admin/users/' + id + '/delete';
+    document.getElementById('editFirstName').value = btn.getAttribute('data-first-name') || '';
+    document.getElementById('editLastName').value = btn.getAttribute('data-last-name') || '';
+    document.getElementById('editUsername').value = btn.getAttribute('data-username') || '';
+    document.getElementById('editEmail').value = btn.getAttribute('data-email') || '';
+    document.getElementById('editRole').value = btn.getAttribute('data-role') || 'resident';
+    document.getElementById('editUnit').value = btn.getAttribute('data-unit') || '';
+    document.getElementById('editPhone').value = btn.getAttribute('data-phone') || '';
+    document.getElementById('editActive').checked = btn.getAttribute('data-active') === '1';
+    document.getElementById('editUser2fa').checked = btn.getAttribute('data-totp-required') === '1';
+    var status = document.getElementById('edit2faStatus');
+    if (btn.getAttribute('data-totp-enabled') === '1') {
+        status.textContent = 'Authenticator is already set up. Reset it if they lost their phone.';
+    } else if (btn.getAttribute('data-totp-required') === '1') {
+        status.textContent = 'They will be asked to finish the setup wizard on next sign-in.';
+    } else {
+        status.textContent = '2FA is optional. Turn the slider on to require it.';
+    }
+    var deleteBtn = document.getElementById('deleteUserBtn');
+    var isSelf = String(id) === '{{ current_user.id }}';
+    deleteBtn.classList.toggle('d-none', isSelf);
+    deleteBtn.dataset.userName = ((btn.getAttribute('data-first-name') || '') + ' ' + (btn.getAttribute('data-last-name') || '')).trim();
+}
+
+function confirmDeleteUser() {
+    var name = document.getElementById('deleteUserBtn').dataset.userName || 'this user';
+    return confirm('Delete ' + name + '? This cannot be undone. If they have bookings or maintenance records, disable the account instead.');
+}
+</script>
 {% endblock %}

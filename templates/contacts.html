@@ -3,29 +3,395 @@
 {% block title %}Community Contacts - Avondale Strata Portal{% endblock %}
 
 {% block extra_css %}
+<style>
+.contacts-page {
+    max-width: 1180px;
+}
+
+@media (min-width: 1400px) {
+    .container.contacts-page,
+    .container-fluid.contacts-page {
+        max-width: 100%;
+        width: 100%;
+    }
+
+    #businessContactsTable .business-data-row td:first-child,
+    #businessContactsTable th:first-child {
+        max-width: 280px !important;
+        width: 220px !important;
+    }
+
+    #businessContactsTable .business-data-row td:nth-child(2),
+    #businessContactsTable th:nth-child(2) {
+        max-width: 280px !important;
+        width: 200px !important;
+    }
+
+    #businessContactsTable td:nth-child(4) {
+        max-width: 340px !important;
+    }
+
+    #businessContactsTable td:nth-child(7),
+    #businessContactsTable th:nth-child(7) {
+        min-width: 7rem !important;
+        width: 8.5rem !important;
+        max-width: 11rem !important;
+    }
+
+    #residentsTable .resident-data-row td:nth-child(3),
+    #residentsTable td.contacts-name-cell,
+    #residentsTable th:nth-child(3) {
+        max-width: 360px !important;
+        width: 320px !important;
+    }
+
+    #residentsTable .resident-data-row td:nth-child(4) {
+        max-width: 480px !important;
+        width: 400px !important;
+    }
+}
+
+.contacts-hero {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.contacts-hero h1 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.475rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: #1a1815;
+    margin-bottom: 0.25rem;
+}
+
+.contacts-hero-icon {
+    width: 3.6rem;
+    height: 3.6rem;
+    border-radius: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--avondale-menu-fade);
+    color: #fff;
+    margin-right: 0.7rem;
+    font-size: 1.725rem;
+}
+
+.contacts-add-btn {
+    position: absolute;
+    right: 0;
+    top: 0.35rem;
+    border: 0;
+    border-radius: 999px;
+    padding: 0.55rem 1.05rem;
+    font-weight: 600;
+    background: var(--avondale-menu-fade);
+    color: #fff;
+    box-shadow: 0 8px 18px rgba(30, 77, 123, 0.28);
+}
+
+.contacts-add-btn:hover {
+    color: #fff;
+    background: linear-gradient(180deg, #163d62 0%, #2f6d99 55%, #6aa3c8 100%);
+}
+
+.contacts-toolbar {
+    border: 1px solid #e2e8f0;
+    border-radius: 1rem;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+    background: #fff;
+    margin-bottom: 1.25rem;
+}
+
+.contacts-toolbar .form-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #64748b;
+    margin-bottom: 0.35rem;
+}
+
+.contacts-toolbar .form-control,
+.contacts-toolbar .form-select {
+    border-radius: 0.75rem;
+    border-color: #e2e8f0;
+    min-height: 2.6rem;
+}
+
+.contacts-toolbar .input-group-text {
+    border-radius: 0.75rem 0 0 0.75rem;
+    border-color: #e2e8f0;
+    background: #f8fafc;
+    color: #64748b;
+}
+
+.contacts-toolbar .input-group .form-control {
+    border-radius: 0 0.75rem 0.75rem 0;
+}
+
+.contacts-clear-btn {
+    border-radius: 0.75rem;
+    min-height: 2.6rem;
+    font-weight: 600;
+    color: #475569;
+    border-color: #e2e8f0;
+}
+
+.contacts-section {
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 1rem !important;
+    overflow: hidden;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.045);
+}
+
+.contacts-section > .card-header {
+    background: #fff !important;
+    border-bottom: 1px solid #eef2f7;
+    padding: 0.85rem 1rem;
+}
+
+.contacts-section-emergency {
+    border-left: 4px solid #ef4444 !important;
+}
+
+.contacts-section-residents {
+    border-left: 4px solid #10b981 !important;
+}
+
+.contacts-section-business {
+    border-left: 4px solid #1a4a46 !important;
+}
+
+.contacts-section-legacy {
+    border-left: 4px solid #f59e0b !important;
+}
+
+.contacts-section-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #0f172a;
+    cursor: pointer;
+}
+
+.contacts-section-icon {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.7rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+}
+
+.contacts-section-emergency .contacts-section-icon {
+    background: #fef2f2;
+    color: #dc2626;
+}
+
+.contacts-section-residents .contacts-section-icon {
+    background: #ecfdf5;
+    color: #059669;
+}
+
+.contacts-section-business .contacts-section-icon {
+    background: #e7f1ef;
+    color: #1a4a46;
+}
+
+.contacts-section-legacy .contacts-section-icon {
+    background: #fffbeb;
+    color: #d97706;
+}
+
+.contacts-count {
+    background: #f1f5f9 !important;
+    color: #334155 !important;
+    border-radius: 999px;
+    font-weight: 700;
+    padding: 0.3em 0.65em;
+}
+
+.contacts-section-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.residents-actions-bar {
+    justify-content: flex-end;
+    margin-bottom: 0.35rem;
+}
+
+.contacts-action-btn {
+    border-radius: 999px !important;
+    border: 1px solid #e2e8f0 !important;
+    background: #fff !important;
+    color: #334155 !important;
+    font-weight: 600;
+}
+
+.contacts-action-btn:hover {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+
+#residentsSectionChevron:hover,
+#businessContactsSectionChevron:hover,
+#legacyContactsSectionChevron:hover,
+#emergencyContactsSectionChevron:hover {
+    background-color: #f1f5f9;
+    color: #0f172a;
+}
+
+.residents-print-preview {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: #f8fafc;
+    overflow: auto;
+    display: none;
+}
+
+.residents-print-preview.is-open {
+    display: block;
+}
+
+.residents-print-preview-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.9rem 1.25rem;
+    background: #fff;
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+}
+
+.residents-print-preview-sheet {
+    max-width: 900px;
+    margin: 1.25rem auto 2rem;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1.25rem 1.4rem 1.75rem;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+}
+
+.residents-print-preview-sheet h1 {
+    font-size: 1.35rem;
+    font-weight: 700;
+    margin: 0 0 0.25rem;
+}
+
+.residents-print-preview-sheet table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1rem;
+}
+
+.residents-print-preview-sheet th,
+.residents-print-preview-sheet td {
+    border-bottom: 1px solid #e2e8f0;
+    padding: 0.45rem 0.55rem;
+    text-align: left;
+    vertical-align: top;
+}
+
+.residents-print-preview-sheet th {
+    background: #334155;
+    color: #fff;
+    font-weight: 600;
+}
+
+.residents-print-preview-sheet tbody tr:nth-child(even) {
+    background: #f8fafc;
+}
+
+.residents-print-unit {
+    display: inline-block;
+    background: #334155;
+    color: #fff;
+    border-radius: 6px;
+    padding: 0.1rem 0.5rem;
+    font-weight: 700;
+    min-width: 2.4rem;
+    text-align: center;
+}
+
+@media print {
+    .contacts-hero,
+    .contacts-toolbar,
+    .contacts-add-btn,
+    .residents-actions-bar {
+        display: none !important;
+    }
+
+    body.printing-residents-preview * {
+        visibility: hidden;
+    }
+    body.printing-residents-preview .residents-print-preview,
+    body.printing-residents-preview .residents-print-preview * {
+        visibility: visible;
+    }
+    body.printing-residents-preview .residents-print-preview {
+        position: static !important;
+        background: #fff !important;
+        overflow: visible !important;
+        display: block !important;
+    }
+    body.printing-residents-preview .residents-print-preview-toolbar {
+        display: none !important;
+    }
+    body.printing-residents-preview .residents-print-preview-sheet {
+        max-width: none;
+        margin: 0;
+        border: 0;
+        box-shadow: none;
+        border-radius: 0;
+        padding: 0;
+    }
+    body.printing-residents-preview .navbar,
+    body.printing-residents-preview .sidebar,
+    body.printing-residents-preview .emergency-nav {
+        display: none !important;
+    }
+}
+</style>
 {% endblock %}
 
 {% block content %}
-<div class="container">
-    <!-- Page Header -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <h1 class="h2 mb-1">
-                        <i class="bi bi-person-lines-fill text-primary"></i> Community Contacts
-                    </h1>
-                    <p class="text-muted mb-0">Manage business contacts, emergency contacts, and community information</p>
-                </div>
-                {% if current_user.role in ['council', 'admin'] %}
-                <div class="d-flex gap-2">
-                    <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addContactModal">
-                        <i class="bi bi-person-plus"></i> Add Contact
-                    </button>
-                </div>
-                {% endif %}
-            </div>
+<div class="container-fluid contacts-page">
+    <div class="contacts-hero">
+        <div>
+            <h1>
+                <span class="contacts-hero-icon"><i class="bi bi-people"></i></span>
+                Community Contacts
+            </h1>
+            <p class="text-muted mb-0">Find residents, businesses, and emergency numbers in one place.</p>
         </div>
+        {% if current_user.role in ['council', 'admin'] %}
+        <button class="btn contacts-add-btn" data-bs-toggle="modal" data-bs-target="#addContactModal">
+            <i class="bi bi-person-plus me-1"></i> Add Contact
+        </button>
+        {% endif %}
     </div>
 
     <!-- Flash Messages -->
@@ -40,45 +406,43 @@
         {% endif %}
     {% endwith %}
 
-    <!-- Filter and Search -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-md-4">
-                            <label class="form-label">Search</label>
-                            <input type="text" class="form-control" id="searchContacts" placeholder="Search by name, company, unit, phone, role, or trade… (3 digits, e.g. 181 = unit only)">
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label">Category</label>
-                            <select class="form-select" id="categoryFilter">
-                                <option value="">All Categories</option>
-                                <option value="emergency">Emergency Contacts</option>
-                                <option value="maintenance">Maintenance</option>
-                                <option value="ground_maintenance">Ground Maintenance</option>
-                                <option value="management">Property Management</option>
-                                <option value="security">Security</option>
-                                <option value="utilities">Utilities</option>
-                                <option value="resident">Residents</option>
-                            </select>
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label">Sort By</label>
-                            <select class="form-select" id="sortFilter">
-                                <option value="name">Name</option>
-                                <option value="role">Role</option>
-                                <option value="unit">Unit Number</option>
-                                <option value="emergency">Emergency First</option>
-                                <option value="recent">Recently Added</option>
-                            </select>
-                        </div>
-                        <div class="col-md-2 d-flex align-items-end">
-                            <button class="btn btn-outline-secondary w-100" onclick="clearFilters()">
-                                <i class="bi bi-arrow-clockwise"></i> Clear
-                            </button>
-                        </div>
+    <div class="card contacts-toolbar">
+        <div class="card-body py-3">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label" for="searchContacts">Search</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control" id="searchContacts" placeholder="Name, company, unit, phone, role, or trade">
                     </div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="categoryFilter">Category</label>
+                    <select class="form-select" id="categoryFilter">
+                        <option value="">All Categories</option>
+                        <option value="emergency">Emergency Contacts</option>
+                        <option value="maintenance">Maintenance</option>
+                        <option value="ground_maintenance">Ground Maintenance</option>
+                        <option value="management">Property Management</option>
+                        <option value="security">Security</option>
+                        <option value="utilities">Utilities</option>
+                        <option value="resident">Residents</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="sortFilter">Sort by</label>
+                    <select class="form-select" id="sortFilter">
+                        <option value="name">Name</option>
+                        <option value="role">Role</option>
+                        <option value="unit">Unit Number</option>
+                        <option value="emergency">Emergency First</option>
+                        <option value="recent">Recently Added</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button class="btn contacts-clear-btn w-100" onclick="clearFilters()">
+                        <i class="bi bi-arrow-clockwise"></i> Clear
+                    </button>
                 </div>
             </div>
         </div>
@@ -87,19 +451,17 @@
     <!-- Emergency Contacts Section -->
     <div class="row mb-4">
         <div class="col-12">
-            <div class="card border-danger border-2">
-                <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center">
-                    <h5 class="card-title mb-0" style="cursor: pointer;" onclick="toggleSection('emergencyContactsSection')">
-                        <span>
-                            <i class="bi bi-exclamation-triangle"></i> Emergency Contacts
-                            <span class="badge bg-light text-danger ms-2" id="emergencyContactsCount">{{ emergency_contacts|length }}</span>
-                        </span>
-                    </h5>
-                    <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-chevron-right" id="emergencyContactsSectionChevron" style="cursor: pointer;" onclick="toggleSection('emergencyContactsSection')"></i>
-                        <a href="{{ url_for('dashboard') }}" class="btn btn-outline-light btn-sm">
-                            <i class="bi bi-house-door"></i> Return to Main Menu
-                        </a>
+            <div class="card contacts-section contacts-section-emergency">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <h5 class="contacts-section-title" onclick="toggleSection('emergencyContactsSection')">
+                            <span class="contacts-section-icon"><i class="bi bi-exclamation-triangle"></i></span>
+                            Emergency Contacts
+                            <span class="badge contacts-count" id="emergencyContactsCount">{{ emergency_contacts|length }}</span>
+                        </h5>
+                        <div class="contacts-section-actions">
+                            <i class="bi bi-chevron-right" id="emergencyContactsSectionChevron" style="cursor: pointer;" onclick="toggleSection('emergencyContactsSection')"></i>
+                        </div>
                     </div>
                 </div>
                 <div class="card-body" id="emergencyContactsSection">
@@ -112,7 +474,7 @@
                     <div id="emergencyContacts">
                         {% if emergency_contacts %}
                             {% for contact in emergency_contacts %}
-                            <div class="row mb-2 p-2 border-bottom border-danger border-opacity-25 emergency-contact-row">
+                            <div class="row mb-2 p-2 border-bottom border-danger border-opacity-25 emergency-contact-row" data-contact-id="{{ contact.id }}">
                                 <div class="col-md-3">
                                     {% if contact.company_name and contact.name == contact.company_name %}
                                         <!-- If name and company are the same, show company name -->
@@ -199,16 +561,16 @@
                                 <div class="col-md-1">
                                     {% if current_user.role in ['council', 'admin'] %}
                                     <div class="btn-group-vertical btn-group-sm">
-                                        <button class="btn btn-outline-primary btn-sm" onclick="editContact({{ contact.id }})" title="Edit Contact">
+                                        <button class="btn btn-outline-primary btn-sm" onclick="editContact({{ contact.id }}, 'emergencyContactsSection')" title="Edit Contact">
                                             <i class="bi bi-pencil"></i>
                                         </button>
-                                        <button class="btn btn-outline-info btn-sm" onclick="viewContact({{ contact.id }})" title="View Details">
+                                        <button class="btn btn-outline-info btn-sm" onclick="viewContact({{ contact.id }}, 'emergencyContactsSection')" title="View Details">
                                             <i class="bi bi-eye"></i>
                                         </button>
                                     </div>
                                     {% else %}
                                     <div class="btn-group-vertical btn-group-sm">
-                                        <button class="btn btn-outline-info btn-sm" onclick="viewContact({{ contact.id }})" title="View Details">
+                                        <button class="btn btn-outline-info btn-sm" onclick="viewContact({{ contact.id }}, 'emergencyContactsSection')" title="View Details">
                                             <i class="bi bi-eye"></i>
                                         </button>
                                     </div>
@@ -230,37 +592,40 @@
 
     <!-- Residents Section -->
     {% if residents %}
+    <div class="row mb-2">
+        <div class="col-12">
+            <div class="contacts-section-actions residents-actions-bar">
+                {% if current_user.role in ['council', 'admin'] %}
+                <button class="btn btn-sm contacts-action-btn" onclick="exportResidentsXLSX()">
+                    <i class="bi bi-file-earmark-excel"></i> Export Excel
+                </button>
+                <button class="btn btn-sm contacts-action-btn" data-bs-toggle="modal" data-bs-target="#importResidentsModal">
+                    <i class="bi bi-upload"></i> Import
+                </button>
+                {% endif %}
+                <button type="button" class="btn btn-sm contacts-action-btn" onclick="printResidentsDirectory()" title="Print unit, name, phone, and email (sorted by unit)">
+                    <i class="bi bi-printer"></i> Print directory
+                </button>
+                {% if current_user.role in ['council', 'admin'] %}
+                <button type="button" class="btn btn-sm contacts-action-btn" onclick="goToResidentEmailCompose()" title="Open the email screen for selected residents">
+                    <i class="bi bi-envelope"></i> Email selected
+                </button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
     <div class="row mb-4">
         <div class="col-12">
-            <div class="card border-success border-2" id="residentsCard">
-                <div class="card-header bg-success text-white">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h5 class="card-title mb-0" style="cursor: pointer;" onclick="toggleSection('residentsSection')">
-                            <span>
-                                <i class="bi bi-house-door"></i> Residents
-                                <span class="badge bg-light text-success ms-2">{{ residents|length }}</span>
-                            </span>
+            <div class="card contacts-section contacts-section-residents" id="residentsCard">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <h5 class="contacts-section-title" onclick="toggleSection('residentsSection')">
+                            <span class="contacts-section-icon"><i class="bi bi-house-door"></i></span>
+                            Residents
+                            <span class="badge contacts-count">{{ residents|length }}</span>
                         </h5>
-                        <div class="d-flex align-items-center gap-2">
+                        <div class="contacts-section-actions">
                             <i class="bi bi-chevron-right" id="residentsSectionChevron" style="cursor: pointer;" onclick="toggleSection('residentsSection')"></i>
-                            {% if current_user.role in ['council', 'admin'] %}
-                            <div class="d-flex gap-2">
-                                <button class="btn btn-light btn-sm" onclick="exportResidentsXLSX()">
-                                    <i class="bi bi-file-earmark-excel"></i> Export Excel
-                                </button>
-                                <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#importResidentsModal">
-                                    <i class="bi bi-upload"></i> Import
-                                </button>
-                            </div>
-                            {% endif %}
-                            <button type="button" class="btn btn-outline-light btn-sm" onclick="printResidentsDirectory()" title="Print unit, name, phone, and email (sorted by unit)">
-                                <i class="bi bi-printer"></i> Print directory
-                            </button>
-                            {% if current_user.role in ['council', 'admin'] %}
-                            <button type="button" class="btn btn-outline-light btn-sm" onclick="goToResidentEmailCompose()" title="Open the email screen for selected residents">
-                                <i class="bi bi-envelope"></i> Email selected
-                            </button>
-                            {% endif %}
                         </div>
                     </div>
                 </div>
@@ -320,7 +685,7 @@
                                     </ul>
                                 </div>
                                 <div class="px-3 py-2 bg-light small text-muted">
-                                    <i class="bi bi-link-45deg"></i> These checkboxes stay in sync with the first column in the table below (or use <strong>Select all with email</strong> above without opening this list). When you are ready, use <strong>Email selected</strong> in the green header to open a separate compose screen.
+                                    <i class="bi bi-link-45deg"></i> These checkboxes stay in sync with the first column in the table below (or use <strong>Select all with email</strong> above without opening this list). When you are ready, use <strong>Email selected</strong> in the Residents header to open a separate compose screen.
                                 </div>
                             </div>
                         </div>
@@ -347,13 +712,12 @@
                                         </span>
                                     </th>
                                     <th>Ref</th>
-                                    <th>Notes</th>
-                                    <th>Actions</th>
+                                    <th class="residents-actions-header">Edit</th>
                                 </tr>
                             </thead>
                             <tbody id="residentsTableBody">
                                 {% for resident in residents %}
-                                <tr data-contact-id="{{ resident.id }}" data-emergency="{% if resident.is_emergency_contact %}true{% else %}false{% endif %}">
+                                <tr class="resident-data-row" data-contact-id="{{ resident.id }}" data-emergency="{% if resident.is_emergency_contact %}true{% else %}false{% endif %}">
                                     <td class="text-center residents-select-col align-middle">
                                         {% if current_user.role in ['council', 'admin'] %}
                                         <input type="checkbox" class="form-check-input m-0 resident-email-cb" name="resident_email_cb"
@@ -364,14 +728,14 @@
                                     </td>
                                     <td>
                                         {% if resident.unit_number %}
-                                        <span class="badge bg-success" style="cursor: pointer;" onclick="editContact({{ resident.id }})" title="Click to edit">{{ resident.unit_number }}</span>
+                                        <span class="badge bg-success" style="cursor: pointer;" onclick="editContact({{ resident.id }}, 'residentsSection')" title="Click to edit">{{ resident.unit_number }}</span>
                                         {% else %}
                                         <span class="text-muted">N/A</span>
                                         {% endif %}
                                     </td>
-                                    <td style="vertical-align: top;">
-                                        <div class="d-flex align-items-start gap-2 flex-wrap">
-                                            <div class="fw-bold" style="cursor: pointer; line-height: 1.3; min-width: 0; flex: 1 1 auto;" onclick="editContact({{ resident.id }})" title="Click to edit">{{ resident.name }}</div>
+                                    <td class="contacts-name-cell">
+                                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                                            <div class="fw-bold" style="cursor: pointer; line-height: 1.3; min-width: 0; flex: 1 1 auto;" onclick="editContact({{ resident.id }}, 'residentsSection')" title="Click to edit">{{ resident.name }}</div>
                                             {% if resident.is_emergency_contact %}
                                             <small class="text-danger" style="flex-shrink: 0; white-space: nowrap;">
                                                 <i class="bi bi-exclamation-triangle"></i> Emergency Contact
@@ -462,32 +826,36 @@
                                         <span class="text-muted">-</span>
                                         {% endif %}
                                     </td>
-                                    <td>
-                                        {% if resident.notes %}
-                                        <small class="text-muted">{{ resident.notes }}</small>
-                                        {% else %}
-                                        <span class="text-muted">N/A</span>
-                                        {% endif %}
-                                    </td>
-                                    <td>
-                                        <div class="btn-group btn-group-sm" role="group">
-                                            <button class="btn btn-outline-info" onclick="viewContact({{ resident.id }})" title="View">
+                                    <td rowspan="2" class="residents-actions-cell">
+                                        <div class="btn-group-vertical btn-group-sm" role="group">
+                                            <button class="btn btn-outline-info btn-sm" onclick="viewContact({{ resident.id }}, 'residentsSection')" title="View">
                                                 <i class="bi bi-eye"></i>
                                             </button>
                                             {% if resident.unit_number %}
-                                            <a href="{{ url_for('view_unit_assumptions', unit_number=resident.unit_number) }}" class="btn btn-outline-success" title="Assumptions">
+                                            <a href="{{ url_for('view_unit_assumptions', unit_number=resident.unit_number) }}" class="btn btn-outline-success btn-sm" title="Assumptions">
                                                 <i class="bi bi-file-earmark-ruled"></i>
                                             </a>
                                             {% endif %}
                                             {% if current_user.role in ['council', 'admin'] %}
-                                            <button class="btn btn-outline-primary" onclick="editContact({{ resident.id }})" title="Edit">
+                                            <button class="btn btn-outline-primary btn-sm" onclick="editContact({{ resident.id }}, 'residentsSection')" title="Edit">
                                                 <i class="bi bi-pencil"></i>
                                             </button>
-                                            <button class="btn btn-outline-danger" onclick="deleteContact({{ resident.id }})" title="Delete">
+                                            <button class="btn btn-outline-danger btn-sm" onclick="deleteContact({{ resident.id }})" title="Delete">
                                                 <i class="bi bi-trash"></i>
                                             </button>
                                             {% endif %}
                                         </div>
+                                    </td>
+                                </tr>
+                                <tr class="resident-notes-row" data-contact-id="{{ resident.id }}">
+                                    <td class="residents-select-col"></td>
+                                    <td colspan="4">
+                                        <span class="resident-notes-label">Notes</span>
+                                        {% if resident.notes %}
+                                        <span class="resident-notes-text">{{ resident.notes }}</span>
+                                        {% else %}
+                                        <span class="text-muted">N/A</span>
+                                        {% endif %}
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -502,32 +870,35 @@
 
     <!-- Business Contacts Section -->
     {% if business_contacts %}
+    <div class="row mb-2">
+        <div class="col-12">
+            <div class="contacts-section-actions residents-actions-bar">
+                {% if current_user.role in ['council', 'admin'] %}
+                <button class="btn btn-sm contacts-action-btn" data-bs-toggle="modal" data-bs-target="#importContactsModal">
+                    <i class="bi bi-upload"></i> Import
+                </button>
+                <button class="btn btn-sm contacts-action-btn" onclick="exportContacts()">
+                    <i class="bi bi-download"></i> Export
+                </button>
+                {% endif %}
+                <button class="btn btn-sm contacts-action-btn" onclick="printBusinessContacts()" title="Print business contacts (A–Z by company)">
+                    <i class="bi bi-printer"></i> Print
+                </button>
+            </div>
+        </div>
+    </div>
     <div class="row mb-4">
         <div class="col-12">
-            <div class="card border-primary border-2" id="businessContactsCard">
-                <div class="card-header bg-primary text-white">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h5 class="card-title mb-0" style="cursor: pointer;" onclick="toggleSection('businessContactsSection')">
-                            <span>
-                                <i class="bi bi-building"></i> Business Contacts
-                                <span class="badge bg-light text-primary ms-2">{{ business_contacts|length }}</span>
-                            </span>
+            <div class="card contacts-section contacts-section-business" id="businessContactsCard">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <h5 class="contacts-section-title" onclick="toggleSection('businessContactsSection')">
+                            <span class="contacts-section-icon"><i class="bi bi-building"></i></span>
+                            Business Contacts
+                            <span class="badge contacts-count">{{ business_contacts|length }}</span>
                         </h5>
-                        <div class="d-flex align-items-center gap-2">
+                        <div class="contacts-section-actions">
                             <i class="bi bi-chevron-right" id="businessContactsSectionChevron" style="cursor: pointer;" onclick="toggleSection('businessContactsSection')"></i>
-                            {% if current_user.role in ['council', 'admin'] %}
-                            <div class="d-flex gap-2">
-                                <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#importContactsModal">
-                                    <i class="bi bi-upload"></i> Import
-                                </button>
-                                <button class="btn btn-outline-light btn-sm" onclick="exportContacts()">
-                                    <i class="bi bi-download"></i> Export
-                                </button>
-                            </div>
-                            {% endif %}
-                            <button class="btn btn-outline-light btn-sm" onclick="printBusinessContacts()" title="Print business contacts (A–Z by company)">
-                                <i class="bi bi-printer"></i> Print
-                            </button>
                         </div>
                     </div>
                 </div>
@@ -548,26 +919,25 @@
                                      <th>Contact Info</th>
                                      <th>Cat.</th>
                                      <th>C</th>
-                                     <th>Insurance<br>Provider</th>
-                                     <th>Policy#</th>
-                                     <th>WS#</th>
-                                     <th>Notes</th>
-                                     <th style="min-width: 150px; max-width: 150px; width: 150px; display: table-cell !important; visibility: visible !important; position: sticky; right: 0; background-color: #f8f9fa; z-index: 11; box-shadow: -2px 0 5px rgba(0,0,0,0.1); padding-left: 8px; padding-right: 8px;">Actions</th>
+                                     <th class="business-insurance-header">Insurance<br>Provider</th>
+                                     <th>Policy<wbr>#</th>
+                                     <th>Work Safe #</th>
+                                     <th style="min-width: 46px; max-width: 46px; width: 46px; display: table-cell !important; visibility: visible !important; position: sticky; right: 0; background-color: #ebe6db; z-index: 11; box-shadow: -2px 0 5px rgba(0,0,0,0.1); padding-left: 2px; padding-right: 2px;">Edit</th>
                                  </tr>
                              </thead>
                             <tbody id="businessContactsTableBody">
                                 {% for contact in business_contacts %}
-                                <tr data-contact-id="{{ contact.id }}" data-emergency="{% if contact.is_emergency_contact %}true{% else %}false{% endif %}">
+                                <tr class="business-data-row" data-contact-id="{{ contact.id }}" data-emergency="{% if contact.is_emergency_contact %}true{% else %}false{% endif %}">
                                     <td>
                                          {% if contact.company_name %}
-                                         <span class="fw-bold" style="font-size: 1.05em; cursor: pointer;" onclick="editContact({{ contact.id }})" title="Click to edit">{{ contact.company_name }}</span>
+                                         <span class="fw-bold" style="font-size: 1.05em; cursor: pointer;" onclick="editContact({{ contact.id }}, 'businessContactsSection')" title="Click to edit">{{ contact.company_name }}</span>
                                          {% else %}
                                          <span class="text-muted">N/A</span>
                                          {% endif %}
                                      </td>
                                     <td>
                                         <div>
-                                            <div class="fw-bold" style="cursor: pointer;" onclick="editContact({{ contact.id }})" title="Click to edit">{{ contact.name }}</div>
+                                            <div class="fw-bold" style="cursor: pointer;" onclick="editContact({{ contact.id }}, 'businessContactsSection')" title="Click to edit">{{ contact.name }}</div>
                                             {% if contact.is_emergency_contact %}
                                             <small class="text-danger">
                                                 <i class="bi bi-exclamation-triangle"></i> Emergency Contact
@@ -598,7 +968,7 @@
                                      </td>
                                     <td>
                                         {% if contact.category %}
-                                        <span class="badge bg-primary">{{ contact.category.title() }}</span>
+                                        <span class="badge bg-primary badge-wrap">{{ contact.category.replace('_', ' ').title() }}</span>
                                         {% else %}
                                         <span class="text-muted">N/A</span>
                                         {% endif %}
@@ -633,20 +1003,13 @@
                                         <span class="text-muted">-</span>
                                         {% endif %}
                                     </td>
-                                    <td>
-                                        {% if contact.notes %}
-                                        <div class="text-muted">{{ contact.notes }}</div>
-                                        {% else %}
-                                        <span class="text-muted">N/A</span>
-                                        {% endif %}
-                                    </td>
-                                    <td style="min-width: 150px; max-width: 150px; width: 150px; white-space: nowrap; display: table-cell !important; visibility: visible !important; position: sticky; right: 0; background-color: white; z-index: 10; box-shadow: -2px 0 5px rgba(0,0,0,0.1); padding-left: 8px; padding-right: 8px;">
-                                        <div class="btn-group btn-group-sm" role="group" style="display: inline-flex !important; visibility: visible !important;">
-                                            <button class="btn btn-outline-info btn-sm" onclick="viewContact({{ contact.id }})" title="View">
+                                    <td rowspan="2" style="min-width: 46px; max-width: 46px; width: 46px; white-space: nowrap; display: table-cell !important; visibility: visible !important; position: sticky; right: 0; z-index: 10; background-color: #f3efe6; box-shadow: -2px 0 5px rgba(0,0,0,0.1); padding: 4px 3px;">
+                                        <div class="btn-group-vertical btn-group-sm" role="group" style="display: inline-flex !important; visibility: visible !important;">
+                                            <button class="btn btn-outline-info btn-sm" onclick="viewContact({{ contact.id }}, 'businessContactsSection')" title="View">
                                                 <i class="bi bi-eye"></i>
                                             </button>
                                             {% if current_user.role in ['council', 'admin'] %}
-                                            <button class="btn btn-outline-primary btn-sm" onclick="editContact({{ contact.id }})" title="Edit">
+                                            <button class="btn btn-outline-primary btn-sm" onclick="editContact({{ contact.id }}, 'businessContactsSection')" title="Edit">
                                                 <i class="bi bi-pencil"></i>
                                             </button>
                                             <button class="btn btn-outline-danger btn-sm" onclick="deleteContact({{ contact.id }})" title="Delete">
@@ -654,6 +1017,16 @@
                                             </button>
                                             {% endif %}
                                         </div>
+                                    </td>
+                                </tr>
+                                <tr class="business-notes-row" data-contact-id="{{ contact.id }}">
+                                    <td colspan="9">
+                                        <span class="business-notes-label">Notes</span>
+                                        {% if contact.notes %}
+                                        <span class="business-notes-text">{{ contact.notes }}</span>
+                                        {% else %}
+                                        <span class="text-muted">N/A</span>
+                                        {% endif %}
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -670,13 +1043,14 @@
     {% if legacy_contacts %}
     <div class="row mb-4">
         <div class="col-12">
-            <div class="card border-warning border-2">
-                <div class="card-header bg-warning text-dark" style="cursor: pointer;" onclick="toggleSection('legacyContactsSection')">
-                    <h5 class="card-title mb-0 d-flex justify-content-between align-items-center">
-                        <span>
-                            <i class="bi bi-exclamation-triangle"></i> Legacy Contacts
-                            <span class="badge bg-light text-warning ms-2">{{ legacy_contacts|length }}</span>
-                            <small class="ms-2">(Please update these contacts to specify their type)</small>
+            <div class="card contacts-section contacts-section-legacy">
+                <div class="card-header" style="cursor: pointer;" onclick="toggleSection('legacyContactsSection')">
+                    <h5 class="contacts-section-title w-100 justify-content-between">
+                        <span class="d-inline-flex align-items-center gap-2">
+                            <span class="contacts-section-icon"><i class="bi bi-exclamation-triangle"></i></span>
+                            Legacy Contacts
+                            <span class="badge contacts-count">{{ legacy_contacts|length }}</span>
+                            <small class="text-muted fw-normal">(Please update these contacts to specify their type)</small>
                         </span>
                         <i class="bi bi-chevron-down" id="legacyContactsSectionChevron"></i>
                     </h5>
@@ -693,8 +1067,8 @@
                                     <th>Contact Info</th>
                                     <th>Cat.</th>
                                     <th>Insurance<br>Provider</th>
-                                    <th>Policy#</th>
-                                    <th>WS#</th>
+                                    <th>Policy<wbr>#</th>
+                                    <th>Work Safe #</th>
                                     <th>Notes</th>
                                     <th>Actions</th>
                                 </tr>
@@ -704,14 +1078,14 @@
                                 <tr data-contact-id="{{ contact.id }}" data-emergency="{% if contact.is_emergency_contact %}true{% else %}false{% endif %}">
                                     <td>
                                         {% if contact.company_name %}
-                                        <span class="fw-bold" style="font-size: 1.05em; cursor: pointer;" onclick="editContact({{ contact.id }})" title="Click to edit">{{ contact.company_name }}</span>
+                                        <span class="fw-bold" style="font-size: 1.05em; cursor: pointer;" onclick="editContact({{ contact.id }}, 'legacyContactsSection')" title="Click to edit">{{ contact.company_name }}</span>
                     {% else %}
                                         <span class="text-muted">N/A</span>
                                         {% endif %}
                                     </td>
                                     <td>
                                         <div>
-                                            <div class="fw-bold" style="cursor: pointer;" onclick="editContact({{ contact.id }})" title="Click to edit">{{ contact.name }}</div>
+                                            <div class="fw-bold" style="cursor: pointer;" onclick="editContact({{ contact.id }}, 'legacyContactsSection')" title="Click to edit">{{ contact.name }}</div>
                                             {% if contact.is_emergency_contact %}
                                             <small class="text-danger">
                                                 <i class="bi bi-exclamation-triangle"></i> Emergency Contact
@@ -755,7 +1129,7 @@
                                     </td>
                                     <td>
                                         {% if contact.category %}
-                                        <span class="badge bg-primary">{{ contact.category.title() }}</span>
+                                        <span class="badge bg-primary badge-wrap">{{ contact.category.replace('_', ' ').title() }}</span>
                                         {% else %}
                                         <span class="text-muted">N/A</span>
                                         {% endif %}
@@ -790,11 +1164,11 @@
                                     </td>
                                     <td>
                                         <div class="btn-group btn-group-sm" role="group">
-                                            <button class="btn btn-outline-info" onclick="viewContact({{ contact.id }})" title="View">
+                                            <button class="btn btn-outline-info" onclick="viewContact({{ contact.id }}, 'legacyContactsSection')" title="View">
                                                 <i class="bi bi-eye"></i>
                                             </button>
                                             {% if current_user.role in ['council', 'admin'] %}
-                                            <button class="btn btn-outline-primary" onclick="editContact({{ contact.id }})" title="Edit">
+                                            <button class="btn btn-outline-primary" onclick="editContact({{ contact.id }}, 'legacyContactsSection')" title="Edit">
                                                 <i class="bi bi-pencil"></i>
                                             </button>
                                             <button class="btn btn-outline-danger" onclick="deleteContact({{ contact.id }})" title="Delete">
@@ -840,6 +1214,22 @@
         </div>
     </div>
     {% endif %}
+</div>
+
+<div id="residentsPrintPreview" class="residents-print-preview" role="dialog" aria-modal="true" aria-labelledby="residentsPrintPreviewTitle">
+    <div class="residents-print-preview-toolbar">
+        <div>
+            <strong id="residentsPrintPreviewTitle">Resident directory preview</strong>
+            <div class="small text-muted">Review unit, name, phone, and email, then print.</div>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-primary" id="residentsPrintPreviewPrintBtn">
+                <i class="bi bi-printer"></i> Print
+            </button>
+            <button type="button" class="btn btn-outline-secondary" id="residentsPrintPreviewCloseBtn">Close</button>
+        </div>
+    </div>
+    <div class="residents-print-preview-sheet" id="residentsPrintPreviewSheet"></div>
 </div>
 
 <!-- Add/Edit Contact Modal -->
@@ -1278,8 +1668,8 @@
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
 }
 
-/* Residents table: col1 select, col2 unit, col3 name, col4 contact, col5 ref, col6 notes, col7 actions */
-#residentsTable td:nth-child(4) {
+/* Residents table: col1 select, col2 unit, col3 name, col4 contact, col5 ref, col6 actions */
+#residentsTable .resident-data-row td:nth-child(4) {
     max-width: 350px !important;
     min-width: 280px !important;
     width: 320px !important;
@@ -1297,7 +1687,7 @@
     vertical-align: middle !important;
 }
 
-#residentsTable td:nth-child(2) {
+#residentsTable .resident-data-row td:nth-child(2) {
     width: 80px !important;
     min-width: 80px !important;
     max-width: 80px !important;
@@ -1311,12 +1701,14 @@
     padding-right: 8px !important;
 }
 
-#residentsTable td:nth-child(3) {
+#residentsTable .resident-data-row td:nth-child(3),
+#residentsTable td.contacts-name-cell {
     width: 280px !important;
     min-width: 280px !important;
     max-width: 280px !important;
     padding-left: 8px !important;
     padding-right: 12px !important;
+    vertical-align: middle !important;
 }
 
 #residentsTable th:nth-child(3) {
@@ -1326,25 +1718,100 @@
     padding-left: 8px !important;
 }
 
-#residentsTable td:nth-child(5) {
+#residentsTable .resident-data-row td:nth-child(5) {
     width: 60px !important;
     min-width: 60px !important;
     max-width: 60px !important;
     text-align: center !important;
 }
 
-#residentsTable td:nth-child(6) {
-    max-width: 160px !important;
-    min-width: 130px !important;
-    width: 140px !important;
-    font-size: 0.85rem !important;
-    white-space: normal !important;
-    word-wrap: break-word !important;
+#residentsTable .resident-data-row td:last-child,
+#residentsTable .residents-actions-cell {
+    min-width: 46px !important;
+    max-width: 46px !important;
+    width: 46px !important;
+    white-space: nowrap !important;
+    position: sticky !important;
+    right: 0 !important;
+    z-index: 10 !important;
+    padding: 4px 3px !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+    box-shadow: -2px 0 5px rgba(0,0,0,0.1) !important;
 }
 
-#residentsTable td:last-child {
-    min-width: 150px !important;
-    width: 150px !important;
+#residentsTable thead th:last-child,
+#residentsTable thead th.residents-actions-header {
+    min-width: 46px !important;
+    max-width: 46px !important;
+    width: 46px !important;
+    position: sticky !important;
+    right: 0 !important;
+    z-index: 11 !important;
+    background-color: #ebe6db !important;
+    --bs-table-bg: #ebe6db;
+    box-shadow: inset 0 0 0 9999px #ebe6db, -2px 0 5px rgba(0,0,0,0.1) !important;
+    padding-left: 2px !important;
+    padding-right: 2px !important;
+    text-align: center !important;
+}
+
+#residentsTable .btn-group,
+#residentsTable .btn-group-vertical {
+    display: inline-flex !important;
+    visibility: visible !important;
+}
+
+#residentsTable .residents-actions-cell .btn-group-vertical {
+    display: inline-flex !important;
+    flex-direction: column !important;
+    width: 100%;
+}
+
+#residentsTable .residents-actions-cell .btn {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    padding: 0.35rem 0.15rem !important;
+    font-size: 0.85rem !important;
+    line-height: 1 !important;
+}
+
+#residentsTable .residents-actions-cell .btn i {
+    font-size: 1rem !important;
+}
+
+#residentsTable tr.resident-data-row,
+#residentsTable tr.resident-data-row td {
+    border-bottom: none !important;
+    box-shadow: none !important;
+}
+
+#residentsTable tr.resident-notes-row,
+#residentsTable tr.resident-notes-row td {
+    border-top: none !important;
+    box-shadow: none !important;
+}
+
+#residentsTable tr.resident-notes-row td {
+    padding: 0.15rem 0.75rem 0.7rem !important;
+    font-size: 0.9rem !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+}
+
+#residentsTable .resident-notes-label {
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    color: #6b6560;
+    margin-right: 0.45rem;
+}
+
+#residentsTable .resident-notes-text {
+    color: #4a453f;
+    white-space: pre-wrap;
 }
 
 /* Make residents table more compact */
@@ -1357,20 +1824,37 @@
     font-size: 0.9rem !important;
 }
 
-/* Darker borders and alternating row colors for residents table */
-#residentsTable tbody tr {
+/* Separator only under the notes row so each resident reads as one block */
+#residentsTable tbody tr.resident-notes-row {
     border-bottom: 2px solid #dee2e6 !important;
 }
 
-#residentsTable tbody tr:nth-child(even) {
-    background-color: #f0f9f0 !important;
-}
-
-#residentsTable tbody tr:nth-child(odd) {
+#residentsTable tbody tr.resident-data-row:nth-child(4n+1),
+#residentsTable tbody tr.resident-notes-row:nth-child(4n+2) {
     background-color: #ffffff !important;
 }
 
-#residentsTable tbody tr:hover {
+#residentsTable tbody tr.resident-data-row:nth-child(4n+1) td.residents-actions-cell {
+    background-color: #ffffff !important;
+    --bs-table-bg: #ffffff;
+}
+
+#residentsTable tbody tr.resident-data-row:nth-child(4n+3),
+#residentsTable tbody tr.resident-notes-row:nth-child(4n+4) {
+    background-color: #f0f9f0 !important;
+}
+
+#residentsTable tbody tr.resident-data-row:nth-child(4n+3) td.residents-actions-cell {
+    background-color: #f0f9f0 !important;
+    --bs-table-bg: #f0f9f0;
+}
+
+#residentsTable tbody tr.resident-data-row:hover,
+#residentsTable tbody tr.resident-notes-row:hover {
+    background-color: #e8f5e9 !important;
+}
+
+#residentsTable tbody tr.resident-data-row:hover td.residents-actions-cell {
     background-color: #e8f5e9 !important;
 }
 
@@ -1380,72 +1864,136 @@
     font-size: 0.85rem !important;
 }
 
-#businessContactsTable td:nth-child(10) {
-    min-width: 350px !important;
-    width: auto !important;
-    max-width: none !important;
-    font-size: 1rem !important;
+#businessContactsTable tr.business-data-row,
+#businessContactsTable tr.business-data-row td {
+    border-bottom: none !important;
+    box-shadow: none !important;
+}
+
+#businessContactsTable tr.business-notes-row,
+#businessContactsTable tr.business-notes-row td {
+    border-top: none !important;
+    box-shadow: none !important;
+}
+
+#businessContactsTable tr.business-notes-row {
+    border-bottom: 2px solid #dee2e6 !important;
+}
+
+#businessContactsTable tr.business-notes-row td {
+    padding: 0.15rem 0.75rem 0.7rem !important;
+    font-size: 0.9rem !important;
     white-space: normal !important;
-    word-wrap: break-word !important;
-    overflow-wrap: break-word !important;
-    word-break: normal !important;
-    line-height: 1.6 !important;
-    padding: 12px 12px !important;
-    vertical-align: top !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    position: static !important;
 }
 
-#businessContactsTable td:nth-child(10) div {
-    white-space: pre-wrap !important;
-    overflow: visible !important;
-    text-overflow: clip !important;
-    max-width: none !important;
+#businessContactsTable .business-notes-label {
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    color: #6b6560;
+    margin-right: 0.45rem;
 }
 
-#businessContactsTable td:last-child,
-#businessContactsTable td:nth-child(11) {
-    min-width: 150px !important;
-    max-width: 150px !important;
-    width: 150px !important;
+#businessContactsTable .business-notes-text {
+    color: #4a453f;
+    white-space: pre-wrap;
+}
+
+#businessContactsTable {
+    --bs-table-bg: #f3efe6;
+    --bs-table-accent-bg: #f3efe6;
+    --bs-table-striped-bg: #f3efe6;
+    --bs-table-hover-bg: transparent;
+}
+
+#businessContactsTable .business-data-row td:last-child {
+    min-width: 46px !important;
+    max-width: 46px !important;
+    width: 46px !important;
     white-space: nowrap !important;
     display: table-cell !important;
     visibility: visible !important;
     position: sticky !important;
     right: 0 !important;
-    background-color: white !important;
+    background-color: #f3efe6 !important;
+    --bs-table-bg: #f3efe6;
+    --bs-table-accent-bg: #f3efe6;
     z-index: 10 !important;
-    box-shadow: -2px 0 5px rgba(0,0,0,0.1) !important;
-    padding-left: 8px !important;
-    padding-right: 8px !important;
+    box-shadow: inset 0 0 0 9999px #f3efe6, -2px 0 5px rgba(0,0,0,0.1) !important;
+    padding: 4px 3px !important;
+    text-align: center !important;
+    vertical-align: middle !important;
 }
 
-#businessContactsTable th:last-child,
-#businessContactsTable th:nth-child(11) {
-    min-width: 150px !important;
-    max-width: 150px !important;
-    width: 150px !important;
+#businessContactsTable thead th:last-child {
+    min-width: 46px !important;
+    max-width: 46px !important;
+    width: 46px !important;
     display: table-cell !important;
     visibility: visible !important;
     position: sticky !important;
     right: 0 !important;
-    background-color: #f8f9fa !important;
+    background-color: #ebe6db !important;
+    --bs-table-bg: #ebe6db;
+    --bs-table-accent-bg: #ebe6db;
     z-index: 11 !important;
-    box-shadow: -2px 0 5px rgba(0,0,0,0.1) !important;
-    padding-left: 8px !important;
-    padding-right: 8px !important;
+    box-shadow: inset 0 0 0 9999px #ebe6db, -2px 0 5px rgba(0,0,0,0.1) !important;
+    padding-left: 2px !important;
+    padding-right: 2px !important;
 }
 
-#businessContactsTable .btn-group {
+#businessContactsTable .btn-group,
+#businessContactsTable .btn-group-vertical {
     display: inline-flex !important;
     visibility: visible !important;
 }
 
+#businessContactsTable .btn-group-vertical {
+    flex-direction: column !important;
+}
+
+#businessContactsTable .business-data-row td:last-child .btn-group-vertical {
+    display: inline-flex !important;
+    flex-direction: column !important;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+}
+
+#businessContactsTable .business-data-row td:last-child .btn {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    padding: 0.35rem 0.15rem !important;
+    font-size: 0.85rem !important;
+    line-height: 1 !important;
+}
+
+#businessContactsTable .business-data-row td:last-child .btn i {
+    font-size: 1rem !important;
+}
+
 /* Make Company column a bit narrower to give more space to other fields */
-#businessContactsTable td:first-child,
+#businessContactsTable .business-data-row td:first-child,
 #businessContactsTable th:first-child {
     min-width: 140px !important;
     width: 170px !important;
     max-width: 210px !important;
-    white-space: nowrap !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+}
+
+#businessContactsTable .business-data-row td:first-child .fw-bold {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    display: inline-block;
+    max-width: 100%;
 }
 
 #businessContactsTable td:nth-child(2),
@@ -1458,11 +2006,10 @@
     overflow-wrap: anywhere !important;
 }
 
-/* Ensure Notes column leaves space for sticky Actions column to avoid overlap */
-#businessContactsTable td:nth-child(10),
-#businessContactsTable th:nth-child(10) {
-    padding-right: 170px !important; /* width of sticky Actions (150) + padding */
+#businessContactsTable td:nth-child(2) {
+    vertical-align: middle !important;
 }
+
 
 /* Reduce overall column spacing/padding on business table */
 #businessContactsTable.table-compact td {
@@ -1470,6 +2017,9 @@
 }
 #businessContactsTable.table-compact th {
     padding: 0.55rem 0.5rem !important;
+}
+#businessContactsTable.table-compact .business-data-row td:last-child {
+    padding: 4px 3px !important;
 }
 
 /* Trade column (3) narrower and allow wrapping */
@@ -1485,6 +2035,26 @@
     display: inline-block !important;
 }
 
+/* Cat. column — wrap badge text so the column can stay narrow */
+#businessContactsTable td:nth-child(5),
+#businessContactsTable th:nth-child(5) {
+    min-width: 6.5rem !important;
+    width: 7.5rem !important;
+    max-width: 8.5rem !important;
+    white-space: normal !important;
+}
+
+#businessContactsTable td:nth-child(5) .badge,
+#businessContactsTable .badge-wrap {
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+    line-height: 1.2 !important;
+    text-align: center;
+    display: inline-block !important;
+    max-width: 100%;
+}
+
 /* Contact Info column already sized via nth-child(4) above */
 
 /* C column (6) compact and centered */
@@ -1494,53 +2064,76 @@
     width: 56px !important;
     max-width: 64px !important;
     text-align: center !important;
-    vertical-align: middle !important;
-    white-space: nowrap !important;
     padding-left: 0.35rem !important;
     padding-right: 0.35rem !important;
 }
 
-/* Insurance Provider column (7) visible but allowed to wrap */
+#businessContactsTable td:nth-child(6) {
+    vertical-align: middle !important;
+    white-space: nowrap !important;
+}
+
+/* Insurance Provider column (7) — wrap names that do not fit */
 #businessContactsTable td:nth-child(7),
 #businessContactsTable th:nth-child(7) {
-    min-width: 160px !important;
-    width: 200px !important;
-    max-width: 260px !important;
-    white-space: normal !important; /* allow wrap to keep table within viewport */
+    min-width: 5.5rem !important;
+    width: 6rem !important;
+    max-width: 6.75rem !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    line-height: 1.25 !important;
 }
 
-/* Alternating row colors for business contacts table - slightly darker grey */
-#businessContactsTable thead tr {
-    background-color: #e9ecef !important;
+#businessContactsTable td:nth-child(7) small {
+    display: inline-block;
+    max-width: 100%;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
 }
 
-#businessContactsTable tbody tr:nth-child(even) {
-    background-color: #e9ecef !important;
+#businessContactsTable th.business-insurance-header {
+    letter-spacing: 0.01em !important;
+    line-height: 1.15 !important;
+    font-size: 0.72rem !important;
+    padding: 0.5rem 0.4rem !important;
 }
 
-#businessContactsTable tbody tr:nth-child(odd) {
-    background-color: #ffffff !important;
+/* Wrap any header that does not fit its column */
+#businessContactsTable thead th,
+#residentsTable thead th,
+#legacyContactsTable thead th {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    line-height: 1.2 !important;
+    vertical-align: top !important;
 }
 
-#businessContactsTable tbody tr:hover {
-    background-color: #dee2e6 !important;
-}
-
-/* Ensure sticky Actions column background matches row color */
+/* Same sand as the page/card so sticky Actions matches the cells to the left */
+#businessContactsTable thead tr,
+#businessContactsTable thead th,
 #businessContactsTable thead th:last-child {
-    background-color: #e9ecef !important;
+    background-color: #ebe6db !important;
+    --bs-table-bg: #ebe6db;
+    --bs-table-accent-bg: #ebe6db;
 }
 
-#businessContactsTable tbody tr:nth-child(even) td:last-child {
-    background-color: #e9ecef !important;
+#businessContactsTable tbody tr,
+#businessContactsTable tbody tr td,
+#businessContactsTable .business-data-row td:last-child,
+#businessContactsTable.table-hover > tbody > tr:hover > *,
+#businessContactsTable.table-hover > tbody > tr:hover {
+    background-color: #f3efe6 !important;
+    --bs-table-bg: #f3efe6;
+    --bs-table-accent-bg: transparent;
+    --bs-table-hover-bg: transparent;
 }
 
-#businessContactsTable tbody tr:nth-child(odd) td:last-child {
-    background-color: #ffffff !important;
-}
-
-#businessContactsTable tbody tr:hover td:last-child {
-    background-color: #dee2e6 !important;
+#businessContactsTable .business-data-row td:last-child,
+#businessContactsTable .business-data-row:hover td:last-child {
+    box-shadow: inset 0 0 0 9999px #f3efe6, -2px 0 5px rgba(0,0,0,0.1) !important;
 }
 
 #legacyContactsTable td:nth-child(5) {
@@ -1575,14 +2168,14 @@
 
 /* Print: show only business contacts, alphabetical, no Actions column (not when printing resident directory) */
 @media print {
-    body:not(.printing-residents-directory) * {
+    body:not(.printing-residents-directory):not(.printing-residents-preview) * {
         visibility: hidden;
     }
-    body:not(.printing-residents-directory) #businessContactsCard,
-    body:not(.printing-residents-directory) #businessContactsCard * {
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsCard,
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsCard * {
         visibility: visible;
     }
-    body:not(.printing-residents-directory) #businessContactsCard {
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsCard {
         position: absolute !important;
         left: 0;
         top: 0;
@@ -1591,16 +2184,19 @@
         border: 1px solid #333 !important;
         box-shadow: none !important;
     }
-    body:not(.printing-residents-directory) #businessContactsCard .card-header {
-        background: #0d6efd !important;
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsCard .card-header {
+        background: #1a4a46 !important;
+        color: #fff !important;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
     }
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsCard .card-header,
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsCard .card-header * {
+        color: #fff !important;
+    }
     /* Hide Actions column and all buttons (must use multiple selectors so they stay hidden) */
-    body:not(.printing-residents-directory) #businessContactsTable th:last-child,
-    body:not(.printing-residents-directory) #businessContactsTable td:last-child,
-    body:not(.printing-residents-directory) #businessContactsTable th:nth-child(11),
-    body:not(.printing-residents-directory) #businessContactsTable td:nth-child(11) {
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsTable th:last-child,
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsTable .business-data-row td:last-child {
         display: none !important;
         visibility: hidden !important;
         width: 0 !important;
@@ -1610,20 +2206,20 @@
         padding: 0 !important;
         border: none !important;
     }
-    body:not(.printing-residents-directory) #businessContactsCard .floating-collapse-btn,
-    body:not(.printing-residents-directory) #businessContactsCard .btn-group,
-    body:not(.printing-residents-directory) #businessContactsCard .card-header button,
-    body:not(.printing-residents-directory) #businessContactsCard .card-header .d-flex.gap-2,
-    body:not(.printing-residents-directory) #businessContactsCard .card-header .d-flex.align-items-center.gap-2,
-    body:not(.printing-residents-directory) #businessContactsCard button,
-    body:not(.printing-residents-directory) #businessContactsCard .btn,
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsCard .floating-collapse-btn,
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsCard .btn-group,
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsCard .card-header button,
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsCard .card-header .d-flex.gap-2,
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsCard .card-header .d-flex.align-items-center.gap-2,
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsCard button,
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsCard .btn,
     .no-print {
         display: none !important;
         visibility: hidden !important;
     }
     /* Widen Contact Info column so phone and email are fully visible */
-    body:not(.printing-residents-directory) #businessContactsTable th:nth-child(4),
-    body:not(.printing-residents-directory) #businessContactsTable td:nth-child(4) {
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsTable th:nth-child(4),
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsTable td:nth-child(4) {
         max-width: none !important;
         min-width: 280px !important;
         width: auto !important;
@@ -1631,7 +2227,7 @@
         overflow: visible !important;
         font-size: 1rem !important;
     }
-    body:not(.printing-residents-directory) #businessContactsTable td:nth-child(4) div {
+    body:not(.printing-residents-directory):not(.printing-residents-preview) #businessContactsTable td:nth-child(4) div {
         white-space: normal !important;
         overflow: visible !important;
     }
@@ -1667,8 +2263,13 @@
     }
     body.printing-residents-directory #residentsCard .card-header {
         background: #198754 !important;
+        color: #fff !important;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
+    }
+    body.printing-residents-directory #residentsCard .card-header,
+    body.printing-residents-directory #residentsCard .card-header * {
+        color: #fff !important;
     }
     body.printing-residents-directory .residents-th-full {
         display: none !important;
@@ -1693,13 +2294,12 @@
         display: none !important;
     }
     body.printing-residents-directory #residentsTable th:nth-child(1),
-    body.printing-residents-directory #residentsTable td:nth-child(1),
+    body.printing-residents-directory #residentsTable .resident-data-row td:nth-child(1),
     body.printing-residents-directory #residentsTable th:nth-child(5),
-    body.printing-residents-directory #residentsTable td:nth-child(5),
+    body.printing-residents-directory #residentsTable .resident-data-row td:nth-child(5),
     body.printing-residents-directory #residentsTable th:nth-child(6),
-    body.printing-residents-directory #residentsTable td:nth-child(6),
-    body.printing-residents-directory #residentsTable th:nth-child(7),
-    body.printing-residents-directory #residentsTable td:nth-child(7) {
+    body.printing-residents-directory #residentsTable .resident-data-row td:nth-child(6),
+    body.printing-residents-directory #residentsTable .resident-notes-row {
         display: none !important;
         visibility: hidden !important;
         width: 0 !important;
@@ -1710,6 +2310,7 @@
     }
     body.printing-residents-directory #residentsCard .floating-collapse-btn,
     body.printing-residents-directory #residentsCard .btn-group,
+    body.printing-residents-directory #residentsCard .btn-group-vertical,
     body.printing-residents-directory #residentsCard .card-header button,
     body.printing-residents-directory #residentsCard .card-header .d-flex.gap-2,
     body.printing-residents-directory #residentsCard .card-header .d-flex.align-items-center.gap-2,
@@ -1728,9 +2329,16 @@
         white-space: normal !important;
     }
     /* Include every resident row even if the on-page search filter hid some */
-    body.printing-residents-directory #residentsTableBody tr {
+    body.printing-residents-directory #residentsTableBody tr.resident-data-row {
         display: table-row !important;
     }
+    body.printing-residents-directory #residentsTableBody tr.resident-notes-row {
+        display: none !important;
+    }
+}
+
+tr.contacts-return-highlight td {
+    background-color: #fff3cd !important;
 }
 </style>
 
@@ -1886,8 +2494,15 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     updateResidentEmailPickerCount();
+    restoreContactsReturnState();
     
     console.log('Initialization complete');
+});
+
+window.addEventListener('pageshow', function(event) {
+    if (event.persisted) {
+        try { sessionStorage.removeItem(CONTACTS_RETURN_KEY); } catch (e) {}
+    }
 });
 
 function updateResidentEmailPickerCount() {
@@ -1926,11 +2541,13 @@ function residentUnitMatchesSearch(unitCellText, unitSearchTerm) {
     return unitDigits === term;
 }
 
-function filterContacts() {
+function filterContacts(options) {
+    const skipSectionToggle = options && options.skipSectionToggle;
     const searchRaw = document.getElementById('searchContacts').value;
     const searchTerm = searchRaw.toLowerCase();
     const unitOnlySearch = isThreeDigitUnitSearch(searchRaw);
     const categoryFilter = document.getElementById('categoryFilter').value;
+    const categoryFilterNorm = categoryFilter.toLowerCase().replace(/_/g, ' ');
     const sortFilter = document.getElementById('sortFilter').value;
     
     console.log('Filtering with:', { searchTerm, categoryFilter, sortFilter });
@@ -1938,13 +2555,15 @@ function filterContacts() {
     let hasVisibleResults = false;
     
     // Filter residents table
-    const residentRows = document.querySelectorAll('#residentsTableBody tr');
+    const residentRows = document.querySelectorAll('#residentsTableBody tr.resident-data-row');
     console.log('Found resident rows:', residentRows.length);
         let residentsVisible = 0;
     residentRows.forEach(row => {
         const unit = row.querySelector('td:nth-child(2)').textContent.toLowerCase();
         const name = row.querySelector('td:nth-child(3)').textContent.toLowerCase();
         const contactInfo = row.querySelector('td:nth-child(4)').textContent.toLowerCase();
+        const notesRow = document.querySelector('#residentsTableBody tr.resident-notes-row[data-contact-id="' + row.dataset.contactId + '"]');
+        const notesText = notesRow ? notesRow.textContent.toLowerCase() : '';
         
         let showRow = true;
         
@@ -1958,7 +2577,8 @@ function filterContacts() {
                 const phoneMatch = contactInfo.includes(searchTerm);
                 const nameMatch = name.includes(searchTerm);
                 const unitMatch = unit.includes(searchTerm);
-                if (!nameMatch && !unitMatch && !phoneMatch) {
+                const notesMatch = notesText.includes(searchTerm);
+                if (!nameMatch && !unitMatch && !phoneMatch && !notesMatch) {
                     showRow = false;
                 }
             }
@@ -1970,13 +2590,14 @@ function filterContacts() {
         }
         
         row.style.display = showRow ? '' : 'none';
+        if (notesRow) notesRow.style.display = showRow ? '' : 'none';
         if (showRow) residentsVisible++;
     });
     
     // Handle residents section visibility
     const residentsSection = document.getElementById('residentsSection');
     const residentsChevron = document.getElementById('residentsSectionChevron');
-    if (residentsSection && residentsChevron) {
+    if (!skipSectionToggle && residentsSection && residentsChevron) {
         console.log('Residents section logic:', { residentsVisible, searchTerm, categoryFilter });
         if (!searchTerm && !categoryFilter) {
             // Return to default collapsed state when search is cleared (priority)
@@ -1998,18 +2619,22 @@ function filterContacts() {
             residentsChevron.classList.add('bi-chevron-right');
             console.log('Residents section collapsed due to no visible results');
         }
+    } else if (residentsVisible > 0) {
+        hasVisibleResults = true;
     }
     
     // Filter business contacts table
-    const businessRows = document.querySelectorAll('#businessContactsTableBody tr');
+    const businessRows = document.querySelectorAll('#businessContactsTableBody tr.business-data-row');
     let businessVisible = 0;
     businessRows.forEach(row => {
         const company = row.querySelector('td:first-child').textContent.toLowerCase();
         const name = row.querySelector('td:nth-child(2)').textContent.toLowerCase();
         const role = row.querySelector('td:nth-child(3)').textContent.toLowerCase();
         const trade = row.querySelector('td:nth-child(5)').textContent.toLowerCase();
-        const contactInfo = row.querySelector('td:nth-child(6)').textContent.toLowerCase();
-        const category = row.querySelector('td:nth-child(7)').textContent.toLowerCase();
+        const contactInfo = row.querySelector('td:nth-child(4)').textContent.toLowerCase();
+        const category = (row.querySelector('td:nth-child(5)').textContent || '').toLowerCase().replace(/_/g, ' ');
+        const notesRow = document.querySelector('#businessContactsTableBody tr.business-notes-row[data-contact-id="' + row.dataset.contactId + '"]');
+        const notesText = notesRow ? notesRow.textContent.toLowerCase() : '';
         
         let showRow = true;
         
@@ -2023,25 +2648,27 @@ function filterContacts() {
                 const roleMatch = role.includes(searchTerm);
                 const companyMatch = company.includes(searchTerm);
                 const tradeMatch = trade.includes(searchTerm);
-                if (!nameMatch && !roleMatch && !phoneMatch && !companyMatch && !tradeMatch) {
+                const notesMatch = notesText.includes(searchTerm);
+                if (!nameMatch && !roleMatch && !phoneMatch && !companyMatch && !tradeMatch && !notesMatch) {
                     showRow = false;
                 }
             }
         }
         
         // Category filter for business contacts
-        if (categoryFilter && categoryFilter !== 'business' && categoryFilter !== '' && !category.includes(categoryFilter)) {
+        if (categoryFilter && categoryFilter !== 'business' && categoryFilter !== '' && !category.includes(categoryFilterNorm)) {
             showRow = false;
         }
         
         row.style.display = showRow ? '' : 'none';
+        if (notesRow) notesRow.style.display = showRow ? '' : 'none';
         if (showRow) businessVisible++;
     });
     
     // Handle business contacts section visibility
     const businessSection = document.getElementById('businessContactsSection');
     const businessChevron = document.getElementById('businessContactsSectionChevron');
-    if (businessSection && businessChevron) {
+    if (!skipSectionToggle && businessSection && businessChevron) {
         console.log('Business section logic:', { businessVisible, searchTerm, categoryFilter });
         if (!searchTerm && !categoryFilter) {
             // Return to default collapsed state when search is cleared (priority over visible results)
@@ -2063,6 +2690,8 @@ function filterContacts() {
             businessChevron.classList.add('bi-chevron-right');
             console.log('Business section collapsed due to no visible results');
         }
+    } else if (businessVisible > 0) {
+        hasVisibleResults = true;
     }
     
     // Filter legacy contacts table
@@ -2074,7 +2703,7 @@ function filterContacts() {
         const role = row.querySelector('td:nth-child(3)').textContent.toLowerCase();
         const trade = row.querySelector('td:nth-child(5)').textContent.toLowerCase();
         const contactInfo = row.querySelector('td:nth-child(6)').textContent.toLowerCase();
-        const category = row.querySelector('td:nth-child(7)').textContent.toLowerCase();
+        const category = (row.querySelector('td:nth-child(5)').textContent || '').toLowerCase().replace(/_/g, ' ');
         
         let showRow = true;
         
@@ -2095,7 +2724,7 @@ function filterContacts() {
         }
         
         // Category filter for legacy contacts
-        if (categoryFilter && categoryFilter !== 'legacy' && categoryFilter !== '' && !category.includes(categoryFilter)) {
+        if (categoryFilter && categoryFilter !== 'legacy' && categoryFilter !== '' && !category.includes(categoryFilterNorm)) {
             showRow = false;
         }
         
@@ -2106,7 +2735,7 @@ function filterContacts() {
     // Handle legacy contacts section visibility
     const legacySection = document.getElementById('legacyContactsSection');
     const legacyChevron = document.getElementById('legacyContactsSectionChevron');
-    if (legacySection && legacyChevron) {
+    if (!skipSectionToggle && legacySection && legacyChevron) {
         if (!searchTerm && !categoryFilter) {
             // Return to default collapsed state when search is cleared (priority)
             legacySection.style.display = 'none';
@@ -2127,12 +2756,14 @@ function filterContacts() {
             legacyChevron.classList.add('bi-chevron-right');
             console.log('Legacy section collapsed due to no visible results');
         }
+    } else if (legacyVisible > 0) {
+        hasVisibleResults = true;
     }
     
     // Handle emergency contacts section visibility
     const emergencySection = document.getElementById('emergencyContactsSection');
     const emergencyChevron = document.getElementById('emergencyContactsSectionChevron');
-    if (emergencySection && emergencyChevron) {
+    if (!skipSectionToggle && emergencySection && emergencyChevron) {
         if (!searchTerm && !categoryFilter) {
             // Return to default collapsed state when search is cleared
             emergencySection.style.display = 'none';
@@ -2155,7 +2786,7 @@ function sortContacts(sortBy) {
     // Sort residents table
     const residentsTbody = document.getElementById('residentsTableBody');
     if (residentsTbody) {
-        const residentRows = Array.from(residentsTbody.querySelectorAll('tr'));
+        const residentRows = Array.from(residentsTbody.querySelectorAll('tr.resident-data-row'));
         residentRows.sort((a, b) => {
             let aValue, bValue;
 
@@ -2180,13 +2811,17 @@ function sortContacts(sortBy) {
             return 0;
         });
 
-        residentRows.forEach(row => residentsTbody.appendChild(row));
+        residentRows.forEach(row => {
+            residentsTbody.appendChild(row);
+            const notesRow = residentsTbody.querySelector('tr.resident-notes-row[data-contact-id="' + row.dataset.contactId + '"]');
+            if (notesRow) residentsTbody.appendChild(notesRow);
+        });
     }
     
     // Sort business contacts table
     const businessTbody = document.getElementById('businessContactsTableBody');
     if (businessTbody) {
-        const businessRows = Array.from(businessTbody.querySelectorAll('tr'));
+        const businessRows = Array.from(businessTbody.querySelectorAll('tr.business-data-row'));
         businessRows.sort((a, b) => {
             let aValue, bValue;
             
@@ -2208,7 +2843,11 @@ function sortContacts(sortBy) {
             return 0;
         });
         
-        businessRows.forEach(row => businessTbody.appendChild(row));
+        businessRows.forEach(row => {
+            businessTbody.appendChild(row);
+            const notesRow = businessTbody.querySelector('tr.business-notes-row[data-contact-id="' + row.dataset.contactId + '"]');
+            if (notesRow) businessTbody.appendChild(notesRow);
+        });
     }
     
     // Sort legacy contacts table
@@ -2275,14 +2914,204 @@ function collapseAllSections() {
     console.log('All sections collapsed via clear button');
 }
 
-function viewContact(contactId) {
-    console.log('Viewing contact:', contactId);
-    window.location.href = `/view_contact/${contactId}`;
+const CONTACTS_RETURN_KEY = 'contactsReturnState';
+const CONTACTS_SECTION_ALIASES = {
+    residentsSection: 'residentsSection',
+    businessContactsSection: 'businessContactsSection',
+    emergencyContactsSection: 'emergencyContactsSection',
+    legacyContactsSection: 'legacyContactsSection',
+    residents: 'residentsSection',
+    business: 'businessContactsSection',
+    emergency: 'emergencyContactsSection',
+    legacy: 'legacyContactsSection'
+};
+const CONTACTS_SECTION_SHORT = {
+    residentsSection: 'residents',
+    businessContactsSection: 'business',
+    emergencyContactsSection: 'emergency',
+    legacyContactsSection: 'legacy'
+};
+
+function normalizeContactsSectionId(value) {
+    if (!value) return null;
+    return CONTACTS_SECTION_ALIASES[String(value)] || null;
 }
 
-function editContact(contactId) {
-    console.log('Editing contact:', contactId);
-    window.location.href = `/edit_contact/${contactId}`;
+function sectionIdFromElement(el) {
+    if (!el || !el.closest) return null;
+    if (el.closest('#residentsSection')) return 'residentsSection';
+    if (el.closest('#businessContactsSection')) return 'businessContactsSection';
+    if (el.closest('#emergencyContactsSection')) return 'emergencyContactsSection';
+    if (el.closest('#legacyContactsSection')) return 'legacyContactsSection';
+    return null;
+}
+
+function resolveClickedSectionId(explicitSectionId) {
+    const fromArg = normalizeContactsSectionId(explicitSectionId);
+    if (fromArg) return fromArg;
+    const ev = typeof window !== 'undefined' ? window.event : null;
+    if (ev && ev.target) {
+        return sectionIdFromElement(ev.target);
+    }
+    return null;
+}
+
+function rowForContactInSection(contactId, sectionId) {
+    if (!contactId || !sectionId) return null;
+    const id = String(contactId);
+    if (sectionId === 'residentsSection') {
+        return document.querySelector('#residentsTableBody tr.resident-data-row[data-contact-id="' + id + '"]');
+    }
+    if (sectionId === 'businessContactsSection') {
+        return document.querySelector('#businessContactsTableBody tr.business-data-row[data-contact-id="' + id + '"]');
+    }
+    if (sectionId === 'legacyContactsSection') {
+        return document.querySelector('#legacyContactsTableBody tr[data-contact-id="' + id + '"]');
+    }
+    if (sectionId === 'emergencyContactsSection') {
+        return document.querySelector('#emergencyContactsSection [data-contact-id="' + id + '"]');
+    }
+    return null;
+}
+
+function saveContactsReturnState(contactId, sectionId) {
+    const resolvedSection = normalizeContactsSectionId(sectionId);
+    const searchInput = document.getElementById('searchContacts');
+    const categoryFilter = document.getElementById('categoryFilter');
+    const sortFilter = document.getElementById('sortFilter');
+    const state = {
+        contactId: contactId || null,
+        sectionId: resolvedSection,
+        openSections: resolvedSection ? [resolvedSection] : [],
+        scrollY: window.scrollY,
+        search: searchInput ? searchInput.value : '',
+        category: categoryFilter ? categoryFilter.value : '',
+        sort: sortFilter ? sortFilter.value : 'name'
+    };
+    try {
+        sessionStorage.setItem(CONTACTS_RETURN_KEY, JSON.stringify(state));
+    } catch (e) {}
+}
+
+function openContactsSection(sectionId) {
+    const section = document.getElementById(sectionId);
+    const chevron = document.getElementById(sectionId + 'Chevron');
+    if (section) {
+        section.style.display = 'block';
+    }
+    if (chevron) {
+        chevron.classList.remove('bi-chevron-right');
+        chevron.classList.add('bi-chevron-down');
+    }
+}
+
+function sectionIdForContact(contactId, preferredSection) {
+    const preferred = normalizeContactsSectionId(preferredSection);
+    if (preferred && (rowForContactInSection(contactId, preferred) || preferred === 'emergencyContactsSection')) {
+        return preferred;
+    }
+    if (!contactId) return preferred || null;
+    const id = String(contactId);
+    if (document.querySelector('#residentsTableBody tr.resident-data-row[data-contact-id="' + id + '"]')) {
+        return 'residentsSection';
+    }
+    if (document.querySelector('#businessContactsTableBody tr.business-data-row[data-contact-id="' + id + '"]')) {
+        return 'businessContactsSection';
+    }
+    if (document.querySelector('#legacyContactsTableBody tr[data-contact-id="' + id + '"]')) {
+        return 'legacyContactsSection';
+    }
+    if (document.querySelector('#emergencyContactsSection [data-contact-id="' + id + '"]')) {
+        return 'emergencyContactsSection';
+    }
+    return preferred || null;
+}
+
+function clearContactsReturnUrl() {
+    if (!window.history.replaceState) return;
+    const url = new URL(window.location.href);
+    const hadSection = url.searchParams.has('section');
+    const hadHash = !!url.hash;
+    if (!hadSection && !hadHash) return;
+    url.searchParams.delete('section');
+    url.hash = '';
+    window.history.replaceState(null, '', url.pathname + url.search);
+}
+
+function restoreContactsReturnState() {
+    let state = null;
+    try {
+        const raw = sessionStorage.getItem(CONTACTS_RETURN_KEY);
+        if (raw) state = JSON.parse(raw);
+    } catch (e) {}
+
+    const params = new URLSearchParams(window.location.search);
+    const querySection = normalizeContactsSectionId(params.get('section'));
+    const hash = window.location.hash || '';
+    const namedHash = hash.match(/^#(residents|business|emergency|legacy)-contact-(\d+)$/);
+    const plainHash = hash.match(/^#contact-(\d+)$/);
+    let hashSection = null;
+    let hashContactId = null;
+    if (namedHash) {
+        hashSection = normalizeContactsSectionId(namedHash[1]);
+        hashContactId = namedHash[2];
+    } else if (plainHash) {
+        hashContactId = plainHash[1];
+    }
+
+    const comingBack = !!(state || querySection || hashSection || hashContactId);
+    if (comingBack) {
+        const contactId = (state && state.contactId) ? String(state.contactId) : hashContactId;
+        if (state) {
+            const searchInput = document.getElementById('searchContacts');
+            const categoryFilter = document.getElementById('categoryFilter');
+            const sortFilter = document.getElementById('sortFilter');
+            if (searchInput && state.search) searchInput.value = state.search;
+            if (categoryFilter && state.category) categoryFilter.value = state.category;
+            if (sortFilter && state.sort) sortFilter.value = state.sort;
+            if ((state.search || state.category) && typeof filterContacts === 'function') {
+                filterContacts({ skipSectionToggle: true });
+            }
+        }
+
+        const hintedSection = (state && state.sectionId) || querySection || hashSection;
+        const targetSection = sectionIdForContact(contactId, hintedSection) || normalizeContactsSectionId(hintedSection);
+
+        collapseAllSections();
+        if (targetSection) {
+            openContactsSection(targetSection);
+        }
+
+        setTimeout(function() {
+            const row = rowForContactInSection(contactId, targetSection);
+            if (row) {
+                row.scrollIntoView({ block: 'center', behavior: 'auto' });
+                row.classList.add('contacts-return-highlight');
+                setTimeout(function() { row.classList.remove('contacts-return-highlight'); }, 1800);
+            } else if (state && typeof state.scrollY === 'number') {
+                window.scrollTo(0, state.scrollY);
+            }
+        }, 80);
+
+        try { sessionStorage.removeItem(CONTACTS_RETURN_KEY); } catch (e) {}
+    }
+
+    // Strip ?section= and #contact- so a refresh stays on the collapsed Contacts page.
+    clearContactsReturnUrl();
+}
+
+function viewContact(contactId, sectionId) {
+    const resolved = resolveClickedSectionId(sectionId);
+    saveContactsReturnState(contactId, resolved);
+    const short = CONTACTS_SECTION_SHORT[resolved];
+    window.location.href = '/view_contact/' + contactId + (short ? '?section=' + encodeURIComponent(short) : '');
+}
+
+function editContact(contactId, sectionId) {
+    const resolved = resolveClickedSectionId(sectionId);
+    saveContactsReturnState(contactId, resolved);
+    const short = CONTACTS_SECTION_SHORT[resolved];
+    window.location.href = '/edit_contact/' + contactId + (short ? '?section=' + encodeURIComponent(short) : '');
 }
 
 function deleteContact(contactId) {
@@ -2398,42 +3227,164 @@ function printBusinessContacts() {
         chevron.classList.add('bi-chevron-down');
     }
     // Sort rows alphabetically by company name (first column)
-    const rows = Array.from(tbody.querySelectorAll('tr'));
+    const rows = Array.from(tbody.querySelectorAll('tr.business-data-row'));
     rows.sort((a, b) => {
         const aVal = (a.querySelector('td:first-child') || {}).textContent || '';
         const bVal = (b.querySelector('td:first-child') || {}).textContent || '';
         return aVal.trim().localeCompare(bVal.trim(), undefined, { sensitivity: 'base' });
     });
-    rows.forEach(row => tbody.appendChild(row));
+    rows.forEach(row => {
+        tbody.appendChild(row);
+        const notesRow = tbody.querySelector('tr.business-notes-row[data-contact-id="' + row.dataset.contactId + '"]');
+        if (notesRow) tbody.appendChild(notesRow);
+    });
     window.print();
+}
+
+function escapePrintHtml(value) {
+    return String(value || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function collectResidentsDirectoryRows() {
+    const tbody = document.getElementById('residentsTableBody');
+    if (!tbody) return [];
+    return Array.from(tbody.querySelectorAll('tr.resident-data-row')).slice().sort(function(a, b) {
+        const aUnit = ((a.querySelector('td:nth-child(2)') || {}).textContent || '').trim();
+        const bUnit = ((b.querySelector('td:nth-child(2)') || {}).textContent || '').trim();
+        return aUnit.localeCompare(bUnit, undefined, { numeric: true, sensitivity: 'base' });
+    }).map(function(row) {
+        const unit = ((row.querySelector('td:nth-child(2)') || {}).textContent || '—').trim();
+        const nameEl = row.querySelector('td:nth-child(3) .fw-bold');
+        const name = (nameEl ? nameEl.textContent : ((row.querySelector('td:nth-child(3)') || {}).textContent || '')).trim();
+        const phoneEl = row.querySelector('.residents-print-phone');
+        const emailEl = row.querySelector('.residents-print-email');
+        return {
+            unit: unit || '—',
+            name: name || '—',
+            phone: ((phoneEl ? phoneEl.innerText : '—').trim() || '—'),
+            email: ((emailEl ? emailEl.innerText : '—').trim() || '—'),
+        };
+    });
+}
+
+function residentsDirectoryTableHtml(rows) {
+    const bodyRows = rows.map(function(r) {
+        return '<tr>'
+            + '<td><span class="residents-print-unit">' + escapePrintHtml(r.unit) + '</span></td>'
+            + '<td><strong>' + escapePrintHtml(r.name) + '</strong></td>'
+            + '<td>' + escapePrintHtml(r.phone).replace(/\n/g, '<br>') + '</td>'
+            + '<td>' + escapePrintHtml(r.email) + '</td>'
+            + '</tr>';
+    }).join('');
+    return '<h1>Residents (' + rows.length + ')</h1>'
+        + '<p>Unit, name, phone, and email — sorted by unit number.</p>'
+        + '<table>'
+        + '<thead><tr><th>Unit</th><th>Name</th><th>Phone</th><th>Email</th></tr></thead>'
+        + '<tbody>' + bodyRows + '</tbody>'
+        + '</table>';
+}
+
+function residentsDirectoryPrintDocument(tableHtml) {
+    return '<!DOCTYPE html><html><head><meta charset="utf-8">'
+        + '<title>Resident directory</title>'
+        + '<style>'
+        + '@page { size: letter portrait; margin: 12mm; }'
+        + 'html, body { margin: 0; padding: 0; background: #fff; color: #111; font-family: Segoe UI, Arial, sans-serif; }'
+        + 'body { padding: 8px 10px 16px; }'
+        + 'h1 { font-size: 20px; margin: 0 0 4px; }'
+        + 'p { margin: 0 0 12px; color: #444; font-size: 13px; }'
+        + 'table { width: 100%; border-collapse: collapse; font-size: 12px; }'
+        + 'th, td { border-bottom: 1px solid #ccc; padding: 5px 6px; text-align: left; vertical-align: top; }'
+        + 'th { background: #333; color: #fff; }'
+        + 'tbody tr:nth-child(even) { background: #f4f4f4; }'
+        + '.residents-print-unit { display: inline-block; background: #333; color: #fff; border-radius: 4px; padding: 1px 7px; font-weight: 700; min-width: 2.2rem; text-align: center; }'
+        + '</style></head><body>'
+        + tableHtml
+        + '</body></html>';
+}
+
+function sendHtmlToPrinter(html) {
+    let frame = document.getElementById('residentsPrintFrame');
+    if (!frame) {
+        frame = document.createElement('iframe');
+        frame.id = 'residentsPrintFrame';
+        frame.setAttribute('title', 'Resident directory print');
+        frame.style.position = 'fixed';
+        frame.style.right = '0';
+        frame.style.bottom = '0';
+        frame.style.width = '0';
+        frame.style.height = '0';
+        frame.style.border = '0';
+        document.body.appendChild(frame);
+    }
+    const doc = frame.contentWindow && frame.contentWindow.document;
+    if (!doc) {
+        alert('Could not prepare the printer page. Open Contacts in Chrome or Edge and try Print again.');
+        return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+    const runPrint = function() {
+        try {
+            frame.contentWindow.focus();
+            frame.contentWindow.print();
+        } catch (err) {
+            alert('The printer dialog could not be opened. Try Print directory from Chrome or Edge.');
+        }
+    };
+    setTimeout(runPrint, 300);
+}
+
+function closeResidentsPrintPreview() {
+    const preview = document.getElementById('residentsPrintPreview');
+    if (preview) preview.classList.remove('is-open');
+    document.body.classList.remove('printing-residents-preview');
 }
 
 function printResidentsDirectory() {
     const section = document.getElementById('residentsSection');
     const chevron = document.getElementById('residentsSectionChevron');
-    const tbody = document.getElementById('residentsTableBody');
-    if (!tbody) return;
+    const preview = document.getElementById('residentsPrintPreview');
+    const sheet = document.getElementById('residentsPrintPreviewSheet');
+    if (!preview || !sheet) return;
     if (section) section.style.display = 'block';
     if (chevron) {
         chevron.classList.remove('bi-chevron-right');
         chevron.classList.add('bi-chevron-down');
     }
-    const rows = Array.from(tbody.querySelectorAll('tr'));
-    rows.sort((a, b) => {
-        const aUnit = ((a.querySelector('td:nth-child(2)') || {}).textContent || '').trim();
-        const bUnit = ((b.querySelector('td:nth-child(2)') || {}).textContent || '').trim();
-        return aUnit.localeCompare(bUnit, undefined, { numeric: true, sensitivity: 'base' });
-    });
-    rows.forEach(row => tbody.appendChild(row));
 
-    document.body.classList.add('printing-residents-directory');
-    const clearPrintMode = () => {
-        document.body.classList.remove('printing-residents-directory');
-    };
-    window.addEventListener('afterprint', clearPrintMode, { once: true });
-    window.print();
-    setTimeout(clearPrintMode, 2000);
+    const rows = collectResidentsDirectoryRows();
+    const tableHtml = residentsDirectoryTableHtml(rows);
+    sheet.innerHTML = tableHtml;
+    preview.dataset.printHtml = residentsDirectoryPrintDocument(tableHtml);
+    preview.classList.add('is-open');
+    preview.scrollTop = 0;
 }
+
+document.addEventListener('DOMContentLoaded', function() {
+    const printBtn = document.getElementById('residentsPrintPreviewPrintBtn');
+    const closeBtn = document.getElementById('residentsPrintPreviewCloseBtn');
+    if (printBtn) {
+        printBtn.addEventListener('click', function() {
+            const preview = document.getElementById('residentsPrintPreview');
+            const html = preview && preview.dataset.printHtml;
+            if (!html) {
+                alert('Open Print directory first so the report can be prepared.');
+                return;
+            }
+            sendHtmlToPrinter(html);
+        });
+    }
+    if (closeBtn) closeBtn.addEventListener('click', closeResidentsPrintPreview);
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeResidentsPrintPreview();
+    });
+});
 
 {% if current_user.role in ['council', 'admin'] %}
 function goToResidentEmailCompose() {
@@ -2487,7 +3438,7 @@ function downloadTemplate() {
 
 // Initialize emergency contacts section
 function initializeEmergencyContacts() {
-    const emergencyContacts = document.querySelectorAll('tr[data-contact-id]');
+    const emergencyContacts = document.querySelectorAll('tr[data-contact-id]:not(.business-notes-row):not(.resident-notes-row)');
     const emergencySection = document.getElementById('emergencyContacts');
     const emergencyCountBadge = document.getElementById('emergencyContactsCount');
     
@@ -2511,15 +3462,16 @@ function initializeEmergencyContacts() {
                 role = 'Resident';
                 company = 'N/A';
                 phone = contact.querySelector('td:nth-child(4) a[href^="tel:"]')?.textContent || 'N/A';
-                notes = contact.querySelector('td:nth-child(6)')?.textContent.trim() || 'N/A';
+                const residentNotes = document.querySelector('#residentsTableBody tr.resident-notes-row[data-contact-id="' + contactId + '"]');
+                notes = residentNotes ? (residentNotes.querySelector('.resident-notes-text')?.textContent.trim() || 'N/A') : 'N/A';
             } else {
                 // Business/Legacy table structure: Company, Contact, Role, Ref, Trade, Contact Info, Category, Notes, Actions
                 name = contact.querySelector('td:nth-child(2) .fw-bold').textContent;
                 role = contact.querySelector('td:nth-child(3)').textContent.trim();
                 company = contact.querySelector('td:first-child .fw-bold')?.textContent || 'N/A';
-                phone = contact.querySelector('td:nth-child(6) a[href^="tel:"]')?.textContent || 'N/A';
-                // Notes is in column 8 for business/legacy contacts
-                notes = contact.querySelector('td:nth-child(8)')?.textContent.trim() || 'N/A';
+                phone = contact.querySelector('td:nth-child(4) a[href^="tel:"]')?.textContent || 'N/A';
+                const notesRow = document.querySelector('#businessContactsTableBody tr.business-notes-row[data-contact-id="' + contactId + '"]');
+                notes = notesRow ? (notesRow.querySelector('.business-notes-text')?.textContent.trim() || 'N/A') : (contact.querySelector('td:nth-child(8)')?.textContent.trim() || 'N/A');
             }
             
             const contactRow = document.createElement('div');
@@ -2529,7 +3481,7 @@ function initializeEmergencyContacts() {
                 if (!notesText || notesText === 'N/A' || notesText === '') return '';
                 // Regex to match phone numbers (various formats)
                 const phoneRegex = /(\d{3}[-.\s]?\d{3}[-.\s]?\d{4}|\d{3}[-.\s]?\d{4}|\d{10,11}|\d{1}[-.\s]?\d{3}[-.\s]?\d{3}[-.\s]?\d{4})/g;
-                return notesText.replace(phoneRegex, '<strong style="font-size: 1.2em; color: #0d6efd;">$1</strong>');
+                return notesText.replace(phoneRegex, '<strong style="font-size: 1.2em; color: #1a4a46;">$1</strong>');
             };
 
             // Format the main phone number display

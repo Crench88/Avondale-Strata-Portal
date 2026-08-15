@@ -1,12 +1,21 @@
-from flask import Blueprint, render_template, redirect, url_for, flash, request
+from flask import Blueprint, render_template, redirect, url_for, flash, request, send_file
 from flask_login import login_required, current_user
 from datetime import datetime
 import os
 import uuid
+import tempfile
 from werkzeug.utils import secure_filename
 from sqlalchemy import case
 
 # Use Flask current_app context to get models and avoid SQLAlchemy issues
+def ensure_maintenance_columns():
+    try:
+        from app import ensure_maintenance_cost_columns
+        ensure_maintenance_cost_columns()
+    except Exception:
+        pass
+
+
 def get_models():
     """Get models from current Flask app context to avoid SQLAlchemy context issues"""
     from flask import current_app
@@ -55,19 +64,23 @@ def index():
 @maintenance_bp.route('/maintenance/report', methods=['GET', 'POST'])
 @login_required
 def report():
+    ensure_maintenance_columns()
     MaintenanceLog, MaintenanceImage, PaintColor, db, allowed_file, UPLOAD_FOLDER = get_models()
-    from forms import MaintenanceLogForm
+    from forms import MaintenanceLogForm, parse_month_year
     
     form = MaintenanceLogForm()
     if form.validate_on_submit():
+        year, month = parse_month_year(form.period.data)
         maintenance_log = MaintenanceLog(
             area=form.area.data,
             description=form.description.data,
             reported_by=current_user.id,
             priority=form.priority.data,
             status=form.status.data,
-            year=form.year.data,
-            cost=form.cost.data
+            year=year,
+            month=month,
+            cost=form.cost.data,
+            total_cost=form.total_cost.data
         )
         
         db.session.add(maintenance_log)
@@ -129,8 +142,9 @@ def update_status(log_id):
 @maintenance_bp.route('/maintenance/edit/<int:log_id>', methods=['GET', 'POST'])
 @login_required
 def edit(log_id):
+    ensure_maintenance_columns()
     MaintenanceLog, MaintenanceImage, PaintColor, db, allowed_file, UPLOAD_FOLDER = get_models()
-    from forms import MaintenanceLogForm
+    from forms import MaintenanceLogForm, parse_month_year, period_from_log
     
     log = MaintenanceLog.query.get_or_404(log_id)
     
@@ -140,16 +154,21 @@ def edit(log_id):
         return redirect(url_for('maintenance.index'))
     
     form = MaintenanceLogForm(obj=log)
+    if not form.is_submitted():
+        form.period.data = period_from_log(log)
     
     if form.validate_on_submit():
         try:
+            year, month = parse_month_year(form.period.data)
             # Update the maintenance log fields
             log.area = form.area.data
             log.description = form.description.data
             log.priority = form.priority.data
             log.status = form.status.data
-            log.year = form.year.data
+            log.year = year
+            log.month = month
             log.cost = form.cost.data
+            log.total_cost = form.total_cost.data
             
             # Handle image uploads
             uploaded_files = request.files.getlist('images')
@@ -337,77 +356,132 @@ def paint_colors_delete(paint_id):
     flash('Paint color deleted successfully!', 'success')
     return redirect(url_for('maintenance.paint_colors_index'))
 
+def _status_bucket(status):
+    value = (status or '').strip().lower()
+    if value in ('new', 'open'):
+        return 'new'
+    if value == 'in_progress':
+        return 'in_progress'
+    if value == 'completed':
+        return 'completed'
+    return 'other'
+
+
+def _reporter_name(log):
+    if getattr(log, 'reporter', None):
+        name = f"{log.reporter.first_name or ''} {log.reporter.last_name or ''}".strip()
+        return name or log.reporter.username
+    return 'Unknown'
+
+
+def build_maintenance_yearly_report(year):
+    ensure_maintenance_columns()
+    MaintenanceLog, MaintenanceImage, PaintColor, db, allowed_file, UPLOAD_FOLDER = get_models()
+    from sqlalchemy import extract
+
+    year_start = datetime(year, 1, 1)
+    year_end = datetime(year, 12, 31, 23, 59, 59)
+    logs = MaintenanceLog.query.filter(
+        MaintenanceLog.reported_at >= year_start,
+        MaintenanceLog.reported_at <= year_end,
+    ).order_by(MaintenanceLog.reported_at, MaintenanceLog.id).all()
+
+    empty_totals = {
+        'jobs': 0,
+        'new': 0,
+        'in_progress': 0,
+        'completed': 0,
+        'other': 0,
+        'cost': 0.0,
+        'actual_cost': 0.0,
+    }
+    year_totals = empty_totals.copy()
+    months = []
+
+    for month_num in range(1, 13):
+        month_totals = empty_totals.copy()
+        month_jobs = []
+        for log in logs:
+            if not log.reported_at or log.reported_at.month != month_num:
+                continue
+            bucket = _status_bucket(log.status)
+            estimated_cost = float(log.cost) if log.cost is not None else None
+            actual_cost = float(log.total_cost) if log.total_cost is not None else None
+            month_jobs.append({
+                'log': log,
+                'reporter': _reporter_name(log),
+                'bucket': bucket,
+                'cost': estimated_cost,
+                'actual_cost': actual_cost,
+            })
+            month_totals['jobs'] += 1
+            month_totals[bucket] += 1
+            month_totals['cost'] += estimated_cost or 0.0
+            month_totals['actual_cost'] += actual_cost or 0.0
+
+        for key in year_totals:
+            year_totals[key] += month_totals[key]
+
+        months.append({
+            'number': month_num,
+            'name': datetime(year, month_num, 1).strftime('%B'),
+            'jobs': month_jobs,
+            'totals': month_totals,
+        })
+
+    years_query = db.session.query(
+        extract('year', MaintenanceLog.reported_at)
+    ).distinct().all()
+    year_options = sorted({
+        int(row[0]) for row in years_query if row[0]
+    } | {year, datetime.now().year}, reverse=True)
+
+    return {
+        'year': year,
+        'year_end': datetime(year, 12, 31).date(),
+        'months': months,
+        'year_totals': year_totals,
+        'year_options': year_options,
+    }
+
+
 @maintenance_bp.route('/maintenance/monthly-report')
 @login_required
 def monthly_report():
-    MaintenanceLog, MaintenanceImage, PaintColor, db, allowed_file, UPLOAD_FOLDER = get_models()
-    from collections import defaultdict
-    from sqlalchemy import extract, func
-    
-    # Get selected year from query parameter, default to current year
-    selected_year = request.args.get('year', datetime.now().year, type=int)
-    
-    # Get all available years from the database
-    years_query = db.session.query(
-        extract('year', MaintenanceLog.reported_at).label('year')
-    ).distinct().order_by(extract('year', MaintenanceLog.reported_at).desc()).all()
-    available_years = [int(year[0]) for year in years_query if year[0]]
-    
-    # If no years available, add current year
-    if not available_years:
-        available_years = [datetime.now().year]
-    
-    # Get all maintenance logs for the selected year
-    logs = MaintenanceLog.query.filter(
-        extract('year', MaintenanceLog.reported_at) == selected_year
-    ).order_by(MaintenanceLog.reported_at).all()
-    
-    # Organize data by month
-    monthly_data = defaultdict(lambda: {
-        'total_jobs': 0,
-        'completed': 0,
-        'in_progress': 0,
-        'new': 0,
-        'total_cost': 0,
-        'jobs': []
-    })
-    
-    for log in logs:
-        month = log.reported_at.month
-        monthly_data[month]['total_jobs'] += 1
-        monthly_data[month]['jobs'].append(log)
-        
-        # Count by status
-        if log.status == 'completed':
-            monthly_data[month]['completed'] += 1
-        elif log.status == 'in_progress':
-            monthly_data[month]['in_progress'] += 1
-        elif log.status == 'new':
-            monthly_data[month]['new'] += 1
-        
-        # Add cost if available
-        if log.cost:
-            monthly_data[month]['total_cost'] += log.cost
-    
-    # Calculate yearly totals
-    yearly_totals = {
-        'total_jobs': len(logs),
-        'completed': sum(1 for log in logs if log.status == 'completed'),
-        'in_progress': sum(1 for log in logs if log.status == 'in_progress'),
-        'new': sum(1 for log in logs if log.status == 'new'),
-        'total_cost': sum(log.cost for log in logs if log.cost)
-    }
-    
-    # Month names for display
-    month_names = {
-        1: 'January', 2: 'February', 3: 'March', 4: 'April',
-        5: 'May', 6: 'June', 7: 'July', 8: 'August',
-        9: 'September', 10: 'October', 11: 'November', 12: 'December'
-    }
-    
-    return render_template('maintenance/monthly_report.html',
-                         monthly_data=monthly_data,
-                         month_names=month_names,
-                         selected_year=selected_year,
-                         available_years=available_years,
-                         yearly_totals=yearly_totals)
+    try:
+        year = int(request.args.get('year') or datetime.now().year)
+    except (TypeError, ValueError):
+        year = datetime.now().year
+    year = max(2000, min(year, 2100))
+    report = build_maintenance_yearly_report(year)
+    return render_template('maintenance/monthly_report.html', **report)
+
+
+@maintenance_bp.route('/maintenance/monthly-report/pdf')
+@login_required
+def monthly_report_pdf():
+    from pdf_generator import generate_maintenance_yearly_report_pdf
+
+    try:
+        year = int(request.args.get('year') or datetime.now().year)
+    except (TypeError, ValueError):
+        year = datetime.now().year
+    year = max(2000, min(year, 2100))
+    report = build_maintenance_yearly_report(year)
+    filename = f"Maintenance_Yearly_Report_{year}.pdf"
+    temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
+    temp_file.close()
+    generate_maintenance_yearly_report_pdf(
+        year,
+        report['months'],
+        report['year_totals'],
+        temp_file.name,
+    )
+    response = send_file(
+        temp_file.name,
+        as_attachment=False,
+        download_name=filename,
+        mimetype='application/pdf',
+    )
+    response.headers['Content-Disposition'] = f'inline; filename="{filename}"'
+    return response

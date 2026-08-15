@@ -1,8 +1,53 @@
 from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, SelectField, TextAreaField, DateField, SubmitField, FileField, BooleanField, IntegerField, FloatField, TimeField
-from wtforms.validators import DataRequired, Email, Length, EqualTo, Optional, NumberRange
-from datetime import date
+from wtforms.validators import DataRequired, Email, Length, EqualTo, Optional, NumberRange, ValidationError
+from wtforms.widgets import Input
+from datetime import date, datetime
 from flask import current_app
+
+
+class MonthInput(Input):
+    input_type = 'month'
+
+
+def current_month_value():
+    now = datetime.now()
+    return f'{now.year:04d}-{now.month:02d}'
+
+
+def parse_month_year(value):
+    raw = (value or '').strip()
+    if not raw:
+        raise ValueError('Month and year are required')
+    try:
+        parsed = datetime.strptime(raw, '%Y-%m')
+    except ValueError:
+        raise ValueError('Enter a valid month and year')
+    if parsed.year < 1990 or parsed.year > 2100:
+        raise ValueError('Year must be between 1990 and 2100')
+    return parsed.year, parsed.month
+
+
+def period_from_log(log):
+    year = getattr(log, 'year', None)
+    month = getattr(log, 'month', None)
+    if year and month:
+        return f'{int(year):04d}-{int(month):02d}'
+    if year:
+        return f'{int(year):04d}-01'
+    return current_month_value()
+
+
+class MonthYearField(StringField):
+    """YYYY-MM field. Defaults to the current month when omitted from a POST."""
+    widget = MonthInput()
+
+    def process_formdata(self, valuelist):
+        if valuelist:
+            self.data = valuelist[0]
+        else:
+            self.data = current_month_value()
+
 
 def get_maintenance_area_choices():
     """Get maintenance area choices from database, sorted by display_order"""
@@ -159,9 +204,20 @@ class MaintenanceLogForm(FlaskForm):
         ('in_progress', 'In Progress'),
         ('completed', 'Completed')
     ], validators=[DataRequired()])
-    year = IntegerField('Year (Optional - for historical items)', validators=[Optional(), NumberRange(min=1990, max=2030)])
+    period = MonthYearField(
+        'Month and Year',
+        validators=[DataRequired(message='Month and year are required')],
+        default=current_month_value
+    )
     cost = FloatField('Estimated Cost (Optional)', validators=[Optional(), NumberRange(min=0)])
+    total_cost = FloatField('Total Cost (Optional)', validators=[Optional(), NumberRange(min=0)])
     submit = SubmitField('Add Record')
+
+    def validate_period(self, field):
+        try:
+            parse_month_year(field.data)
+        except ValueError as exc:
+            raise ValidationError(str(exc))
 
 class GarbageToteForm(FlaskForm):
     unit_number = StringField('Unit Number', validators=[DataRequired(), Length(max=10)])

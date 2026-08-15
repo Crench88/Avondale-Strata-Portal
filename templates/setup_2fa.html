@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Set up authenticator - Avondale Strata Portal</title>
+    {% include '_theme_assets.html' %}
+    <style>
+        .wizard-step { display: none; }
+        .wizard-step.is-active { display: block; }
+        .wizard-dots { display: flex; gap: 0.4rem; justify-content: center; margin-bottom: 1.25rem; }
+        .wizard-dots span {
+            width: 0.55rem; height: 0.55rem; border-radius: 50%;
+            background: #d4cdc0;
+        }
+        .wizard-dots span.is-active { background: var(--avondale-pine); }
+        .wizard-dots span.is-done { background: var(--avondale-moss); }
+        .setup-qr {
+            display: block; margin: 0.75rem auto; width: 220px; height: 220px;
+            background: #fff; padding: 0.6rem; border-radius: 0.75rem;
+            border: 1px solid var(--avondale-line);
+        }
+        .setup-secret {
+            font-family: ui-monospace, Consolas, monospace;
+            letter-spacing: 0.08em; word-break: break-all;
+            background: #fff; border: 1px dashed var(--avondale-line);
+            border-radius: 0.6rem; padding: 0.6rem 0.75rem;
+        }
+        .setup-steps li { margin-bottom: 0.55rem; }
+        .store-links a { margin-right: 0.75rem; }
+    </style>
+</head>
+<body class="auth-page">
+    <div class="container py-4">
+        <div class="row justify-content-center">
+            <div class="col-lg-7 col-xl-6">
+                <div class="auth-card">
+                    <div class="auth-header">
+                        <h1 class="welcome-text mb-1">Authenticator setup</h1>
+                        <p class="mb-0 opacity-75">
+                            {% if required %}Required for this account{% else %}Optional extra sign-in step{% endif %}
+                        </p>
+                    </div>
+                    <div class="auth-body">
+                        {% with messages = get_flashed_messages(with_categories=true) %}
+                            {% if messages %}
+                                {% for category, message in messages %}
+                                    <div class="alert alert-{{ 'danger' if category == 'error' else category }}">{{ message }}</div>
+                                {% endfor %}
+                            {% endif %}
+                        {% endwith %}
+
+                        <div class="wizard-dots" id="wizardDots">
+                            <span class="is-active"></span>
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                        </div>
+
+                        <div class="wizard-step is-active" data-step="0">
+                            <h2 class="h5">What this does</h2>
+                            <p>Two-factor authentication (2FA) adds a second check after your password. Even if someone learns your password, they still need your phone.</p>
+                            <p class="mb-3">You will use a free app such as <strong>Microsoft Authenticator</strong>. It shows a new 6-digit code every 30 seconds. That is the only extra thing you type when you sign in.</p>
+                            <div class="d-grid gap-2">
+                                <button type="button" class="btn btn-primary btn-auth" data-next>Start setup</button>
+                                {% if can_skip %}
+                                <form method="POST" action="{{ url_for('setup_2fa_skip') }}">
+                                    <button type="submit" class="btn btn-outline-secondary w-100">Skip for now</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="wizard-step" data-step="1">
+                            <h2 class="h5">1. Install the app</h2>
+                            <ol class="setup-steps ps-3">
+                                <li>On your phone, open the <strong>App Store</strong> (iPhone) or <strong>Google Play</strong> (Android).</li>
+                                <li>Search for <strong>Microsoft Authenticator</strong> and install it. It is free.</li>
+                                <li>Open the app and allow notifications if asked.</li>
+                                <li>Tap the <strong>+</strong> or <strong>Add account</strong> button.</li>
+                                <li>Choose <strong>Other account</strong> (sometimes listed as Google, Facebook, or other).</li>
+                                <li>When the camera opens, tap Next on this screen and scan the QR code.</li>
+                            </ol>
+                            <p class="small text-muted store-links mb-3">
+                                <a href="https://apps.apple.com/app/microsoft-authenticator/id983156458" target="_blank" rel="noopener">iPhone download</a>
+                                <a href="https://play.google.com/store/apps/details?id=com.azure.authenticator" target="_blank" rel="noopener">Android download</a>
+                            </p>
+                            <p class="small text-muted">Google Authenticator or another TOTP app also works.</p>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-outline-secondary" data-prev>Back</button>
+                                <button type="button" class="btn btn-primary flex-grow-1" data-next>I have the app open</button>
+                            </div>
+                        </div>
+
+                        <div class="wizard-step" data-step="2">
+                            <h2 class="h5">2. Scan this code</h2>
+                            <p>Point your phone at this square. The app should add <strong>Avondale Strata</strong> and start showing a 6-digit code.</p>
+                            {% if qr_data_uri %}
+                            <img class="setup-qr" src="{{ qr_data_uri }}" alt="Authenticator QR code">
+                            {% endif %}
+                            <p class="small mb-1">If the camera cannot scan, type this key into the app instead:</p>
+                            <div class="setup-secret mb-3">{{ secret }}</div>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-outline-secondary" data-prev>Back</button>
+                                <button type="button" class="btn btn-primary flex-grow-1" data-next>I see a 6-digit code</button>
+                            </div>
+                        </div>
+
+                        <div class="wizard-step" data-step="3">
+                            <h2 class="h5">3. Confirm the code</h2>
+                            <p>Type the current 6-digit code from the app. Do not use an old code — wait for a new one if it is about to change.</p>
+                            <form method="POST" action="{{ url_for('setup_2fa_verify') }}">
+                                <div class="mb-3">
+                                    <label for="totp_code" class="form-label">6-digit code</label>
+                                    <input type="text" class="form-control form-control-lg text-center"
+                                           id="totp_code" name="totp_code" inputmode="numeric"
+                                           autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"
+                                           placeholder="000000" required>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <button type="button" class="btn btn-outline-secondary" data-prev>Back</button>
+                                    <button type="submit" class="btn btn-primary flex-grow-1">Finish setup</button>
+                                </div>
+                            </form>
+                            {% if already_enabled %}
+                            <hr>
+                            <p class="small text-muted mb-2">This will replace the authenticator already on your account.</p>
+                            {% endif %}
+                            {% if already_enabled and can_skip %}
+                            <form method="POST" action="{{ url_for('setup_2fa_disable') }}" class="mt-3">
+                                <label class="form-label small">Turn 2FA off (enter a current code)</label>
+                                <div class="input-group">
+                                    <input type="text" class="form-control" name="totp_code" maxlength="6" inputmode="numeric" placeholder="000000">
+                                    <button type="submit" class="btn btn-outline-danger">Turn off 2FA</button>
+                                </div>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% include '_theme_scripts.html' %}
+    <script>
+    (function () {
+        var steps = Array.prototype.slice.call(document.querySelectorAll('.wizard-step'));
+        var dots = Array.prototype.slice.call(document.querySelectorAll('#wizardDots span'));
+        var index = 0;
+        function show(i) {
+            index = i;
+            steps.forEach(function (step, n) {
+                step.classList.toggle('is-active', n === index);
+            });
+            dots.forEach(function (dot, n) {
+                dot.classList.toggle('is-active', n === index);
+                dot.classList.toggle('is-done', n < index);
+            });
+        }
+        document.querySelectorAll('[data-next]').forEach(function (btn) {
+            btn.addEventListener('click', function () { show(Math.min(index + 1, steps.length - 1)); });
+        });
+        document.querySelectorAll('[data-prev]').forEach(function (btn) {
+            btn.addEventListener('click', function () { show(Math.max(index - 1, 0)); });
+        });
+    })();
+    </script>
+</body>
+</html>

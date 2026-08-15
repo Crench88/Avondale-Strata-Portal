@@ -399,3 +399,539 @@ def generate_simple_rental_form(booking, user, renter_info=None, terms=None):
     except Exception as e:
         print(f"Error generating simple PDF: {str(e)}")
         return None
+
+
+def generate_clubhouse_revenue_report_pdf(year, months, year_totals, default_fee, output_path):
+    """Write a print-ready clubhouse booking and revenue PDF for the calendar year."""
+    from reportlab.lib.pagesizes import letter, landscape
+    from reportlab.platypus import KeepTogether, HRFlowable
+
+    pine = colors.HexColor('#1a4a46')
+    sand = colors.HexColor('#f3efe6')
+    cream = colors.HexColor('#faf8f4')
+    ink = colors.HexColor('#2a2723')
+    stone = colors.HexColor('#6e6860')
+    line = colors.HexColor('#e4ddd2')
+    moss = colors.HexColor('#3d7a5a')
+
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        'ReportTitle', parent=styles['Heading1'],
+        fontSize=16, textColor=pine, alignment=TA_CENTER, spaceAfter=2, leading=20,
+    )
+    subtitle_style = ParagraphStyle(
+        'ReportSubtitle', parent=styles['Normal'],
+        fontSize=10, textColor=stone, alignment=TA_CENTER, spaceAfter=10, leading=13,
+    )
+    section_style = ParagraphStyle(
+        'ReportSection', parent=styles['Heading2'],
+        fontSize=11, textColor=pine, spaceBefore=10, spaceAfter=6, leading=14,
+    )
+    cell_style = ParagraphStyle(
+        'ReportCell', parent=styles['Normal'],
+        fontSize=7.5, textColor=ink, leading=9,
+    )
+    muted_style = ParagraphStyle(
+        'ReportMuted', parent=styles['Normal'],
+        fontSize=7, textColor=stone, leading=9,
+    )
+    footer_style = ParagraphStyle(
+        'ReportFooter', parent=styles['Normal'],
+        fontSize=8, textColor=stone, alignment=TA_CENTER,
+    )
+
+    def money(value):
+        return f"${float(value or 0):,.2f}"
+
+    def status_label(status):
+        return (status or '').replace('_', ' ').title()
+
+    story = []
+    story.append(Paragraph("Avondale Strata Portal", subtitle_style))
+    story.append(Paragraph(f"Clubhouse Booking &amp; Revenue Report — {year}", title_style))
+    story.append(Paragraph(
+        f"Calendar year ending December 31, {year} &nbsp;·&nbsp; Standard rental fee {money(default_fee)}",
+        subtitle_style,
+    ))
+    story.append(HRFlowable(width="100%", thickness=1, color=pine, spaceAfter=10))
+
+    summary = [[
+        Paragraph(f"<b>Approved revenue</b><br/>{money(year_totals['revenue'])}<br/><font size='7' color='#6e6860'>{year_totals['approved']} approved</font>", cell_style),
+        Paragraph(f"<b>Pending (not counted)</b><br/>{money(year_totals['pending_revenue'])}<br/><font size='7' color='#6e6860'>{year_totals['pending']} pending</font>", cell_style),
+        Paragraph(f"<b>Bookings this year</b><br/>{year_totals['bookings']}<br/><font size='7' color='#6e6860'>{year_totals['cancelled']} cancelled · {year_totals['rejected']} rejected</font>", cell_style),
+        Paragraph(f"<b>Hours / guests</b><br/>{year_totals['hours']} hrs<br/><font size='7' color='#6e6860'>{year_totals['guests']} expected guests</font>", cell_style),
+    ]]
+    summary_table = Table(summary, colWidths=[2.35*inch, 2.35*inch, 2.35*inch, 2.35*inch])
+    summary_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), sand),
+        ('BOX', (0, 0), (-1, -1), 0.6, pine),
+        ('INNERGRID', (0, 0), (-1, -1), 0.4, line),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+        ('TOPPADDING', (0, 0), (-1, -1), 8),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+    ]))
+    story.append(summary_table)
+
+    story.append(Paragraph(f"Monthly summary — {year}", section_style))
+    month_header = ['Month', 'Bookings', 'Approved', 'Pending', 'Hours', 'Guests', 'Revenue']
+    month_rows = [month_header]
+    for month in months:
+        totals = month['totals']
+        month_rows.append([
+            month['name'],
+            str(totals['bookings']),
+            str(totals['approved']),
+            str(totals['pending']),
+            str(totals['hours']),
+            str(totals['guests']),
+            money(totals['revenue']),
+        ])
+    month_rows.append([
+        f"Year total (to Dec 31, {year})",
+        str(year_totals['bookings']),
+        str(year_totals['approved']),
+        str(year_totals['pending']),
+        str(year_totals['hours']),
+        str(year_totals['guests']),
+        money(year_totals['revenue']),
+    ])
+    month_table = Table(month_rows, colWidths=[2.2*inch, 1.1*inch, 1.1*inch, 1.1*inch, 1.0*inch, 1.0*inch, 1.9*inch])
+    month_style = [
+        ('BACKGROUND', (0, 0), (-1, 0), pine),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 8),
+        ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
+        ('ALIGN', (0, 0), (0, -1), 'LEFT'),
+        ('BACKGROUND', (0, -1), (-1, -1), pine),
+        ('TEXTCOLOR', (0, -1), (-1, -1), colors.white),
+        ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+        ('GRID', (0, 0), (-1, -1), 0.4, line),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('LEFTPADDING', (0, 0), (-1, -1), 5),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 5),
+    ]
+    for i in range(1, len(month_rows) - 1):
+        if i % 2 == 0:
+            month_style.append(('BACKGROUND', (0, i), (-1, i), cream))
+    month_table.setStyle(TableStyle(month_style))
+    story.append(month_table)
+
+    detail_widths = [1.15*inch, 0.7*inch, 0.5*inch, 1.7*inch, 1.7*inch, 0.7*inch, 0.6*inch, 0.85*inch, 0.9*inch]
+    for month in months:
+        blocks = [
+            Paragraph(f"{month['name']} {year}", section_style),
+        ]
+        if not month['bookings']:
+            blocks.append(Paragraph("No clubhouse bookings this month.", muted_style))
+        else:
+            rows = [[
+                'Date', 'Time', 'Hrs', 'Event', 'Booked by', 'Unit', 'Guests', 'Status', 'Fee'
+            ]]
+            for row in month['bookings']:
+                booking = row['booking']
+                event_bits = [booking.event_type.replace('_', ' ').title()]
+                if booking.event_description:
+                    event_bits.append(f"<font color='#6e6860'>{booking.event_description[:70]}{'…' if len(booking.event_description) > 70 else ''}</font>")
+                fee_note = ''
+                if booking.status == 'pending':
+                    fee_note = "<br/><font size='6' color='#6e6860'>Not counted yet</font>"
+                elif booking.status in ('cancelled', 'rejected'):
+                    fee_note = "<br/><font size='6' color='#6e6860'>Excluded</font>"
+                rows.append([
+                    booking.event_date.strftime('%b %d, %Y'),
+                    booking.start_time,
+                    str(booking.duration or 0),
+                    Paragraph('<br/>'.join(event_bits), cell_style),
+                    Paragraph(row['name'], cell_style),
+                    row['unit'] or '—',
+                    str(booking.expected_guests or 0),
+                    status_label(booking.status),
+                    Paragraph(money(row['fee']) + fee_note, cell_style),
+                ])
+            totals = month['totals']
+            rows.append([
+                f"{month['name']} total",
+                '',
+                str(totals['hours']),
+                '',
+                '',
+                '',
+                str(totals['guests']),
+                f"{totals['approved']} approved",
+                money(totals['revenue']),
+            ])
+            detail = Table(rows, colWidths=detail_widths, repeatRows=1)
+            detail_style = [
+                ('BACKGROUND', (0, 0), (-1, 0), pine),
+                ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+                ('FONTSIZE', (0, 0), (-1, -1), 7.5),
+                ('ALIGN', (2, 1), (2, -1), 'CENTER'),
+                ('ALIGN', (6, 0), (-1, -1), 'RIGHT'),
+                ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+                ('GRID', (0, 0), (-1, -1), 0.35, line),
+                ('BACKGROUND', (0, -1), (-1, -1), sand),
+                ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+                ('TOPPADDING', (0, 0), (-1, -1), 3),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+                ('LEFTPADDING', (0, 0), (-1, -1), 4),
+                ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+            ]
+            for i in range(1, len(rows) - 1):
+                if i % 2 == 0:
+                    detail_style.append(('BACKGROUND', (0, i), (-1, i), cream))
+            detail.setStyle(TableStyle(detail_style))
+            blocks.append(detail)
+        story.append(KeepTogether(blocks))
+
+    story.append(Spacer(1, 12))
+    story.append(HRFlowable(width="100%", thickness=0.5, color=line, spaceBefore=4, spaceAfter=6))
+    story.append(Paragraph(
+        f"Prepared {datetime.now().strftime('%B %d, %Y at %I:%M %p')} · Approved bookings count as revenue · Avondale Strata Portal",
+        footer_style,
+    ))
+
+    doc = SimpleDocTemplate(
+        output_path,
+        pagesize=landscape(letter),
+        leftMargin=0.5*inch,
+        rightMargin=0.5*inch,
+        topMargin=0.45*inch,
+        bottomMargin=0.45*inch,
+        title=f"Clubhouse Booking & Revenue Report {year}",
+        author="Avondale Strata Portal",
+    )
+    doc.build(story)
+    return output_path
+
+
+def generate_maintenance_yearly_report_pdf(year, months, year_totals, output_path):
+    """Write a print-ready maintenance history PDF for the calendar year."""
+    from reportlab.lib.pagesizes import letter, landscape
+    from reportlab.platypus import KeepTogether, HRFlowable
+
+    pine = colors.HexColor('#1a4a46')
+    sand = colors.HexColor('#f3efe6')
+    cream = colors.HexColor('#faf8f4')
+    ink = colors.HexColor('#2a2723')
+    stone = colors.HexColor('#6e6860')
+    line = colors.HexColor('#e4ddd2')
+
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        'MaintTitle', parent=styles['Heading1'],
+        fontSize=16, textColor=pine, alignment=TA_CENTER, spaceAfter=2, leading=20,
+    )
+    subtitle_style = ParagraphStyle(
+        'MaintSubtitle', parent=styles['Normal'],
+        fontSize=10, textColor=stone, alignment=TA_CENTER, spaceAfter=10, leading=13,
+    )
+    section_style = ParagraphStyle(
+        'MaintSection', parent=styles['Heading2'],
+        fontSize=11, textColor=pine, spaceBefore=10, spaceAfter=6, leading=14,
+    )
+    cell_style = ParagraphStyle(
+        'MaintCell', parent=styles['Normal'],
+        fontSize=7.5, textColor=ink, leading=9,
+    )
+    muted_style = ParagraphStyle(
+        'MaintMuted', parent=styles['Normal'],
+        fontSize=7, textColor=stone, leading=9,
+    )
+    footer_style = ParagraphStyle(
+        'MaintFooter', parent=styles['Normal'],
+        fontSize=8, textColor=stone, alignment=TA_CENTER,
+    )
+
+    def money(value, blank_if_none=False):
+        if blank_if_none and value is None:
+            return ''
+        return f"${float(value or 0):,.2f}"
+
+    def status_label(status):
+        return (status or 'new').replace('_', ' ').title()
+
+    story = []
+    story.append(Paragraph("Avondale Strata Portal", subtitle_style))
+    story.append(Paragraph(f"Maintenance History Report — {year}", title_style))
+    story.append(Paragraph(f"Calendar year ending December 31, {year}", subtitle_style))
+    story.append(HRFlowable(width="100%", thickness=1, color=pine, spaceAfter=10))
+
+    summary = [[
+        Paragraph(f"<b>New / open</b><br/>{year_totals['new']}", cell_style),
+        Paragraph(f"<b>In progress</b><br/>{year_totals['in_progress']}", cell_style),
+        Paragraph(f"<b>Completed</b><br/>{year_totals['completed']}", cell_style),
+        Paragraph(f"<b>Total jobs</b><br/>{year_totals['jobs']}<br/><font size='7' color='#6e6860'>Actual {money(year_totals.get('actual_cost'))} · Est. {money(year_totals['cost'])}</font>", cell_style),
+    ]]
+    summary_table = Table(summary, colWidths=[2.35*inch, 2.35*inch, 2.35*inch, 2.35*inch])
+    summary_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), sand),
+        ('BOX', (0, 0), (-1, -1), 0.6, pine),
+        ('INNERGRID', (0, 0), (-1, -1), 0.4, line),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+        ('TOPPADDING', (0, 0), (-1, -1), 8),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+    ]))
+    story.append(summary_table)
+
+    story.append(Paragraph(f"Monthly summary — {year}", section_style))
+    month_rows = [['Month', 'Jobs', 'New', 'In progress', 'Completed', 'Estimated Cost', 'Actual Cost']]
+    for month in months:
+        totals = month['totals']
+        month_rows.append([
+            month['name'],
+            str(totals['jobs']),
+            str(totals['new']),
+            str(totals['in_progress']),
+            str(totals['completed']),
+            money(totals['cost']),
+            money(totals.get('actual_cost')),
+        ])
+    month_rows.append([
+        f"Year total (to Dec 31, {year})",
+        str(year_totals['jobs']),
+        str(year_totals['new']),
+        str(year_totals['in_progress']),
+        str(year_totals['completed']),
+        money(year_totals['cost']),
+        money(year_totals.get('actual_cost')),
+    ])
+    month_table = Table(month_rows, colWidths=[1.9*inch, 0.85*inch, 0.85*inch, 1.2*inch, 1.15*inch, 1.55*inch, 1.5*inch])
+    month_style = [
+        ('BACKGROUND', (0, 0), (-1, 0), pine),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 8),
+        ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
+        ('ALIGN', (0, 0), (0, -1), 'LEFT'),
+        ('BACKGROUND', (0, -1), (-1, -1), pine),
+        ('TEXTCOLOR', (0, -1), (-1, -1), colors.white),
+        ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+        ('GRID', (0, 0), (-1, -1), 0.4, line),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('LEFTPADDING', (0, 0), (-1, -1), 5),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 5),
+    ]
+    for i in range(1, len(month_rows) - 1):
+        if i % 2 == 0:
+            month_style.append(('BACKGROUND', (0, i), (-1, i), cream))
+    month_table.setStyle(TableStyle(month_style))
+    story.append(month_table)
+
+    detail_widths = [0.45*inch, 0.9*inch, 0.95*inch, 2.05*inch, 1.15*inch, 0.7*inch, 0.8*inch, 0.85*inch, 1.15*inch, 1.1*inch]
+    for month in months:
+        blocks = [Paragraph(f"{month['name']} {year}", section_style)]
+        if not month['jobs']:
+            blocks.append(Paragraph("No maintenance records this month.", muted_style))
+        else:
+            rows = [['ID', 'Reported', 'Area', 'Description', 'Reported by', 'Priority', 'Status', 'Completed', 'Estimated Cost', 'Actual Cost']]
+            for row in month['jobs']:
+                log = row['log']
+                completed = log.completed_at.strftime('%b %d, %Y') if log.completed_at else '—'
+                rows.append([
+                    f"#{log.id}",
+                    log.reported_at.strftime('%b %d, %Y') if log.reported_at else '—',
+                    (log.area or '').replace('_', ' ').title(),
+                    Paragraph((log.description or '')[:140] + ('…' if log.description and len(log.description) > 140 else ''), cell_style),
+                    Paragraph(row['reporter'], cell_style),
+                    (log.priority or 'medium').title(),
+                    status_label(log.status),
+                    completed,
+                    money(row.get('cost'), blank_if_none=True),
+                    money(row.get('actual_cost'), blank_if_none=True),
+                ])
+            totals = month['totals']
+            rows.append([
+                f"{month['name']} total",
+                '',
+                '',
+                f"{totals['new']} new · {totals['in_progress']} in progress · {totals['completed']} completed",
+                '',
+                '',
+                str(totals['jobs']),
+                '',
+                money(totals['cost']),
+                money(totals.get('actual_cost')),
+            ])
+            detail = Table(rows, colWidths=detail_widths, repeatRows=1)
+            detail_style = [
+                ('BACKGROUND', (0, 0), (-1, 0), pine),
+                ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+                ('FONTSIZE', (0, 0), (-1, -1), 7.5),
+                ('ALIGN', (8, 0), (9, -1), 'RIGHT'),
+                ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+                ('GRID', (0, 0), (-1, -1), 0.35, line),
+                ('BACKGROUND', (0, -1), (-1, -1), sand),
+                ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+                ('SPAN', (0, -1), (2, -1)),
+                ('SPAN', (3, -1), (5, -1)),
+                ('TOPPADDING', (0, 0), (-1, -1), 3),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+                ('LEFTPADDING', (0, 0), (-1, -1), 4),
+                ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+            ]
+            for i in range(1, len(rows) - 1):
+                if i % 2 == 0:
+                    detail_style.append(('BACKGROUND', (0, i), (-1, i), cream))
+            detail.setStyle(TableStyle(detail_style))
+            blocks.append(detail)
+        story.append(KeepTogether(blocks))
+
+    story.append(Spacer(1, 12))
+    story.append(HRFlowable(width="100%", thickness=0.5, color=line, spaceBefore=4, spaceAfter=6))
+    story.append(Paragraph(
+        f"Prepared {datetime.now().strftime('%B %d, %Y at %I:%M %p')} · Jobs grouped by the month they were reported · Avondale Strata Portal",
+        footer_style,
+    ))
+
+    doc = SimpleDocTemplate(
+        output_path,
+        pagesize=landscape(letter),
+        leftMargin=0.45*inch,
+        rightMargin=0.45*inch,
+        topMargin=0.45*inch,
+        bottomMargin=0.45*inch,
+        title=f"Maintenance History Report {year}",
+        author="Avondale Strata Portal",
+    )
+    doc.build(story)
+    return output_path
+
+
+def generate_revenue_vs_cost_report_pdf(year, months, year_totals, output_path):
+    """Write a print-ready yearly revenue versus cost PDF."""
+    from reportlab.lib.pagesizes import letter, landscape
+    from reportlab.platypus import HRFlowable
+
+    pine = colors.HexColor('#1a4a46')
+    sand = colors.HexColor('#f3efe6')
+    cream = colors.HexColor('#faf8f4')
+    ink = colors.HexColor('#2a2723')
+    stone = colors.HexColor('#6e6860')
+    line = colors.HexColor('#e4ddd2')
+
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        'RvCTitle', parent=styles['Heading1'],
+        fontSize=16, textColor=pine, alignment=TA_CENTER, spaceAfter=2, leading=20,
+    )
+    subtitle_style = ParagraphStyle(
+        'RvCSubtitle', parent=styles['Normal'],
+        fontSize=10, textColor=stone, alignment=TA_CENTER, spaceAfter=10, leading=13,
+    )
+    section_style = ParagraphStyle(
+        'RvCSection', parent=styles['Heading2'],
+        fontSize=11, textColor=pine, spaceBefore=10, spaceAfter=6, leading=14,
+    )
+    cell_style = ParagraphStyle(
+        'RvCCell', parent=styles['Normal'],
+        fontSize=8, textColor=ink, leading=10,
+    )
+    footer_style = ParagraphStyle(
+        'RvCFooter', parent=styles['Normal'],
+        fontSize=8, textColor=stone, alignment=TA_CENTER,
+    )
+
+    def money(value):
+        return f"${float(value or 0):,.2f}"
+
+    story = []
+    story.append(Paragraph("Avondale Strata Portal", subtitle_style))
+    story.append(Paragraph(f"Revenue vs Cost Report — {year}", title_style))
+    story.append(Paragraph(f"Calendar year ending December 31, {year}", subtitle_style))
+    story.append(HRFlowable(width="100%", thickness=1, color=pine, spaceAfter=10))
+
+    summary = [[
+        Paragraph(f"<b>Clubhouse revenue</b><br/>{money(year_totals['revenue'])}<br/><font size='7' color='#6e6860'>{year_totals['approved_bookings']} approved bookings</font>", cell_style),
+        Paragraph(f"<b>Maintenance actual cost</b><br/>{money(year_totals['actual_cost'])}<br/><font size='7' color='#6e6860'>{year_totals['jobs']} jobs · Est. {money(year_totals['estimated_cost'])}</font>", cell_style),
+        Paragraph(f"<b>Net (revenue − actual)</b><br/>{money(year_totals['net'])}", cell_style),
+        Paragraph(f"<b>Pending revenue</b><br/>{money(year_totals['pending_revenue'])}<br/><font size='7' color='#6e6860'>Not included until approved</font>", cell_style),
+    ]]
+    summary_table = Table(summary, colWidths=[2.45*inch, 2.45*inch, 2.3*inch, 2.3*inch])
+    summary_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), sand),
+        ('BOX', (0, 0), (-1, -1), 0.6, pine),
+        ('INNERGRID', (0, 0), (-1, -1), 0.4, line),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+        ('TOPPADDING', (0, 0), (-1, -1), 8),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+    ]))
+    story.append(summary_table)
+
+    story.append(Paragraph(f"Monthly comparison — {year}", section_style))
+    rows = [['Month', 'Approved', 'Clubhouse Revenue', 'Jobs', 'Estimated Cost', 'Actual Cost', 'Net']]
+    for month in months:
+        rows.append([
+            month['name'],
+            str(month['approved_bookings']),
+            money(month['revenue']),
+            str(month['jobs']),
+            money(month['estimated_cost']),
+            money(month['actual_cost']),
+            money(month['net']),
+        ])
+    rows.append([
+        f"Year total (to Dec 31, {year})",
+        str(year_totals['approved_bookings']),
+        money(year_totals['revenue']),
+        str(year_totals['jobs']),
+        money(year_totals['estimated_cost']),
+        money(year_totals['actual_cost']),
+        money(year_totals['net']),
+    ])
+    table = Table(rows, colWidths=[1.7*inch, 1.0*inch, 1.7*inch, 0.8*inch, 1.55*inch, 1.4*inch, 1.35*inch])
+    table_style = [
+        ('BACKGROUND', (0, 0), (-1, 0), pine),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 8),
+        ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
+        ('ALIGN', (0, 0), (0, -1), 'LEFT'),
+        ('BACKGROUND', (0, -1), (-1, -1), pine),
+        ('TEXTCOLOR', (0, -1), (-1, -1), colors.white),
+        ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+        ('GRID', (0, 0), (-1, -1), 0.4, line),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('LEFTPADDING', (0, 0), (-1, -1), 5),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 5),
+    ]
+    for i in range(1, len(rows) - 1):
+        if i % 2 == 0:
+            table_style.append(('BACKGROUND', (0, i), (-1, i), cream))
+    table.setStyle(TableStyle(table_style))
+    story.append(table)
+
+    story.append(Spacer(1, 12))
+    story.append(HRFlowable(width="100%", thickness=0.5, color=line, spaceBefore=4, spaceAfter=6))
+    story.append(Paragraph(
+        f"Prepared {datetime.now().strftime('%B %d, %Y at %I:%M %p')} · Revenue from approved clubhouse bookings · Cost from maintenance actual cost · Avondale Strata Portal",
+        footer_style,
+    ))
+
+    doc = SimpleDocTemplate(
+        output_path,
+        pagesize=landscape(letter),
+        leftMargin=0.5*inch,
+        rightMargin=0.5*inch,
+        topMargin=0.45*inch,
+        bottomMargin=0.45*inch,
+        title=f"Revenue vs Cost Report {year}",
+        author="Avondale Strata Portal",
+    )
+    doc.build(story)
+    return output_path
+

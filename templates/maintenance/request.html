@@ -75,16 +75,15 @@
                         
                         <div class="row">
                             <div class="col-md-6 mb-3">
-                                {{ form.year.label(class="form-label") }}
-                                {{ form.year(class="form-control", placeholder="e.g., 2023") }}
-                                {% if form.year.errors %}
+                                {{ form.period.label(class="form-label") }}
+                                {{ form.period(class="form-control", required=True, min="1990-01", max="2100-12") }}
+                                {% if form.period.errors %}
                                     <div class="text-danger">
-                                        {% for error in form.year.errors %}
+                                        {% for error in form.period.errors %}
                                             <small>{{ error }}</small>
                                         {% endfor %}
                                     </div>
                                 {% endif %}
-                                <div class="form-text">Leave blank for current year maintenance items</div>
                             </div>
                         </div>
                         
@@ -144,9 +143,9 @@
                                         <span class="badge bg-secondary me-2">
                                             {{ request.area.replace('_', ' ').title() }}
                                         </span>
-                                        {% if request.year %}
+                                        {% if request.period_label %}
                                         <span class="badge bg-primary">
-                                            {{ request.year }}
+                                            {{ request.period_label }}
                                         </span>
                                         {% endif %}
                                     </div>

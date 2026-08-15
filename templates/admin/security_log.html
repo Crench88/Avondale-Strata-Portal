@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Security Log - Avondale Strata Portal{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-gradient-primary text-white">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                        <div>
+                            <h1 class="display-6 mb-2">
+                                <i class="bi bi-shield-check"></i> Security Log
+                            </h1>
+                            <p class="lead mb-0">Sign-in attempts, logouts, and access events</p>
+                        </div>
+                        <a href="{{ url_for('admin') }}" class="btn btn-light">
+                            <i class="bi bi-arrow-left"></i> Back to Admin
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label" for="securityLogSearch">Search</label>
+                    <input type="text" class="form-control" id="securityLogSearch" name="q" value="{{ search }}" placeholder="Username, IP, or details">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="securityLogEvent">Event</label>
+                    <select class="form-select" id="securityLogEvent" name="event">
+                        <option value="">All events</option>
+                        {% for event in event_types %}
+                        <option value="{{ event }}" {% if event_filter == event %}selected{% endif %}>{{ event.replace('_', ' ')|title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-funnel"></i> Filter
+                    </button>
+                    <a href="{{ url_for('security_log') }}" class="btn btn-outline-secondary">Clear</a>
+                </div>
+                <div class="col-md-2 text-md-end">
+                    <span class="text-muted">{{ total }} event{{ 's' if total != 1 else '' }}</span>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>When</th>
+                            <th>Event</th>
+                            <th>User</th>
+                            <th>IP</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in logs %}
+                        <tr>
+                            <td class="text-nowrap">{{ entry.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                            <td>
+                                <span class="badge bg-{{ 'danger' if entry.severity == 'danger' else ('warning text-dark' if entry.severity == 'warning' else 'secondary') }}">
+                                    {{ entry.event_type.replace('_', ' ')|title }}
+                                </span>
+                            </td>
+                            <td>{{ entry.username or '—' }}</td>
+                            <td class="text-nowrap">{{ entry.ip_address or '—' }}</td>
+                            <td>
+                                {{ entry.details or '—' }}
+                                {% if entry.user_agent %}
+                                <div class="small text-muted text-truncate" style="max-width: 28rem;" title="{{ entry.user_agent }}">{{ entry.user_agent }}</div>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">No security events recorded yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if total_pages > 1 %}
+        <div class="card-footer bg-transparent d-flex justify-content-between align-items-center">
+            <span class="text-muted small">Page {{ page }} of {{ total_pages }}</span>
+            <div class="btn-group btn-group-sm">
+                <a class="btn btn-outline-secondary {% if page <= 1 %}disabled{% endif %}"
+                   href="{{ url_for('security_log', page=page-1, event=event_filter, q=search) }}">Previous</a>
+                <a class="btn btn-outline-secondary {% if page >= total_pages %}disabled{% endif %}"
+                   href="{{ url_for('security_log', page=page+1, event=event_filter, q=search) }}">Next</a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -26,9 +26,26 @@ For new developers:
 from flask import Flask, render_template, redirect, url_for, flash, request, session, send_file, abort, send_from_directory, jsonify
 from flask_sqlalchemy import SQLAlchemy  # Database management
 from flask_login import LoginManager, login_user, login_required, logout_user, current_user, UserMixin  # User session management
-from datetime import datetime  # Date and time handling
+from datetime import datetime, timedelta  # Date and time handling
+from sqlalchemy import text
 import os  # Operating system functions (file paths, etc.)
 import re
+import io
+import base64
+
+try:
+    import pyotp
+    PYOTP_AVAILABLE = True
+except ImportError:
+    pyotp = None
+    PYOTP_AVAILABLE = False
+
+try:
+    import qrcode
+    QRCODE_AVAILABLE = True
+except ImportError:
+    qrcode = None
+    QRCODE_AVAILABLE = False
 
 try:
     from dotenv import load_dotenv
@@ -402,6 +419,8 @@ app = Flask(__name__)
 # SECRET_KEY: Used for session encryption and security features
 # IMPORTANT: Change this to a random string in production!
 app.config['SECRET_KEY'] = 'dev-secret-key-change-in-production'
+app.config['IDLE_TIMEOUT_SECONDS'] = 30 * 60
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(minutes=30)
 
 # DATABASE CONFIGURATION
 # We're using SQLite, a simple file-based database stored as 'avondale_strata.db'
@@ -506,6 +525,14 @@ db = SQLAlchemy(app)
 # TEMPLATE FILTERS - Custom functions available in HTML templates
 # ============================================================================
 
+@app.template_filter('filled')
+def filled_filter(value):
+    """True when a contact field has real content, not a blank or placeholder."""
+    if value is None:
+        return False
+    text = str(value).strip()
+    return text.lower() not in ('', '-', '—', 'n/a', 'na', 'none', 'null')
+
 @app.template_filter('format_phone')
 def format_phone_filter(phone):
     """
@@ -538,6 +565,54 @@ def inject_format_file_size():
 login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = 'login'  # Redirect to 'login' route if user tries to access protected page
+
+def _is_public_or_static_request():
+    endpoint = request.endpoint or ''
+    path = request.path or ''
+    return (
+        endpoint in {'static', 'login', 'logout', 'register'}
+        or endpoint.startswith('static')
+        or path.startswith('/static')
+    )
+
+
+@app.before_request
+def enforce_idle_timeout():
+    if _is_public_or_static_request():
+        return
+    if not getattr(current_user, 'is_authenticated', False):
+        return
+    now = datetime.now().timestamp()
+    last_activity = session.get('last_activity')
+    timeout = int(app.config.get('IDLE_TIMEOUT_SECONDS') or 1800)
+    if last_activity and (now - float(last_activity)) > timeout:
+        log_security_event(
+            'logout', 'info',
+            username=current_user.username, user_id=current_user.id,
+            details='Idle timeout (30 minutes)'
+        )
+        logout_user()
+        session.pop('last_activity', None)
+        flash('You were signed out after 30 minutes of inactivity.', 'info')
+        return redirect(url_for('login'))
+    session['last_activity'] = now
+    session.permanent = True
+
+
+@app.before_request
+def enforce_2fa_setup():
+    if not getattr(current_user, 'is_authenticated', False):
+        return
+    allowed = {
+        'setup_2fa', 'setup_2fa_verify', 'setup_2fa_skip', 'setup_2fa_disable',
+        'logout', 'static',
+    }
+    if request.endpoint in allowed or (request.endpoint or '').startswith('static'):
+        return
+    if request.path.startswith('/static'):
+        return
+    if bool(getattr(current_user, 'totp_required', False)) and not bool(getattr(current_user, 'totp_enabled', False)):
+        return redirect(url_for('setup_2fa'))
 
 # ============================================================================
 # DATABASE MODELS - These define the structure of our database tables
@@ -695,6 +770,10 @@ class User(UserMixin, db.Model):
     phone = db.Column(db.String(20))  # Contact phone number (optional)
     created_at = db.Column(db.DateTime, default=datetime.now)  # When account was created
     is_active = db.Column(db.Boolean, default=True)  # Whether account is enabled
+    totp_secret = db.Column(db.String(64))
+    totp_enabled = db.Column(db.Boolean, default=False)
+    totp_required = db.Column(db.Boolean, default=False)
+    last_login_at = db.Column(db.DateTime)
     
     def check_password(self, password):
         """
@@ -708,6 +787,19 @@ class User(UserMixin, db.Model):
         """
         from werkzeug.security import check_password_hash
         return check_password_hash(self.password_hash, password)
+
+class SecurityLog(db.Model):
+    """Audit trail for sign-in and other security events."""
+    __tablename__ = 'security_log'
+    id = db.Column(db.Integer, primary_key=True)
+    created_at = db.Column(db.DateTime, default=datetime.now, nullable=False, index=True)
+    event_type = db.Column(db.String(50), nullable=False, index=True)
+    severity = db.Column(db.String(20), default='info', nullable=False)
+    username = db.Column(db.String(120), default='')
+    user_id = db.Column(db.Integer, nullable=True)
+    ip_address = db.Column(db.String(64), default='')
+    user_agent = db.Column(db.String(300), default='')
+    details = db.Column(db.String(500), default='')
 
 class MaintenanceArea(db.Model):
     """
@@ -771,9 +863,25 @@ class MaintenanceLog(db.Model):
     status = db.Column(db.String(20), default='new')  # Current status (new, in_progress, completed)
     reported_at = db.Column(db.DateTime, default=datetime.now)  # When it was reported
     completed_at = db.Column(db.DateTime)  # When work was completed (optional)
-    cost = db.Column(db.Float)  # Cost of repairs (optional)
-    year = db.Column(db.Integer, default=None)  # Year for historical tracking (optional)
-    
+    cost = db.Column(db.Float)  # Estimated cost (optional)
+    total_cost = db.Column(db.Float)  # Total / final cost (optional)
+    year = db.Column(db.Integer, default=None)  # Period year for the maintenance item
+    month = db.Column(db.Integer, default=None)  # Period month (1-12)
+
+    @property
+    def period_label(self):
+        """Full month name and year, or year only if month is missing."""
+        if self.year and self.month:
+            try:
+                return datetime(int(self.year), int(self.month), 1).strftime('%B %Y')
+            except (ValueError, TypeError):
+                return str(self.year)
+        if self.year:
+            return str(self.year)
+        if self.reported_at:
+            return str(self.reported_at.year)
+        return ''
+
     # Relationships - links to other tables
     # This creates a connection between MaintenanceLog and User
     # Usage: log.reporter will give you the User object who reported this issue
@@ -946,6 +1054,7 @@ class ClubhouseBooking(db.Model):
     event_description = db.Column(db.Text, nullable=False)
     status = db.Column(db.String(20), default='pending')  # pending, approved, rejected, cancelled
     booked_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    rental_fee = db.Column(db.Float)
     created_at = db.Column(db.DateTime, default=datetime.now)
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
     
@@ -1027,6 +1136,7 @@ class CommunityInfo(db.Model):
     emergency_phone = db.Column(db.String(50))
     website = db.Column(db.String(200))
     notes = db.Column(db.Text)
+    clubhouse_rental_fee = db.Column(db.Float, default=0)
     created_at = db.Column(db.DateTime, default=datetime.now)
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
     
@@ -1172,10 +1282,12 @@ def register():
         phone = request.form.get('phone')
         
         if User.query.filter_by(username=username).first():
+            log_security_event('register_failure', 'warning', username=username, details='Username already exists')
             flash('Username already exists!', 'danger')
             return render_template('register.html')
         
         if User.query.filter_by(email=email).first():
+            log_security_event('register_failure', 'warning', username=username, details='Email already registered')
             flash('Email already registered!', 'danger')
             return render_template('register.html')
         
@@ -1192,30 +1304,205 @@ def register():
         
         db.session.add(user)
         db.session.commit()
+        log_security_event('register', 'info', username=username, user_id=user.id, details='New account created')
         
         flash('Registration successful! Please log in.', 'success')
         return redirect(url_for('login'))
     
     return render_template('register.html')
 
+def _clear_pending_2fa():
+    session.pop('pending_2fa_user_id', None)
+    session.pop('pending_2fa_attempts', None)
+
+def _complete_login(user, used_2fa=False, send_to_wizard=None):
+    login_user(user)
+    session.permanent = True
+    session['last_activity'] = datetime.now().timestamp()
+    details = f'Role: {user.role}'
+    if used_2fa:
+        details += '; 2FA'
+    log_security_event(
+        'login_success', 'info',
+        username=user.username, user_id=user.id,
+        details=details
+    )
+    _clear_pending_2fa()
+    if send_to_wizard == 'required':
+        session['force_2fa_setup'] = True
+        flash('Please set up your authenticator app to finish signing in.', 'info')
+        return redirect(url_for('setup_2fa'))
+    if send_to_wizard == 'optional':
+        session['offer_2fa_setup'] = True
+        return redirect(url_for('setup_2fa'))
+    if not user.last_login_at:
+        user.last_login_at = datetime.now()
+        db.session.commit()
+    else:
+        user.last_login_at = datetime.now()
+        db.session.commit()
+    flash('Logged in successfully!', 'success')
+    return redirect(url_for('dashboard'))
+
 @app.route('/login', methods=['GET', 'POST'])
 def login():
+    ensure_user_2fa_columns()
     if request.method == 'POST':
-        username_or_email = request.form.get('username')
+        if request.form.get('cancel_2fa'):
+            _clear_pending_2fa()
+            return redirect(url_for('login'))
+
+        totp_code = (request.form.get('totp_code') or '').strip()
+        pending_id = session.get('pending_2fa_user_id')
+        if pending_id and totp_code and not request.form.get('password'):
+            pending_user = User.query.get(pending_id)
+            attempts = int(session.get('pending_2fa_attempts') or 0)
+            if not pending_user or not pending_user.is_active or not pending_user.totp_enabled:
+                _clear_pending_2fa()
+                flash('Please sign in again.', 'warning')
+                return render_template('login.html', show_2fa=False)
+            if attempts >= 5:
+                _clear_pending_2fa()
+                log_security_event(
+                    'login_failure', 'danger',
+                    username=pending_user.username, user_id=pending_user.id,
+                    details='Too many 2FA attempts'
+                )
+                flash('Too many incorrect codes. Sign in again.', 'danger')
+                return render_template('login.html', show_2fa=False)
+            if verify_totp(pending_user.totp_secret, totp_code):
+                return _complete_login(pending_user, used_2fa=True)
+            session['pending_2fa_attempts'] = attempts + 1
+            log_security_event(
+                'totp_verify_failure', 'warning',
+                username=pending_user.username, user_id=pending_user.id,
+                details='Invalid authenticator code'
+            )
+            flash('That code did not match. Try the newest code from your app.', 'danger')
+            return render_template('login.html', show_2fa=True)
+
+        username_or_email = (request.form.get('username') or '').strip()
         password = request.form.get('password')
-        
+
         user = User.query.filter_by(username=username_or_email).first()
         if not user:
             user = User.query.filter_by(email=username_or_email).first()
-        
+
         if user and user.check_password(password):
-            login_user(user)
-            flash('Logged in successfully!', 'success')
-            return redirect(url_for('dashboard'))
-        else:
-            flash('Invalid username/email or password', 'danger')
-    
-    return render_template('login.html')
+            if not user.is_active:
+                log_security_event(
+                    'login_failure', 'warning',
+                    username=username_or_email, user_id=user.id,
+                    details='Inactive account'
+                )
+                flash('This account is disabled. Contact an administrator.', 'danger')
+                return render_template('login.html', show_2fa=False)
+            if user.totp_enabled:
+                if totp_code and verify_totp(user.totp_secret, totp_code):
+                    return _complete_login(user, used_2fa=True)
+                session['pending_2fa_user_id'] = user.id
+                session['pending_2fa_attempts'] = 0
+                return render_template('login.html', show_2fa=True)
+            if user.totp_required and not user.totp_enabled:
+                return _complete_login(user, send_to_wizard='required')
+            if user.last_login_at is None and not user.totp_enabled:
+                return _complete_login(user, send_to_wizard='optional')
+            return _complete_login(user)
+
+        log_security_event(
+            'login_failure', 'danger',
+            username=username_or_email,
+            user_id=user.id if user else None,
+            details='Invalid username/email or password'
+        )
+        flash('Invalid username/email or password', 'danger')
+
+    return render_template('login.html', show_2fa=bool(session.get('pending_2fa_user_id')))
+
+@app.route('/setup-2fa', methods=['GET'])
+@login_required
+def setup_2fa():
+    ensure_user_2fa_columns()
+    if not PYOTP_AVAILABLE or not QRCODE_AVAILABLE:
+        flash('Authenticator setup is not available on this server yet.', 'danger')
+        return redirect(url_for('dashboard'))
+    required = bool(current_user.totp_required) and not bool(current_user.totp_enabled)
+    can_skip = not required
+    secret = session.get('pending_totp_secret')
+    if not secret:
+        secret = pyotp.random_base32()
+        session['pending_totp_secret'] = secret
+    uri = pyotp.TOTP(secret).provisioning_uri(
+        name=current_user.username,
+        issuer_name='Avondale Strata'
+    )
+    return render_template(
+        'setup_2fa.html',
+        qr_data_uri=totp_qr_data_uri(uri),
+        secret=secret,
+        can_skip=can_skip,
+        already_enabled=bool(current_user.totp_enabled),
+        required=required,
+    )
+
+@app.route('/setup-2fa/verify', methods=['POST'])
+@login_required
+def setup_2fa_verify():
+    ensure_user_2fa_columns()
+    secret = session.get('pending_totp_secret')
+    code = (request.form.get('totp_code') or '').strip()
+    if not secret or not verify_totp(secret, code):
+        flash('That code did not match. Open the app, wait for a new code, and try again.', 'danger')
+        return redirect(url_for('setup_2fa'))
+    current_user.totp_secret = secret
+    current_user.totp_enabled = True
+    current_user.last_login_at = current_user.last_login_at or datetime.now()
+    db.session.commit()
+    session.pop('pending_totp_secret', None)
+    session.pop('force_2fa_setup', None)
+    session.pop('offer_2fa_setup', None)
+    log_security_event(
+        'totp_setup', 'info',
+        username=current_user.username, user_id=current_user.id,
+        details='Authenticator app confirmed'
+    )
+    flash('Your authenticator app is ready. You will need it the next time you sign in.', 'success')
+    return redirect(url_for('dashboard'))
+
+@app.route('/setup-2fa/skip', methods=['POST'])
+@login_required
+def setup_2fa_skip():
+    if current_user.totp_required and not current_user.totp_enabled:
+        flash('This account requires an authenticator app. Please finish the steps below.', 'warning')
+        return redirect(url_for('setup_2fa'))
+    session.pop('pending_totp_secret', None)
+    session.pop('offer_2fa_setup', None)
+    if not current_user.last_login_at:
+        current_user.last_login_at = datetime.now()
+        db.session.commit()
+    return redirect(url_for('dashboard'))
+
+@app.route('/setup-2fa/disable', methods=['POST'])
+@login_required
+def setup_2fa_disable():
+    ensure_user_2fa_columns()
+    if current_user.totp_required:
+        flash('An administrator requires two-factor authentication on this account.', 'warning')
+        return redirect(url_for('setup_2fa'))
+    code = (request.form.get('totp_code') or '').strip()
+    if not current_user.totp_enabled or not verify_totp(current_user.totp_secret, code):
+        flash('Enter a current authenticator code to turn this off.', 'danger')
+        return redirect(url_for('setup_2fa'))
+    current_user.totp_enabled = False
+    current_user.totp_secret = None
+    db.session.commit()
+    session.pop('pending_totp_secret', None)
+    log_security_event(
+        'totp_disabled', 'info',
+        username=current_user.username, user_id=current_user.id
+    )
+    flash('Two-factor authentication is turned off for your account.', 'info')
+    return redirect(url_for('dashboard'))
 
 @app.route('/dashboard')
 @login_required
@@ -5071,6 +5358,298 @@ def clubhouse():
     
     return render_template('clubhouse.html', upcoming_bookings=upcoming_bookings, residents=residents)
 
+
+def clubhouse_booker_details(booking):
+    """Name and unit for a booking, including admin bookings stored as negative contact IDs."""
+    if booking.booked_by is not None and booking.booked_by < 0:
+        contact = Contact.query.get(-booking.booked_by)
+        if contact:
+            return {
+                'name': contact.name or 'Unknown',
+                'unit': contact.unit_number or '',
+            }
+        return {'name': 'Unknown', 'unit': ''}
+    if booking.booker:
+        name = f"{booking.booker.first_name or ''} {booking.booker.last_name or ''}".strip() or booking.booker.username
+        return {'name': name, 'unit': booking.booker.unit_number or ''}
+    return {'name': 'Unknown', 'unit': ''}
+
+
+def clubhouse_default_fee():
+    ensure_clubhouse_fee_columns()
+    info = CommunityInfo.query.first()
+    if info and info.clubhouse_rental_fee is not None:
+        return float(info.clubhouse_rental_fee)
+    return 0.0
+
+
+def clubhouse_booking_fee(booking, default_fee=None):
+    if default_fee is None:
+        default_fee = clubhouse_default_fee()
+    if booking.rental_fee is not None:
+        return float(booking.rental_fee)
+    return float(default_fee or 0)
+
+
+def parse_money(value):
+    try:
+        amount = float(str(value or '0').replace(',', '').replace('$', '').strip() or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    return max(0.0, round(amount, 2))
+
+
+def parse_report_year(raw_year):
+    try:
+        year = int(raw_year or datetime.now().year)
+    except (TypeError, ValueError):
+        year = datetime.now().year
+    return max(2000, min(year, 2100))
+
+
+def build_clubhouse_revenue_report(year):
+    ensure_clubhouse_fee_columns()
+    year_start = datetime(year, 1, 1).date()
+    year_end = datetime(year, 12, 31).date()
+    default_fee = clubhouse_default_fee()
+
+    bookings = ClubhouseBooking.query.filter(
+        ClubhouseBooking.event_date >= year_start,
+        ClubhouseBooking.event_date <= year_end,
+    ).order_by(ClubhouseBooking.event_date, ClubhouseBooking.start_time).all()
+
+    months = []
+    year_totals = {
+        'bookings': 0,
+        'approved': 0,
+        'pending': 0,
+        'cancelled': 0,
+        'rejected': 0,
+        'guests': 0,
+        'hours': 0,
+        'revenue': 0.0,
+        'pending_revenue': 0.0,
+    }
+
+    for month_num in range(1, 13):
+        month_bookings = []
+        month_totals = {
+            'bookings': 0,
+            'approved': 0,
+            'pending': 0,
+            'cancelled': 0,
+            'rejected': 0,
+            'guests': 0,
+            'hours': 0,
+            'revenue': 0.0,
+            'pending_revenue': 0.0,
+        }
+        for booking in bookings:
+            if booking.event_date.month != month_num:
+                continue
+            booker = clubhouse_booker_details(booking)
+            fee = clubhouse_booking_fee(booking, default_fee)
+            counts_as_revenue = booking.status == 'approved'
+            is_pending = booking.status == 'pending'
+            row = {
+                'booking': booking,
+                'name': booker['name'],
+                'unit': booker['unit'],
+                'fee': fee,
+                'counts_as_revenue': counts_as_revenue,
+            }
+            month_bookings.append(row)
+            month_totals['bookings'] += 1
+            month_totals['hours'] += booking.duration or 0
+            month_totals['guests'] += booking.expected_guests or 0
+            if booking.status in month_totals:
+                month_totals[booking.status] += 1
+            if counts_as_revenue:
+                month_totals['revenue'] += fee
+            elif is_pending:
+                month_totals['pending_revenue'] += fee
+
+        for key in year_totals:
+            year_totals[key] += month_totals[key]
+
+        months.append({
+            'number': month_num,
+            'name': datetime(year, month_num, 1).strftime('%B'),
+            'bookings': month_bookings,
+            'totals': month_totals,
+        })
+
+    existing_years = [
+        row[0].year for row in db.session.query(ClubhouseBooking.event_date).distinct().all()
+        if row[0]
+    ]
+    year_options = sorted(set(existing_years + [year, datetime.now().year]), reverse=True)
+    return {
+        'year': year,
+        'year_end': year_end,
+        'months': months,
+        'year_totals': year_totals,
+        'default_fee': default_fee,
+        'year_options': year_options,
+    }
+
+
+@app.route('/clubhouse/revenue-report', methods=['GET', 'POST'])
+@login_required
+def clubhouse_revenue_report():
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('clubhouse'))
+
+    ensure_clubhouse_fee_columns()
+    info = CommunityInfo.query.first()
+    if not info:
+        info = CommunityInfo()
+        db.session.add(info)
+        db.session.commit()
+
+    if request.method == 'POST':
+        fee = parse_money(request.form.get('clubhouse_rental_fee'))
+        info.clubhouse_rental_fee = fee
+        db.session.commit()
+        flash(f'Standard clubhouse rental fee set to ${fee:,.2f}. New bookings will use this amount.', 'success')
+        year_after = request.form.get('year') or datetime.now().year
+        return redirect(url_for('clubhouse_revenue_report', year=year_after))
+
+    report = build_clubhouse_revenue_report(parse_report_year(request.args.get('year')))
+    return render_template('clubhouse_revenue_report.html', **report)
+
+
+@app.route('/clubhouse/revenue-report/pdf')
+@login_required
+def clubhouse_revenue_report_pdf():
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('clubhouse'))
+
+    from pdf_generator import generate_clubhouse_revenue_report_pdf
+
+    year = parse_report_year(request.args.get('year'))
+    report = build_clubhouse_revenue_report(year)
+    filename = f"Clubhouse_Revenue_Report_{year}.pdf"
+    temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
+    temp_file.close()
+    generate_clubhouse_revenue_report_pdf(
+        year,
+        report['months'],
+        report['year_totals'],
+        report['default_fee'],
+        temp_file.name,
+    )
+    response = send_file(
+        temp_file.name,
+        as_attachment=False,
+        download_name=filename,
+        mimetype='application/pdf',
+    )
+    response.headers['Content-Disposition'] = f'inline; filename="{filename}"'
+    return response
+
+
+def build_revenue_vs_cost_report(year):
+    from maintenance import build_maintenance_yearly_report
+
+    clubhouse = build_clubhouse_revenue_report(year)
+    maintenance = build_maintenance_yearly_report(year)
+    months = []
+    year_totals = {
+        'revenue': 0.0,
+        'pending_revenue': 0.0,
+        'estimated_cost': 0.0,
+        'actual_cost': 0.0,
+        'net': 0.0,
+        'approved_bookings': 0,
+        'jobs': 0,
+    }
+
+    for clubhouse_month, maintenance_month in zip(clubhouse['months'], maintenance['months']):
+        revenue = float(clubhouse_month['totals'].get('revenue') or 0)
+        pending_revenue = float(clubhouse_month['totals'].get('pending_revenue') or 0)
+        estimated_cost = float(maintenance_month['totals'].get('cost') or 0)
+        actual_cost = float(maintenance_month['totals'].get('actual_cost') or 0)
+        net = revenue - actual_cost
+        months.append({
+            'number': clubhouse_month['number'],
+            'name': clubhouse_month['name'],
+            'revenue': revenue,
+            'pending_revenue': pending_revenue,
+            'estimated_cost': estimated_cost,
+            'actual_cost': actual_cost,
+            'net': net,
+            'approved_bookings': clubhouse_month['totals'].get('approved') or 0,
+            'jobs': maintenance_month['totals'].get('jobs') or 0,
+        })
+        year_totals['revenue'] += revenue
+        year_totals['pending_revenue'] += pending_revenue
+        year_totals['estimated_cost'] += estimated_cost
+        year_totals['actual_cost'] += actual_cost
+        year_totals['approved_bookings'] += clubhouse_month['totals'].get('approved') or 0
+        year_totals['jobs'] += maintenance_month['totals'].get('jobs') or 0
+
+    year_totals['net'] = year_totals['revenue'] - year_totals['actual_cost']
+    year_options = sorted(set(clubhouse['year_options']) | set(maintenance['year_options']), reverse=True)
+    return {
+        'year': year,
+        'year_end': datetime(year, 12, 31).date(),
+        'months': months,
+        'year_totals': year_totals,
+        'year_options': year_options,
+    }
+
+
+@app.route('/reports')
+@login_required
+def reports_index():
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    return render_template('reports_index.html', year=datetime.now().year)
+
+
+@app.route('/reports/revenue-vs-cost')
+@login_required
+def revenue_vs_cost_report():
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    report = build_revenue_vs_cost_report(parse_report_year(request.args.get('year')))
+    return render_template('revenue_vs_cost_report.html', **report)
+
+
+@app.route('/reports/revenue-vs-cost/pdf')
+@login_required
+def revenue_vs_cost_report_pdf():
+    if current_user.role not in ['admin', 'council']:
+        flash('Access denied. Council or admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+
+    from pdf_generator import generate_revenue_vs_cost_report_pdf
+
+    year = parse_report_year(request.args.get('year'))
+    report = build_revenue_vs_cost_report(year)
+    filename = f"Revenue_vs_Cost_Report_{year}.pdf"
+    temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
+    temp_file.close()
+    generate_revenue_vs_cost_report_pdf(
+        year,
+        report['months'],
+        report['year_totals'],
+        temp_file.name,
+    )
+    response = send_file(
+        temp_file.name,
+        as_attachment=False,
+        download_name=filename,
+        mimetype='application/pdf',
+    )
+    response.headers['Content-Disposition'] = f'inline; filename="{filename}"'
+    return response
+
 @app.route('/book_clubhouse', methods=['POST'])
 @login_required
 def book_clubhouse():
@@ -5135,7 +5714,8 @@ def book_clubhouse():
             expected_guests=expected_guests,
             event_type=event_type,
             event_description=event_description,
-            booked_by=current_user.id
+            booked_by=current_user.id,
+            rental_fee=clubhouse_default_fee(),
         )
         
         db.session.add(booking)
@@ -5445,7 +6025,8 @@ def admin_book_clubhouse():
             event_type=event_type,
             event_description=event_description,
             status=booking_status,
-            booked_by=contact_booking_id  # Store negative Contact ID
+            booked_by=contact_booking_id,  # Store negative Contact ID
+            rental_fee=parse_money(request.form.get('rental_fee')) if request.form.get('rental_fee') not in (None, '') else clubhouse_default_fee(),
         )
         
         db.session.add(booking)
@@ -5668,27 +6249,391 @@ def clubhouse_calendar():
 @login_required
 def admin():
     if current_user.role != 'admin':
+        log_security_event(
+            'access_denied', 'warning',
+            username=current_user.username, user_id=current_user.id,
+            details='Attempted to open Admin'
+        )
         flash('Access denied. Admin access required.', 'danger')
         return redirect(url_for('dashboard'))
     
     # Get contact options data for the admin page
+    ensure_user_2fa_columns()
     categories = ContactCategory.query.filter_by(is_active=True).order_by(ContactCategory.name).all()
     trades = ContactTrade.query.filter_by(is_active=True).order_by(ContactTrade.name).all()
+    users = User.query.order_by(User.last_name, User.first_name, User.username).all()
     
-    return render_template('admin.html', categories=categories, trades=trades)
+    return render_template('admin.html', categories=categories, trades=trades, users=users)
+
+@app.route('/admin/users/add', methods=['POST'])
+@login_required
+def admin_add_user():
+    if current_user.role != 'admin':
+        flash('Access denied. Admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    ensure_user_2fa_columns()
+    username = (request.form.get('username') or '').strip()
+    email = (request.form.get('email') or '').strip()
+    password = request.form.get('password') or ''
+    first_name = (request.form.get('first_name') or '').strip()
+    last_name = (request.form.get('last_name') or '').strip()
+    role = (request.form.get('role') or 'resident').strip()
+    unit_number = (request.form.get('unit_number') or '').strip()
+    phone = (request.form.get('phone') or '').strip()
+    totp_required = request.form.get('totp_required') in ('on', '1', 'true', 'yes')
+    if role not in ('resident', 'council', 'admin'):
+        role = 'resident'
+    if not username or not email or not password or not first_name or not last_name:
+        flash('First name, last name, username, email, and password are required.', 'danger')
+        return redirect(url_for('admin'))
+    if User.query.filter_by(username=username).first():
+        flash('That username is already in use.', 'danger')
+        return redirect(url_for('admin'))
+    if User.query.filter_by(email=email).first():
+        flash('That email is already in use.', 'danger')
+        return redirect(url_for('admin'))
+    from werkzeug.security import generate_password_hash
+    user = User(
+        username=username,
+        email=email,
+        password_hash=generate_password_hash(password),
+        first_name=first_name,
+        last_name=last_name,
+        role=role,
+        unit_number=unit_number or None,
+        phone=phone or None,
+        is_active=True,
+        totp_required=totp_required,
+        totp_enabled=False,
+    )
+    db.session.add(user)
+    db.session.commit()
+    log_security_event(
+        'user_created', 'info',
+        username=current_user.username, user_id=current_user.id,
+        details=f'Created {username}; 2FA required={totp_required}'
+    )
+    flash(
+        f'Account created for {first_name}. They will be guided through authenticator setup on first sign-in.'
+        if totp_required else f'Account created for {first_name}.',
+        'success'
+    )
+    return redirect(url_for('admin'))
+
+@app.route('/admin/users/<int:user_id>/edit', methods=['POST'])
+@login_required
+def admin_edit_user(user_id):
+    if current_user.role != 'admin':
+        flash('Access denied. Admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    ensure_user_2fa_columns()
+    user = User.query.get_or_404(user_id)
+    username = (request.form.get('username') or '').strip()
+    email = (request.form.get('email') or '').strip()
+    first_name = (request.form.get('first_name') or '').strip()
+    last_name = (request.form.get('last_name') or '').strip()
+    role = (request.form.get('role') or user.role).strip()
+    unit_number = (request.form.get('unit_number') or '').strip()
+    phone = (request.form.get('phone') or '').strip()
+    password = request.form.get('password') or ''
+    totp_required = request.form.get('totp_required') in ('on', '1', 'true', 'yes')
+    is_active = request.form.get('is_active') in ('on', '1', 'true', 'yes')
+    if role not in ('resident', 'council', 'admin'):
+        role = user.role
+    if not username or not email or not first_name or not last_name:
+        flash('First name, last name, username, and email are required.', 'danger')
+        return redirect(url_for('admin'))
+    other_name = User.query.filter(User.username == username, User.id != user.id).first()
+    other_email = User.query.filter(User.email == email, User.id != user.id).first()
+    if other_name:
+        flash('That username is already in use.', 'danger')
+        return redirect(url_for('admin'))
+    if other_email:
+        flash('That email is already in use.', 'danger')
+        return redirect(url_for('admin'))
+    if user.id == current_user.id and not is_active:
+        flash('You cannot disable your own account.', 'danger')
+        return redirect(url_for('admin'))
+    user.username = username
+    user.email = email
+    user.first_name = first_name
+    user.last_name = last_name
+    user.role = role
+    user.unit_number = unit_number or None
+    user.phone = phone or None
+    user.totp_required = totp_required
+    user.is_active = is_active
+    if password.strip():
+        from werkzeug.security import generate_password_hash
+        user.password_hash = generate_password_hash(password)
+    db.session.commit()
+    log_security_event(
+        'user_updated', 'info',
+        username=current_user.username, user_id=current_user.id,
+        details=f'Updated {user.username}; 2FA required={totp_required}'
+    )
+    flash(f'Updated {user.first_name} {user.last_name}.', 'success')
+    return redirect(url_for('admin'))
+
+@app.route('/admin/users/<int:user_id>/reset-2fa', methods=['POST'])
+@login_required
+def admin_reset_user_2fa(user_id):
+    if current_user.role != 'admin':
+        flash('Access denied. Admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    ensure_user_2fa_columns()
+    user = User.query.get_or_404(user_id)
+    user.totp_enabled = False
+    user.totp_secret = None
+    db.session.commit()
+    log_security_event(
+        'totp_reset', 'warning',
+        username=current_user.username, user_id=current_user.id,
+        details=f'Reset authenticator for {user.username}'
+    )
+    flash(f'Authenticator was reset for {user.first_name}. They will set it up again on next sign-in if 2FA is required.', 'info')
+    return redirect(url_for('admin'))
+
+
+@app.route('/admin/users/<int:user_id>/delete', methods=['POST'])
+@login_required
+def admin_delete_user(user_id):
+    if current_user.role != 'admin':
+        flash('Access denied. Admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+    user = User.query.get_or_404(user_id)
+    if user.id == current_user.id:
+        flash('You cannot delete your own account.', 'danger')
+        return redirect(url_for('admin'))
+    display_name = f'{user.first_name} {user.last_name}'.strip() or user.username
+    username = user.username
+    try:
+        SecurityLog.query.filter_by(user_id=user.id).update({'user_id': None})
+        db.session.delete(user)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        flash(
+            f'{display_name} could not be deleted because they still have linked records. Disable the account instead.',
+            'danger'
+        )
+        return redirect(url_for('admin'))
+    log_security_event(
+        'user_deleted', 'warning',
+        username=current_user.username, user_id=current_user.id,
+        details=f'Deleted {username}'
+    )
+    flash(f'Deleted {display_name}.', 'success')
+    return redirect(url_for('admin'))
+
+@app.route('/admin/security-log')
+@login_required
+def security_log():
+    if current_user.role != 'admin':
+        log_security_event(
+            'access_denied', 'warning',
+            username=current_user.username, user_id=current_user.id,
+            details='Attempted to open Security Log'
+        )
+        flash('Access denied. Admin access required.', 'danger')
+        return redirect(url_for('dashboard'))
+
+    ensure_security_log_table()
+
+    event_filter = (request.args.get('event') or '').strip()
+    search = (request.args.get('q') or '').strip()
+    try:
+        page = max(1, int(request.args.get('page', 1)))
+    except (TypeError, ValueError):
+        page = 1
+    per_page = 50
+
+    query = SecurityLog.query.order_by(SecurityLog.created_at.desc())
+    if event_filter:
+        query = query.filter(SecurityLog.event_type == event_filter)
+    if search:
+        like = f'%{search}%'
+        query = query.filter(db.or_(
+            SecurityLog.username.ilike(like),
+            SecurityLog.ip_address.ilike(like),
+            SecurityLog.details.ilike(like),
+        ))
+
+    total = query.count()
+    logs = query.offset((page - 1) * per_page).limit(per_page).all()
+    total_pages = max(1, (total + per_page - 1) // per_page)
+
+    event_types = [row[0] for row in db.session.query(SecurityLog.event_type).distinct().order_by(SecurityLog.event_type).all()]
+
+    return render_template(
+        'admin/security_log.html',
+        logs=logs,
+        event_filter=event_filter,
+        search=search,
+        page=page,
+        total=total,
+        total_pages=total_pages,
+        event_types=event_types,
+    )
 
 @app.route('/logout')
 @login_required
 def logout():
+    idle = request.args.get('reason') == 'idle'
+    log_security_event(
+        'logout', 'info',
+        username=current_user.username, user_id=current_user.id,
+        details='Idle timeout (30 minutes)' if idle else ''
+    )
     logout_user()
-    flash('Logged out successfully!', 'info')
-    return redirect(url_for('index'))
+    session.pop('last_activity', None)
+    flash(
+        'You were signed out after 30 minutes of inactivity.' if idle else 'Logged out successfully!',
+        'info'
+    )
+    return redirect(url_for('login') if idle else url_for('index'))
 
 @app.route('/test_browser_import.html')
 def test_browser_import():
     return render_template('test_browser_import.html')
 
 # Helper functions
+_security_log_table_ready = False
+_user_2fa_columns_ready = False
+_clubhouse_fee_columns_ready = False
+_maintenance_cost_columns_ready = False
+
+def ensure_maintenance_cost_columns():
+    """Add total_cost/month to existing maintenance_log tables and backfill period."""
+    global _maintenance_cost_columns_ready
+    if _maintenance_cost_columns_ready:
+        return
+    try:
+        with db.engine.connect() as conn:
+            cols = {row[1] for row in conn.execute(text('PRAGMA table_info(maintenance_log)')).fetchall()}
+            if 'total_cost' not in cols:
+                conn.execute(text('ALTER TABLE maintenance_log ADD COLUMN total_cost FLOAT'))
+            if 'month' not in cols:
+                conn.execute(text('ALTER TABLE maintenance_log ADD COLUMN month INTEGER'))
+            conn.execute(text(
+                'UPDATE maintenance_log SET month = 1 WHERE year IS NOT NULL AND month IS NULL'
+            ))
+            conn.execute(text(
+                "UPDATE maintenance_log "
+                "SET year = CAST(strftime('%Y', reported_at) AS INTEGER), "
+                "month = CAST(strftime('%m', reported_at) AS INTEGER) "
+                "WHERE year IS NULL AND reported_at IS NOT NULL"
+            ))
+            conn.commit()
+        _maintenance_cost_columns_ready = True
+    except Exception:
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+
+def ensure_clubhouse_fee_columns():
+    """Add rental fee columns used by the clubhouse revenue report."""
+    global _clubhouse_fee_columns_ready
+    if _clubhouse_fee_columns_ready:
+        return
+    try:
+        with db.engine.connect() as conn:
+            booking_cols = {row[1] for row in conn.execute(text('PRAGMA table_info(clubhouse_booking)')).fetchall()}
+            if 'rental_fee' not in booking_cols:
+                conn.execute(text('ALTER TABLE clubhouse_booking ADD COLUMN rental_fee FLOAT'))
+            info_cols = {row[1] for row in conn.execute(text('PRAGMA table_info(community_info)')).fetchall()}
+            if 'clubhouse_rental_fee' not in info_cols:
+                conn.execute(text('ALTER TABLE community_info ADD COLUMN clubhouse_rental_fee FLOAT DEFAULT 0'))
+            conn.commit()
+        _clubhouse_fee_columns_ready = True
+    except Exception:
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+
+def ensure_user_2fa_columns():
+    """Add optional 2FA columns to existing SQLite user tables."""
+    global _user_2fa_columns_ready
+    if _user_2fa_columns_ready:
+        return
+    try:
+        with db.engine.connect() as conn:
+            rows = conn.execute(text('PRAGMA table_info(user)')).fetchall()
+            existing = {row[1] for row in rows}
+            needed = (
+                ('totp_secret', 'VARCHAR(64)'),
+                ('totp_enabled', 'BOOLEAN DEFAULT 0'),
+                ('totp_required', 'BOOLEAN DEFAULT 0'),
+                ('last_login_at', 'DATETIME'),
+            )
+            added_last_login = False
+            for name, decl in needed:
+                if name not in existing:
+                    conn.execute(text(f'ALTER TABLE user ADD COLUMN {name} {decl}'))
+                    if name == 'last_login_at':
+                        added_last_login = True
+            if added_last_login:
+                conn.execute(text('UPDATE user SET last_login_at = created_at WHERE last_login_at IS NULL'))
+            conn.commit()
+        _user_2fa_columns_ready = True
+    except Exception:
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+
+def verify_totp(secret, code):
+    if not PYOTP_AVAILABLE or not secret or not code:
+        return False
+    digits = ''.join(ch for ch in str(code) if ch.isdigit())
+    if len(digits) != 6:
+        return False
+    try:
+        return bool(pyotp.TOTP(secret).verify(digits, valid_window=1))
+    except Exception:
+        return False
+
+def totp_qr_data_uri(uri):
+    if not QRCODE_AVAILABLE:
+        return ''
+    img = qrcode.make(uri)
+    buf = io.BytesIO()
+    img.save(buf, format='PNG')
+    return 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode('ascii')
+
+def ensure_security_log_table():
+    global _security_log_table_ready
+    if _security_log_table_ready:
+        return
+    SecurityLog.__table__.create(bind=db.engine, checkfirst=True)
+    _security_log_table_ready = True
+
+def client_ip_address():
+    forwarded = (request.headers.get('X-Forwarded-For') or '').strip()
+    if forwarded:
+        return forwarded.split(',')[0].strip()[:64]
+    return (request.remote_addr or '')[:64]
+
+def log_security_event(event_type, severity='info', username=None, user_id=None, details=''):
+    """Write a security audit row. Never raises to the caller."""
+    try:
+        ensure_security_log_table()
+        entry = SecurityLog(
+            event_type=event_type,
+            severity=severity or 'info',
+            username=(username or '')[:120],
+            user_id=user_id,
+            ip_address=client_ip_address(),
+            user_agent=(request.user_agent.string or '')[:300],
+            details=(details or '')[:500],
+        )
+        db.session.add(entry)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
 def allowed_contacts_file(filename):
     ALLOWED_EXTENSIONS = {'csv', 'xlsx', 'xls'}
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
@@ -6084,6 +7029,14 @@ def toggle_maintenance_priority(priority_id):
     
     flash(f'Priority "{priority.name}" {"activated" if priority.is_active else "deactivated"} successfully!', 'success')
     return redirect(url_for('maintenance_priorities'))
+
+with app.app_context():
+    try:
+        ensure_user_2fa_columns()
+        ensure_clubhouse_fee_columns()
+        ensure_maintenance_cost_columns()
+    except Exception:
+        pass
 
 if __name__ == '__main__':
     

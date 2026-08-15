@@ -1,239 +1,207 @@
 {% extends "base.html" %}
 
-{% block title %}Maintenance Report - Avondale Strata Portal{% endblock %}
+{% block title %}Maintenance History Report {{ year }} - Avondale Strata Portal{% endblock %}
+
+{% block extra_css %}
+<style>
+.month-total-row td { font-weight: 700; background: #ebe6db; }
+.year-total-row td { font-weight: 700; background: #1a4a46; color: #fff; }
+</style>
+{% endblock %}
 
 {% block content %}
 <div class="container-fluid">
-    <!-- Page Header -->
     <div class="row mb-4">
         <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div>
                     <h1 class="h2 mb-1">
-                        <i class="bi bi-bar-chart-line text-info"></i> Maintenance Report
+                        <i class="bi bi-bar-chart-line text-warning"></i> Maintenance History Report
                     </h1>
-                    <p class="text-muted mb-0">Summary of maintenance jobs by month and year</p>
+                    <p class="text-muted mb-0">Calendar year {{ year }} (January 1 – December 31)</p>
                 </div>
-                <div class="d-flex gap-2">
-                    <a href="{{ url_for('maintenance.categories') }}" class="btn btn-outline-secondary">
-                        <i class="bi bi-arrow-left"></i> Back to Maintenance
+                <div class="d-flex gap-2 flex-wrap">
+                    <form method="GET" class="d-flex gap-2">
+                        <select name="year" class="form-select" onchange="this.form.submit()" style="width: auto;">
+                            {% for option_year in year_options %}
+                            <option value="{{ option_year }}" {% if option_year == year %}selected{% endif %}>{{ option_year }}</option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                    <a href="{{ url_for('maintenance.monthly_report_pdf', year=year) }}" target="_blank" class="btn btn-outline-secondary">
+                        <i class="bi bi-printer"></i> Print
                     </a>
-                    <button onclick="window.print()" class="btn btn-outline-info">
-                        <i class="bi bi-printer"></i> Print Report
-                    </button>
+                    <a href="{{ url_for('reports_index') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-arrow-left"></i> Back to Reports
+                    </a>
+                    <a href="{{ url_for('maintenance.index') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-tools"></i> History
+                    </a>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Year Selection -->
     <div class="row mb-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm">
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <div class="row align-items-center">
-                        <div class="col-md-3">
-                            <label class="form-label fw-bold">Select Year:</label>
-                            <select class="form-select" id="yearSelect" onchange="changeYear(this.value)">
-                                {% for year in available_years %}
-                                <option value="{{ year }}" {% if year == selected_year %}selected{% endif %}>{{ year }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-9">
-                            <div class="row text-center">
-                                <div class="col-md-3">
-                                    <h4 class="text-primary mb-0">{{ yearly_totals.total_jobs }}</h4>
-                                    <small class="text-muted">Total Jobs</small>
-                                </div>
-                                <div class="col-md-3">
-                                    <h4 class="text-success mb-0">{{ yearly_totals.completed }}</h4>
-                                    <small class="text-muted">Completed</small>
-                                </div>
-                                <div class="col-md-3">
-                                    <h4 class="text-warning mb-0">{{ yearly_totals.in_progress }}</h4>
-                                    <small class="text-muted">In Progress</small>
-                                </div>
-                                <div class="col-md-3">
-                                    <h4 class="text-info mb-0">${{ "%.2f"|format(yearly_totals.total_cost) }}</h4>
-                                    <small class="text-muted">Total Cost</small>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <div class="text-muted small">New / open</div>
+                    <div class="h3 mb-0 text-primary">{{ year_totals.new }}</div>
+                    <small class="text-muted">Not started yet</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">In progress</div>
+                    <div class="h3 mb-0 text-warning">{{ year_totals.in_progress }}</div>
+                    <small class="text-muted">Currently being worked</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Completed</div>
+                    <div class="h3 mb-0 text-success">{{ year_totals.completed }}</div>
+                    <small class="text-muted">Finished this year</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Jobs / actual cost</div>
+                    <div class="h3 mb-0">{{ year_totals.jobs }}</div>
+                    <small class="text-muted">${{ '{:,.2f}'.format(year_totals.actual_cost) }} actual · ${{ '{:,.2f}'.format(year_totals.cost) }} estimated</small>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Monthly Breakdown -->
-    <div class="row">
-        <div class="col-12">
-            {% for month in range(1, 13) %}
-                {% if monthly_data[month].total_jobs > 0 %}
-                <div class="card border-0 shadow-sm mb-4">
-                    <div class="card-header bg-info text-white">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <h5 class="card-title mb-0">
-                                <i class="bi bi-calendar-month"></i> {{ month_names[month] }} {{ selected_year }}
-                            </h5>
-                            <div class="d-flex gap-3">
-                                <span class="badge bg-light text-dark">{{ monthly_data[month].total_jobs }} Jobs</span>
-                                <span class="badge bg-light text-dark">${{ "%.2f"|format(monthly_data[month].total_cost) }}</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="card-body">
-                        <!-- Summary Stats -->
-                        <div class="row mb-3 pb-3 border-bottom">
-                            <div class="col-md-3">
-                                <div class="d-flex align-items-center">
-                                    <i class="bi bi-check-circle text-success fs-4 me-2"></i>
-                                    <div>
-                                        <h5 class="mb-0">{{ monthly_data[month].completed }}</h5>
-                                        <small class="text-muted">Completed</small>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="d-flex align-items-center">
-                                    <i class="bi bi-hourglass-split text-warning fs-4 me-2"></i>
-                                    <div>
-                                        <h5 class="mb-0">{{ monthly_data[month].in_progress }}</h5>
-                                        <small class="text-muted">In Progress</small>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="d-flex align-items-center">
-                                    <i class="bi bi-plus-circle text-primary fs-4 me-2"></i>
-                                    <div>
-                                        <h5 class="mb-0">{{ monthly_data[month].new }}</h5>
-                                        <small class="text-muted">New</small>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="d-flex align-items-center">
-                                    <i class="bi bi-currency-dollar text-info fs-4 me-2"></i>
-                                    <div>
-                                        <h5 class="mb-0">${{ "%.2f"|format(monthly_data[month].total_cost) }}</h5>
-                                        <small class="text-muted">Total Cost</small>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Jobs List -->
-                        <div class="table-responsive">
-                            <table class="table table-hover">
-                                <thead>
-                                    <tr>
-                                        <th>ID</th>
-                                        <th>Date</th>
-                                        <th>Area</th>
-                                        <th>Description</th>
-                                        <th>Priority</th>
-                                        <th>Status</th>
-                                        <th>Cost</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for job in monthly_data[month].jobs %}
-                                    <tr>
-                                        <td><strong>#{{ job.id }}</strong></td>
-                                        <td>{{ job.reported_at.strftime('%m/%d') }}</td>
-                                        <td>
-                                            <span class="badge bg-secondary">{{ job.area.replace('_', ' ').title() }}</span>
-                                        </td>
-                                        <td>
-                                            <div class="text-truncate" style="max-width: 300px;" title="{{ job.description }}">
-                                                {{ job.description }}
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <span class="badge bg-{% if job.priority == 'urgent' %}danger{% elif job.priority == 'high' %}warning{% elif job.priority == 'medium' %}info{% else %}secondary{% endif %}">
-                                                {{ job.priority.title() }}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <span class="badge bg-{% if job.status == 'completed' %}success{% elif job.status == 'in_progress' %}warning{% else %}secondary{% endif %}">
-                                                {{ job.status.replace('_', ' ').title() }}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            {% if job.cost %}
-                                                <strong>${{ "%.2f"|format(job.cost) }}</strong>
-                                            {% else %}
-                                                <span class="text-muted">N/A</span>
-                                            {% endif %}
-                                        </td>
-                                        <td>
-                                            <a href="{{ url_for('maintenance.detail', log_id=job.id) }}" class="btn btn-sm btn-outline-primary">
-                                                <i class="bi bi-eye"></i> View
-                                            </a>
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-                {% endif %}
-            {% endfor %}
-            
-            <!-- No Data Message -->
-            {% if yearly_totals.total_jobs == 0 %}
-            <div class="card border-0 shadow-sm">
-                <div class="card-body text-center py-5">
-                    <i class="bi bi-inbox display-1 text-muted"></i>
-                    <h3 class="text-muted mt-3">No Maintenance Records</h3>
-                    <p class="text-muted">There are no maintenance records for {{ selected_year }}.</p>
-                    <a href="{{ url_for('maintenance.report') }}" class="btn btn-warning">
-                        <i class="bi bi-plus-circle"></i> Add Maintenance Record
-                    </a>
-                </div>
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-0">
+            <h5 class="mb-0">Monthly summary — {{ year }}</h5>
+        </div>
+        <div class="card-body pt-0">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th class="text-end">Jobs</th>
+                            <th class="text-end">New</th>
+                            <th class="text-end">In progress</th>
+                            <th class="text-end">Completed</th>
+                            <th class="text-end">Estimated Cost</th>
+                            <th class="text-end">Actual Cost</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for month in months %}
+                        <tr>
+                            <td>{{ month.name }}</td>
+                            <td class="text-end">{{ month.totals.jobs }}</td>
+                            <td class="text-end">{{ month.totals.new }}</td>
+                            <td class="text-end">{{ month.totals.in_progress }}</td>
+                            <td class="text-end">{{ month.totals.completed }}</td>
+                            <td class="text-end">${{ '{:,.2f}'.format(month.totals.cost) }}</td>
+                            <td class="text-end">${{ '{:,.2f}'.format(month.totals.actual_cost) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="year-total-row">
+                            <td>Year total (to Dec 31, {{ year }})</td>
+                            <td class="text-end">{{ year_totals.jobs }}</td>
+                            <td class="text-end">{{ year_totals.new }}</td>
+                            <td class="text-end">{{ year_totals.in_progress }}</td>
+                            <td class="text-end">{{ year_totals.completed }}</td>
+                            <td class="text-end">${{ '{:,.2f}'.format(year_totals.cost) }}</td>
+                            <td class="text-end">${{ '{:,.2f}'.format(year_totals.actual_cost) }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
             </div>
+        </div>
+    </div>
+
+    {% for month in months %}
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-0 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">{{ month.name }} {{ year }}</h5>
+            <span class="text-muted">
+                {{ month.totals.jobs }} job{{ 's' if month.totals.jobs != 1 else '' }}
+                · ${{ '{:,.2f}'.format(month.totals.actual_cost) }} actual
+                · ${{ '{:,.2f}'.format(month.totals.cost) }} estimated
+            </span>
+        </div>
+        <div class="card-body pt-0">
+            {% if month.jobs %}
+            <div class="table-responsive">
+                <table class="table table-hover table-sm mb-0">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Reported</th>
+                            <th>Area</th>
+                            <th>Description</th>
+                            <th>Reported by</th>
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th>Completed</th>
+                            <th class="text-end">Estimated Cost</th>
+                            <th class="text-end">Actual Cost</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in month.jobs %}
+                        <tr>
+                            <td><a href="{{ url_for('maintenance.detail', log_id=row.log.id) }}">#{{ row.log.id }}</a></td>
+                            <td>{{ row.log.reported_at.strftime('%b %d, %Y') if row.log.reported_at else '—' }}</td>
+                            <td>{{ (row.log.area or '').replace('_', ' ').title() }}</td>
+                            <td>{{ row.log.description[:100] }}{% if row.log.description and row.log.description|length > 100 %}…{% endif %}</td>
+                            <td>{{ row.reporter }}</td>
+                            <td>
+                                <span class="badge bg-{% if row.log.priority == 'urgent' %}danger{% elif row.log.priority == 'high' %}warning{% elif row.log.priority == 'medium' %}info{% else %}secondary{% endif %}">
+                                    {{ (row.log.priority or 'medium').title() }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if row.bucket == 'completed' %}
+                                <span class="badge bg-success">Completed</span>
+                                {% elif row.bucket == 'in_progress' %}
+                                <span class="badge bg-warning text-dark">In Progress</span>
+                                {% elif row.bucket == 'new' %}
+                                <span class="badge bg-primary">New</span>
+                                {% else %}
+                                <span class="badge bg-secondary">{{ (row.log.status or 'New').replace('_', ' ').title() }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ row.log.completed_at.strftime('%b %d, %Y') if row.log.completed_at else '—' }}</td>
+                            <td class="text-end">{% if row.cost is not none %}${{ '{:,.2f}'.format(row.cost) }}{% endif %}</td>
+                            <td class="text-end">{% if row.actual_cost is not none %}${{ '{:,.2f}'.format(row.actual_cost) }}{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="month-total-row">
+                            <td colspan="6">{{ month.name }} total</td>
+                            <td>{{ month.totals.new }} new · {{ month.totals.completed }} completed</td>
+                            <td></td>
+                            <td class="text-end">${{ '{:,.2f}'.format(month.totals.cost) }}</td>
+                            <td class="text-end">${{ '{:,.2f}'.format(month.totals.actual_cost) }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted mb-0">No maintenance records in {{ month.name }}.</p>
             {% endif %}
         </div>
     </div>
+    {% endfor %}
 </div>
-
-<style>
-@media print {
-    .btn, .no-print {
-        display: none !important;
-    }
-    
-    .card {
-        page-break-inside: avoid;
-        border: 1px solid #dee2e6 !important;
-        box-shadow: none !important;
-    }
-    
-    .card-header {
-        background-color: #0dcaf0 !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-    }
-}
-
-.card {
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.card:hover {
-    transform: translateY(-2px);
-}
-</style>
-
-<script>
-function changeYear(year) {
-    window.location.href = `{{ url_for('maintenance.monthly_report') }}?year=${year}`;
-}
-</script>
 {% endblock %}
-
-

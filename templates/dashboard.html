@@ -7,12 +7,12 @@
     <!-- Welcome Header -->
     <div class="row mb-4">
         <div class="col-12">
-            <div class="card bg-gradient-primary text-white">
+            <div class="card bg-gradient-primary">
                 <div class="card-body p-4">
                     <div class="row align-items-center">
                         <div class="col-md-8">
                             <h1 class="display-6 mb-2">Welcome back, {{ current_user.first_name }}!</h1>
-                            <p class="lead mb-0">Here's what's happening in your community today</p>
+                            <p class="lead mb-0 text-white-50">Here's what's happening in your community today</p>
                         </div>
                         <div class="col-md-4 text-md-end">
                             <div class="d-flex flex-column align-items-md-end">
@@ -133,7 +133,7 @@
                         <i class="bi bi-activity text-success"></i> Recent Community Activity
                     </h5>
                 </div>
-                <div class="card-body" style="max-height: 420px; overflow-y: auto;">
+                <div class="card-body activity-card-body" style="max-height: 420px; overflow-y: auto;">
                     {% if community_activities %}
                         {% for activity in community_activities %}
                         <div class="d-flex align-items-start mb-3 pb-3 border-bottom">
@@ -227,7 +227,12 @@
 
 <style>
 .bg-gradient-primary {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(180deg, #1e4d7b 0%, #3a7eb0 55%, #7eb4d6 100%);
+}
+
+.activity-card-body {
+    background: #f3ddd0;
+    border-radius: 0 0 1rem 1rem;
 }
 
 .timeline {

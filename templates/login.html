@@ -4,156 +4,22 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sign In - Avondale Strata Portal</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.7.2/font/bootstrap-icons.css" rel="stylesheet">
-    <style>
-        body {
-            background: linear-gradient(135deg, rgba(102, 126, 234, 0.8) 0%, rgba(118, 75, 162, 0.8) 100%),
-                        url("{{ url_for('static', filename='images/Avondale Sign.png') }}?v=1") center center;
-            background-size: cover, contain;
-            background-repeat: no-repeat, no-repeat;
-            background-position: center center, center center;
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
-        
-        /* Fallback for when image doesn't load */
-        body::before {
-            content: '';
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            z-index: -2;
-        }
-        
-        /* Enhanced background styling for better image visibility */
-        body {
-            background-attachment: fixed;
-        }
-        
-        .login-container {
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(10px);
-            border-radius: 20px;
-            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
-            padding: 0;
-            overflow: hidden;
-            width: 100%;
-            max-width: 500px;
-            border: 2px solid rgba(255, 255, 255, 0.3);
-        }
-        
-        .login-header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            text-align: center;
-            padding: 30px 30px 20px 30px;
-            color: white;
-        }
-        
-        .logo-image {
-            max-width: 300px;
-            max-height: 180px;
-            width: auto;
-            height: auto;
-            margin-bottom: 20px;
-            border-radius: 15px;
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
-        }
-        
-        
-        .login-body {
-            padding: 40px 30px;
-        }
-        
-        .form-control {
-            border: 2px solid #e9ecef;
-            border-radius: 10px;
-            padding: 12px 15px;
-            font-size: 16px;
-            transition: all 0.3s ease;
-        }
-        
-        .form-control:focus {
-            border-color: #667eea;
-            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
-        }
-        
-        .btn-login {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            border: none;
-            border-radius: 10px;
-            padding: 12px;
-            font-size: 16px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            transition: all 0.3s ease;
-        }
-        
-        .btn-login:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
-        }
-        
-        .welcome-text {
-            font-size: 28px;
-            font-weight: bold;
-            margin-bottom: 10px;
-        }
-        
-        .subtitle {
-            font-size: 16px;
-            opacity: 0.9;
-        }
-        
-        .form-label {
-            font-weight: 600;
-            color: #495057;
-            margin-bottom: 8px;
-        }
-        
-        .register-link {
-            color: #667eea;
-            text-decoration: none;
-            font-weight: 600;
-        }
-        
-        .register-link:hover {
-            color: #764ba2;
-            text-decoration: underline;
-        }
-        
-        .alert {
-            border-radius: 10px;
-            border: none;
-            margin-bottom: 20px;
-        }
-    </style>
+    {% include '_theme_assets.html' %}
 </head>
-<body>
-    
-    <div class="container">
+<body class="auth-page">
+    <div class="container py-4">
         <div class="row justify-content-center">
             <div class="col-md-6 col-lg-5">
-                <div class="login-container">
-                    <!-- Header -->
-                    <div class="login-header">
-                        <img src="{{ url_for('static', filename='images/Avondale Sign.png') }}" 
-                             alt="Avondale Strata" 
+                <div class="auth-card">
+                    <div class="auth-header">
+                        <img src="{{ url_for('static', filename='images/Avondale Sign.png') }}"
+                             alt="Avondale Strata"
                              class="logo-image">
-                        <h1 class="welcome-text">Welcome</h1>
-                        <p class="subtitle">Avondale Strata Portal</p>
+                        <h1 class="welcome-text mb-1">Welcome</h1>
+                        <p class="mb-0 opacity-75">Avondale Strata Portal</p>
                     </div>
-                    
-                    <!-- Login Form -->
-                    <div class="login-body">
-                        
+
+                    <div class="auth-body">
                         {% with messages = get_flashed_messages(with_categories=true) %}
                             {% if messages %}
                                 {% for category, message in messages %}
@@ -163,35 +29,80 @@
                                 {% endfor %}
                             {% endif %}
                         {% endwith %}
-                        
+
+                        {% if show_2fa %}
+                        <h2 class="h5 mb-2">Authenticator code</h2>
+                        <p class="text-muted small mb-3">
+                            Open Microsoft Authenticator (or Google Authenticator) on your phone
+                            and enter the 6-digit code for Avondale Strata.
+                        </p>
+                        <form method="POST">
+                            <div class="mb-4">
+                                <label for="totp_code" class="form-label">6-digit code</label>
+                                <input type="text" class="form-control form-control-lg text-center"
+                                       id="totp_code" name="totp_code" inputmode="numeric"
+                                       autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"
+                                       placeholder="000000" required autofocus>
+                            </div>
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-primary btn-auth">
+                                    <i class="bi bi-shield-check me-2"></i>Verify and sign in
+                                </button>
+                                <button type="submit" name="cancel_2fa" value="1" class="btn btn-outline-secondary" formnovalidate>
+                                    Use a different account
+                                </button>
+                            </div>
+                        </form>
+                        {% else %}
                         <form method="POST">
                             <div class="mb-3">
                                 <label for="username" class="form-label">
                                     <i class="bi bi-person-fill me-2"></i>Username or Email
                                 </label>
-                                <input type="text" class="form-control" id="username" name="username" 
+                                <input type="text" class="form-control" id="username" name="username"
                                        placeholder="Enter your username or email" required>
                             </div>
-                            
-                            <div class="mb-4">
+
+                            <div class="mb-3">
                                 <label for="password" class="form-label">
                                     <i class="bi bi-lock-fill me-2"></i>Password
                                 </label>
-                                <input type="password" class="form-control" id="password" name="password" 
+                                <input type="password" class="form-control" id="password" name="password"
                                        placeholder="Enter your password" required>
                             </div>
-                            
+
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="use2fa" role="switch">
+                                <label class="form-check-label" for="use2fa">
+                                    I have an authenticator app set up
+                                </label>
+                            </div>
+                            <div class="mb-4" id="totpField" style="display: none;">
+                                <label for="totp_code" class="form-label">6-digit code</label>
+                                <input type="text" class="form-control text-center" id="totp_code"
+                                       name="totp_code" inputmode="numeric" autocomplete="one-time-code"
+                                       maxlength="6" placeholder="000000">
+                                <div class="form-text">Leave this off if you have not set up 2FA yet.</div>
+                            </div>
+
                             <div class="d-grid">
-                                <button type="submit" class="btn btn-primary btn-login">
+                                <button type="submit" class="btn btn-primary btn-auth">
                                     <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
                                 </button>
                             </div>
                         </form>
-                        
+
+                        <p class="small text-muted mt-3 mb-0">
+                            Two-factor authentication is optional unless an administrator turns it on
+                            for your account. New users are walked through a short setup wizard after
+                            the first sign-in.
+                        </p>
+                        {% endif %}
+
                         <div class="text-center mt-4">
                             <p class="mb-0 text-muted">
-                                Don't have an account? 
-                                <a href="{{ url_for('register') }}" class="register-link">Register here</a>
+                                Don't have an account?
+                                <a href="{{ url_for('register') }}" class="auth-link">Register here</a>
                             </p>
                         </div>
                     </div>
@@ -199,7 +110,19 @@
             </div>
         </div>
     </div>
-    
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    {% include '_theme_scripts.html' %}
+    <script>
+    (function () {
+        var toggle = document.getElementById('use2fa');
+        var field = document.getElementById('totpField');
+        var input = document.getElementById('totp_code');
+        if (!toggle || !field) return;
+        toggle.addEventListener('change', function () {
+            field.style.display = toggle.checked ? 'block' : 'none';
+            if (toggle.checked && input) input.focus();
+        });
+    })();
+    </script>
 </body>
 </html>

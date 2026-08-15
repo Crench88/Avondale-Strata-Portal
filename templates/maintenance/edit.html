@@ -73,16 +73,15 @@
                         
                         <div class="row">
                             <div class="col-md-6 mb-3">
-                                {{ form.year.label(class="form-label") }}
-                                {{ form.year(class="form-control", placeholder="e.g., 2023") }}
-                                {% if form.year.errors %}
+                                {{ form.period.label(class="form-label") }}
+                                {{ form.period(class="form-control", required=True, min="1990-01", max="2100-12") }}
+                                {% if form.period.errors %}
                                     <div class="text-danger">
-                                        {% for error in form.year.errors %}
+                                        {% for error in form.period.errors %}
                                             <small>{{ error }}</small>
                                         {% endfor %}
                                     </div>
                                 {% endif %}
-                                <div class="form-text">Leave blank for current year maintenance items</div>
                             </div>
                             <div class="col-md-6 mb-3">
                                 {{ form.cost.label(class="form-label") }}
@@ -97,7 +96,22 @@
                                         {% endfor %}
                                     </div>
                                 {% endif %}
-                                <div class="form-text">Enter estimated or actual cost</div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                {{ form.total_cost.label(class="form-label") }}
+                                <div class="input-group">
+                                    <span class="input-group-text">$</span>
+                                    {{ form.total_cost(class="form-control", placeholder="0.00", step="0.01") }}
+                                </div>
+                                {% if form.total_cost.errors %}
+                                    <div class="text-danger">
+                                        {% for error in form.total_cost.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
                             </div>
                         </div>
                         

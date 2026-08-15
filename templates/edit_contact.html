@@ -187,7 +187,12 @@
                         </div>
                         
                         <div class="d-flex justify-content-between">
-                            <a href="{{ url_for('contacts') }}" class="btn btn-secondary">
+                            {% set _section_arg = request.args.get('section') %}
+                            {% set return_section = _section_arg if _section_arg in ['residents', 'business', 'emergency', 'legacy'] else (
+                                'residents' if contact.contact_type == 'resident' else (
+                                'business' if contact.contact_type == 'business' else none
+                            )) %}
+                            <a href="{{ url_for('contacts', section=return_section) if return_section else url_for('contacts') }}#contact-{{ contact.id }}" class="btn btn-secondary">
                                 <i class="bi bi-arrow-left"></i> Back to Contacts
                             </a>
                             <button type="submit" class="btn btn-primary">

@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+
+{% block title %}Clubhouse Booking &amp; Revenue Report {{ year }} - Avondale Strata Portal{% endblock %}
+
+{% block extra_css %}
+<style>
+.report-print-only { display: none; }
+.month-table th, .month-table td { vertical-align: middle; }
+.month-total-row td { font-weight: 700; background: #ebe6db; }
+.year-total-row td { font-weight: 700; background: #1a4a46; color: #fff; }
+@media print {
+    .no-print, .navbar, .sidebar, .emergency-nav, .app-navbar, .dropdown { display: none !important; }
+    .main-content, .app-shell, .container-fluid { max-width: 100% !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
+    .report-print-only { display: block !important; }
+    .card { box-shadow: none !important; border: 1px solid #ccc !important; }
+    .month-section { break-inside: avoid; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4 no-print">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <h1 class="h2 mb-1">
+                        <i class="bi bi-graph-up text-success"></i> Clubhouse Booking &amp; Revenue Report
+                    </h1>
+                    <p class="text-muted mb-0">Calendar year {{ year }} (January 1 – December 31)</p>
+                </div>
+                <div class="d-flex gap-2 flex-wrap">
+                    <form method="GET" class="d-flex gap-2">
+                        <select name="year" class="form-select" onchange="this.form.submit()" style="width: auto;">
+                            {% for option_year in year_options %}
+                            <option value="{{ option_year }}" {% if option_year == year %}selected{% endif %}>{{ option_year }}</option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                    <a href="{{ url_for('clubhouse_revenue_report_pdf', year=year) }}" target="_blank" class="btn btn-outline-secondary">
+                        <i class="bi bi-printer"></i> Print
+                    </a>
+                    <a href="{{ url_for('reports_index') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-arrow-left"></i> Back to Reports
+                    </a>
+                    <a href="{{ url_for('clubhouse') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-house-heart"></i> Clubhouse
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="report-print-only mb-3">
+        <h2 class="h4 mb-0">Avondale Strata — Clubhouse Booking &amp; Revenue Report</h2>
+        <p class="mb-0">Year ending December 31, {{ year }}</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show no-print" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="card border-0 shadow-sm mb-4 no-print">
+        <div class="card-body">
+            <form method="POST" class="row g-3 align-items-end">
+                <input type="hidden" name="year" value="{{ year }}">
+                <div class="col-md-4">
+                    <label class="form-label" for="clubhouse_rental_fee">Standard rental fee</label>
+                    <div class="input-group">
+                        <span class="input-group-text">$</span>
+                        <input type="number" class="form-control" id="clubhouse_rental_fee" name="clubhouse_rental_fee"
+                               min="0" step="0.01" value="{{ '%.2f'|format(default_fee) }}">
+                    </div>
+                </div>
+                <div class="col-md-5">
+                    <div class="form-text mb-2">
+                        Used for new bookings and for older bookings that do not have a fee saved.
+                        Approved bookings count as revenue. Pending fees are shown separately.
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-success w-100">
+                        <i class="bi bi-check2"></i> Save fee
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Approved revenue</div>
+                    <div class="h3 mb-0 text-success">${{ '{:,.2f}'.format(year_totals.revenue) }}</div>
+                    <small class="text-muted">{{ year_totals.approved }} approved booking{{ 's' if year_totals.approved != 1 else '' }}</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Pending (not yet counted)</div>
+                    <div class="h3 mb-0 text-warning">${{ '{:,.2f}'.format(year_totals.pending_revenue) }}</div>
+                    <small class="text-muted">{{ year_totals.pending }} pending booking{{ 's' if year_totals.pending != 1 else '' }}</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Bookings this year</div>
+                    <div class="h3 mb-0">{{ year_totals.bookings }}</div>
+                    <small class="text-muted">{{ year_totals.cancelled }} cancelled · {{ year_totals.rejected }} rejected</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Hours / guests</div>
+                    <div class="h3 mb-0">{{ year_totals.hours }} <small class="fs-6 text-muted">hrs</small></div>
+                    <small class="text-muted">{{ year_totals.guests }} expected guests</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-0">
+            <h5 class="mb-0">Monthly summary — {{ year }}</h5>
+        </div>
+        <div class="card-body pt-0">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th class="text-end">Bookings</th>
+                            <th class="text-end">Approved</th>
+                            <th class="text-end">Pending</th>
+                            <th class="text-end">Hours</th>
+                            <th class="text-end">Guests</th>
+                            <th class="text-end">Revenue</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for month in months %}
+                        <tr>
+                            <td>{{ month.name }}</td>
+                            <td class="text-end">{{ month.totals.bookings }}</td>
+                            <td class="text-end">{{ month.totals.approved }}</td>
+                            <td class="text-end">{{ month.totals.pending }}</td>
+                            <td class="text-end">{{ month.totals.hours }}</td>
+                            <td class="text-end">{{ month.totals.guests }}</td>
+                            <td class="text-end">${{ '{:,.2f}'.format(month.totals.revenue) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="year-total-row">
+                            <td>Year total (to Dec 31, {{ year }})</td>
+                            <td class="text-end">{{ year_totals.bookings }}</td>
+                            <td class="text-end">{{ year_totals.approved }}</td>
+                            <td class="text-end">{{ year_totals.pending }}</td>
+                            <td class="text-end">{{ year_totals.hours }}</td>
+                            <td class="text-end">{{ year_totals.guests }}</td>
+                            <td class="text-end">${{ '{:,.2f}'.format(year_totals.revenue) }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {% for month in months %}
+    <div class="card border-0 shadow-sm mb-4 month-section">
+        <div class="card-header bg-transparent border-0 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">{{ month.name }} {{ year }}</h5>
+            <span class="text-muted">
+                {{ month.totals.bookings }} booking{{ 's' if month.totals.bookings != 1 else '' }}
+                · ${{ '{:,.2f}'.format(month.totals.revenue) }}
+            </span>
+        </div>
+        <div class="card-body pt-0">
+            {% if month.bookings %}
+            <div class="table-responsive">
+                <table class="table table-hover table-sm month-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Time</th>
+                            <th>Hours</th>
+                            <th>Event</th>
+                            <th>Booked by</th>
+                            <th>Unit</th>
+                            <th class="text-end">Guests</th>
+                            <th>Status</th>
+                            <th class="text-end">Fee</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in month.bookings %}
+                        <tr>
+                            <td>{{ row.booking.event_date.strftime('%b %d, %Y') }}</td>
+                            <td>{{ row.booking.start_time }}</td>
+                            <td>{{ row.booking.duration }}</td>
+                            <td>
+                                <div class="fw-semibold">{{ row.booking.event_type.replace('_', ' ').title() }}</div>
+                                {% if row.booking.event_description %}
+                                <small class="text-muted">{{ row.booking.event_description[:80] }}{% if row.booking.event_description|length > 80 %}…{% endif %}</small>
+                                {% endif %}
+                            </td>
+                            <td>{{ row.name }}</td>
+                            <td>{{ row.unit or '—' }}</td>
+                            <td class="text-end">{{ row.booking.expected_guests }}</td>
+                            <td>
+                                {% if row.booking.status == 'approved' %}
+                                <span class="badge bg-success">Approved</span>
+                                {% elif row.booking.status == 'pending' %}
+                                <span class="badge bg-warning text-dark">Pending</span>
+                                {% elif row.booking.status == 'cancelled' %}
+                                <span class="badge bg-secondary">Cancelled</span>
+                                {% elif row.booking.status == 'rejected' %}
+                                <span class="badge bg-danger">Rejected</span>
+                                {% else %}
+                                <span class="badge bg-secondary">{{ row.booking.status.title() }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end {% if not row.counts_as_revenue %}text-muted{% endif %}">
+                                ${{ '{:,.2f}'.format(row.fee) }}
+                                {% if row.booking.status == 'pending' %}
+                                <div class="small text-warning">Not counted yet</div>
+                                {% elif row.booking.status in ['cancelled', 'rejected'] %}
+                                <div class="small text-muted">Excluded</div>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="month-total-row">
+                            <td colspan="2">{{ month.name }} total</td>
+                            <td>{{ month.totals.hours }}</td>
+                            <td colspan="3"></td>
+                            <td class="text-end">{{ month.totals.guests }}</td>
+                            <td>{{ month.totals.approved }} approved</td>
+                            <td class="text-end">${{ '{:,.2f}'.format(month.totals.revenue) }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted mb-0">No clubhouse bookings in {{ month.name }}.</p>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
