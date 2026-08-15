@@ -47,9 +47,10 @@ except ImportError:
     qrcode = None
     QRCODE_AVAILABLE = False
 
+BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 try:
     from dotenv import load_dotenv
-    load_dotenv()
+    load_dotenv(os.path.join(BASE_DIR, '.env'))
 except ImportError:
     pass
 
@@ -416,16 +417,41 @@ def format_phone_number(phone):
 # Flask is the web framework that handles HTTP requests and responses
 app = Flask(__name__)
 
+def _load_or_create_secret_key():
+    key = (os.environ.get('SECRET_KEY') or '').strip()
+    if key:
+        return key
+    secret_file = os.path.join(BASE_DIR, '.secret_key')
+    if os.path.exists(secret_file):
+        stored = open(secret_file, encoding='utf-8').read().strip()
+        if stored:
+            return stored
+    import secrets
+    key = secrets.token_hex(32)
+    with open(secret_file, 'w', encoding='utf-8') as handle:
+        handle.write(key)
+    return key
+
+
+ON_PYTHONANYWHERE = bool(os.environ.get('PYTHONANYWHERE_DOMAIN') or os.environ.get('PYTHONANYWHERE_SITE'))
+
 # SECRET_KEY: Used for session encryption and security features
-# IMPORTANT: Change this to a random string in production!
-app.config['SECRET_KEY'] = 'dev-secret-key-change-in-production'
+app.config['SECRET_KEY'] = _load_or_create_secret_key()
 app.config['IDLE_TIMEOUT_SECONDS'] = 30 * 60
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(minutes=30)
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = ON_PYTHONANYWHERE
+if ON_PYTHONANYWHERE:
+    app.config['PREFERRED_URL_SCHEME'] = 'https'
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 # DATABASE CONFIGURATION
-# We're using SQLite, a simple file-based database stored as 'avondale_strata.db'
-# In production, you might use PostgreSQL or MySQL instead
-app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{os.path.join(os.getcwd(), "avondale_strata.db")}'
+# SQLite file next to this app, unless DATABASE_URL or DATABASE_PATH is set
+_database_url = (os.environ.get('DATABASE_URL') or '').strip()
+_database_path = (os.environ.get('DATABASE_PATH') or os.path.join(BASE_DIR, 'avondale_strata.db'))
+app.config['SQLALCHEMY_DATABASE_URI'] = _database_url or f'sqlite:///{_database_path}'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False  # Disable Flask-SQLAlchemy event system (improves performance)
 
 # ============================================================================
@@ -433,7 +459,7 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False  # Disable Flask-SQLAlchemy
 # ============================================================================
 
 # Directory where uploaded files will be stored
-UPLOAD_FOLDER = os.path.join(os.getcwd(), 'Uploads')
+UPLOAD_FOLDER = os.environ.get('UPLOAD_FOLDER') or os.path.join(BASE_DIR, 'Uploads')
 
 # File extensions that users are allowed to upload
 # This prevents users from uploading dangerous file types (.exe, .bat, etc.)
@@ -7039,6 +7065,7 @@ with app.app_context():
         pass
 
 if __name__ == '__main__':
-    
+    debug = os.environ.get('FLASK_DEBUG', '1').lower() in ('1', 'true', 'yes')
+    port = int(os.environ.get('PORT') or '5001')
     print("Starting Flask app...")
-    app.run(debug=True, port=5001)
+    app.run(debug=debug, port=port)
